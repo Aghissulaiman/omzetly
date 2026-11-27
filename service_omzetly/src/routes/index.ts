@@ -1,0 +1,61 @@
+import { Router } from 'express';
+import { requestTransaction } from '../middleware/request-transaction';
+import { idempotency } from '../middleware/idempotency';
+import { apiLimiter } from '../middleware/rate-limit';
+import { authRouter } from '../modules/auth/auth.routes';
+import { tenantsRouter } from '../modules/tenants/tenants.routes';
+import { membershipsRouter } from '../modules/memberships/memberships.routes';
+import { branchesRouter } from '../modules/branches/branches.routes';
+import { unitsRouter } from '../modules/units/units.routes';
+import { unitConversionsRouter } from '../modules/unit-conversions/unit-conversions.routes';
+import { categoriesRouter } from '../modules/categories/categories.routes';
+import { productsRouter } from '../modules/products/products.routes';
+import { ingredientsRouter } from '../modules/ingredients/ingredients.routes';
+import { recipesRouter } from '../modules/recipes/recipes.routes';
+import { locationsRouter } from '../modules/locations/locations.routes';
+import { suppliersRouter } from '../modules/suppliers/suppliers.routes';
+import { purchasesRouter, receiptsRouter } from '../modules/purchases/purchases.routes';
+import { salesRouter } from '../modules/sales/sales.routes';
+import { expenseCategoriesRouter } from '../modules/expenses/expense-categories.routes';
+import { expensesRouter } from '../modules/expenses/expenses.routes';
+import { wasteRouter } from '../modules/waste/waste.routes';
+import { inventoryRouter } from '../modules/inventory/inventory.routes';
+import { reportsRouter } from '../modules/reports/reports.routes';
+import { forecastsRouter } from '../modules/forecasts/forecasts.routes';
+import { recommendationsRouter } from '../modules/recommendations/recommendations.routes';
+import { publicQrRouter, traceabilityRouter } from '../modules/traceability/traceability.routes';
+import { auditRouter } from '../modules/audit/audit.routes';
+
+/** Public, unauthenticated routes (verified traceability data only). */
+export const publicRouter = Router();
+publicRouter.use(requestTransaction);
+publicRouter.use(publicQrRouter);
+
+/** Versioned API. One DB transaction and one RLS context per request. */
+export const apiRouter = Router();
+apiRouter.use(requestTransaction, apiLimiter, idempotency);
+
+apiRouter.use('/auth', authRouter);
+apiRouter.use('/tenants', tenantsRouter);
+apiRouter.use('/memberships', membershipsRouter);
+apiRouter.use('/branches', branchesRouter);
+apiRouter.use('/units', unitsRouter);
+apiRouter.use('/unit-conversions', unitConversionsRouter);
+apiRouter.use('/categories', categoriesRouter);
+apiRouter.use('/products', productsRouter);
+apiRouter.use('/ingredients', ingredientsRouter);
+apiRouter.use('/recipes', recipesRouter);
+apiRouter.use('/locations', locationsRouter);
+apiRouter.use('/suppliers', suppliersRouter);
+apiRouter.use('/purchase-orders', purchasesRouter);
+apiRouter.use('/goods-receipts', receiptsRouter);
+apiRouter.use('/sales', salesRouter);
+apiRouter.use('/expense-categories', expenseCategoriesRouter);
+apiRouter.use('/expenses', expensesRouter);
+apiRouter.use('/waste-events', wasteRouter);
+apiRouter.use('/inventory', inventoryRouter);
+apiRouter.use('/reports', reportsRouter);
+apiRouter.use('/forecasts', forecastsRouter);
+apiRouter.use('/recommendations', recommendationsRouter);
+apiRouter.use('/traceability', traceabilityRouter);
+apiRouter.use('/audit-log', auditRouter);

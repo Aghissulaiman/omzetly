@@ -1,0 +1,254 @@
+import { UnprocessableError } from '../../common/errors';
+import { requestContext } from '../../database/context';
+import { insertRecord, listRecords, requireById, updateRecord } from '../../database/repository';
+import { table } from '../../database/pool';
+import type { Pagination } from '../../common/schema';
+import type { SaleInput } from './sales.schema';
+
+const money = (value: number): string => value.toFixed(2);
+const quantity = (value: number): string => value.toFixed(4);
+
+async function defaultLocationId(branchId: string): Promise<string> {
+  // Prefer the active location that actually holds stock for this branch.
+  const result = await requestContext.db().query<{ id: string }>(
+    `SELECT l.id
+     FROM ${table('inventory_locations')} l
+     LEFT JOIN ${table('inventory_balances')} b
+       ON b.tenant_id = l.tenant_id AND b.location_id = l.id
+     WHERE l.tenant_id = $1 AND l.branch_id = $2 AND l.is_active
+     GROUP BY l.id
+     ORDER BY coalesce(sum(b.quantity_on_hand), 0) DESC, l.created_at ASC
+     LIMIT 1`,
+    [requestContext.tenantId(), branchId],
+  );
+  const location = result.rows[0];
+  if (!location) throw new UnprocessableError('Branch has no active inventory location');
+  return location.id;
+}
+
+async function computeCostAmount(
+  productId: string,
+  soldQuantity: number,
+  soldAt: Date,
+): Promise<number> {
+  const result = await requestContext.db().query<{
+    quantity: string;
+    expected_yield: string;
+    average_unit_cost: string;
+  }>(
+    `SELECT r.quantity, r.expected_yield, i.average_unit_cost
+     FROM ${table('recipes')} r
+     JOIN ${table('ingredients')} i ON i.tenant_id = r.tenant_id AND i.id = r.ingredient_id
+     WHERE r.tenant_id = $1 AND r.product_id = $2
+       AND r.valid_from <= $3 AND (r.valid_until IS NULL OR r.valid_until >= $3)
+     ORDER BY r.valid_from DESC`,
+    [requestContext.tenantId(), productId, soldAt.toISOString().slice(0, 10)],
+  );
+  return (
+    result.rows.reduce((sum, row) => {
+      const usage = Number(row.quantity) / Number(row.expected_yield);
+      return sum + usage * Number(row.average_unit_cost);
+    }, 0) * soldQuantity
+  );
+}
+
+async function consumeStock(
+  saleId: string,
+  branchId: string,
+  locationId: string,
+  productId: string,
+  soldQuantity: number,
+  soldAt: Date,
+  reversal = false,
+): Promise<void> {
+  const recipes = await requestContext.db().query<{
+    ingredient_id: string;
+    quantity: string;
+    expected_yield: string;
+  }>(
+    `SELECT ingredient_id, quantity, expected_yield
+     FROM ${table('recipes')}
+     WHERE tenant_id = $1 AND product_id = $2
+       AND valid_from <= $3 AND (valid_until IS NULL OR valid_until >= $3)`,
+    [requestContext.tenantId(), productId, soldAt.toISOString().slice(0, 10)],
+  );
+
+  for (const recipe of recipes.rows) {
+    const consumed = (Number(recipe.quantity) / Number(recipe.expected_yield)) * soldQuantity;
+    await insertRecord('stock_movements', {
+      branch_id: branchId,
+      location_id: locationId,
+      ingredient_id: recipe.ingredient_id,
+      movement_type: reversal ? 'return_in' : 'sale_consumption',
+      quantity_delta: quantity(reversal ? consumed : -consumed),
+      occurred_at: soldAt,
+      source_type: 'sale',
+      source_id: saleId,
+      created_by: requestContext.user()?.id ?? null,
+    });
+  }
+}
+
+export async function createSale(input: SaleInput) {
+  const soldAt = input.soldAt ?? new Date();
+  const computedLines = await Promise.all(
+    input.lines.map(async (line) => {
+      const product = await requireById<{ name: string; track_inventory: boolean }>(
+        'products',
+        line.productId,
+        ['name', 'track_inventory'],
+      );
+      const gross = Number(line.unitPrice) * Number(line.quantity);
+      const lineDiscount = Number(line.discountAmount ?? '0');
+      const lineTax = Number(line.taxAmount ?? '0');
+      if (lineDiscount > gross) {
+        throw new UnprocessableError('Line discount cannot exceed gross amount');
+      }
+      const costAmount =
+        line.costAmount ??
+        money(await computeCostAmount(line.productId, Number(line.quantity), soldAt));
+      return {
+        ...line,
+        productName: product.name,
+        trackInventory: product.track_inventory,
+        gross: money(gross),
+        lineTotal: money(gross - lineDiscount + lineTax),
+        costAmount,
+      };
+    }),
+  );
+
+  const subtotal = computedLines.reduce((sum, line) => sum + Number(line.gross), 0);
+  const total = subtotal - Number(input.discountAmount ?? '0') + Number(input.taxAmount ?? '0');
+  if (Number(input.discountAmount ?? '0') > subtotal) {
+    throw new UnprocessableError('Sale discount cannot exceed subtotal');
+  }
+
+  const sale = await insertRecord('sales', {
+    branch_id: input.branchId,
+    receipt_number: input.receiptNumber,
+    status: input.status ?? 'completed',
+    channel: input.channel ?? 'in_store',
+    sold_at: soldAt,
+    subtotal: money(subtotal),
+    discount_amount: input.discountAmount ?? '0',
+    tax_amount: input.taxAmount ?? '0',
+    total_amount: money(total),
+    notes: input.notes ?? null,
+    created_by: requestContext.user()?.id ?? null,
+  });
+
+  const lines: Record<string, unknown>[] = [];
+  for (const line of computedLines) {
+    const saved = await insertRecord('sale_lines', {
+      sale_id: sale.id,
+      product_id: line.productId,
+      product_name_snapshot: line.productName,
+      quantity: line.quantity,
+      unit_price: line.unitPrice,
+      discount_amount: line.discountAmount ?? '0',
+      tax_amount: line.taxAmount ?? '0',
+      cost_amount: line.costAmount,
+      line_total: line.lineTotal,
+    });
+    lines.push(saved);
+
+    if (line.trackInventory && sale.status === 'completed') {
+      const locationId = line.locationId ?? (await defaultLocationId(input.branchId));
+      await consumeStock(
+        String(sale.id),
+        input.branchId,
+        locationId,
+        line.productId,
+        Number(line.quantity),
+        soldAt,
+      );
+    }
+  }
+
+  const payments: Record<string, unknown>[] = [];
+  for (const payment of input.payments ?? []) {
+    payments.push(
+      await insertRecord('payments', {
+        sale_id: sale.id,
+        method: payment.method,
+        amount: payment.amount,
+        status: payment.status ?? 'settled',
+        reference: payment.reference ?? null,
+        paid_at: payment.paidAt ?? soldAt,
+      }),
+    );
+  }
+
+  return { ...sale, lines, payments };
+}
+
+export async function getSale(id: string) {
+  const sale = await requireById('sales', id);
+  const lines = await requestContext
+    .db()
+    .query(
+      `SELECT * FROM ${table('sale_lines')} WHERE tenant_id = $1 AND sale_id = $2 ORDER BY created_at ASC`,
+      [requestContext.tenantId(), id],
+    );
+  const payments = await requestContext
+    .db()
+    .query(
+      `SELECT * FROM ${table('payments')} WHERE tenant_id = $1 AND sale_id = $2 ORDER BY created_at ASC`,
+      [requestContext.tenantId(), id],
+    );
+  return { ...sale, lines: lines.rows, payments: payments.rows };
+}
+
+export async function listSales(pagination: Pagination, filters: Record<string, unknown>) {
+  const where: { sql: string; params: unknown[] }[] = [];
+  // $1 is reserved by the repository for the tenant RLS predicate.
+  let index = 1;
+  const addWhere = (sql: string, value: unknown): void => {
+    index += 1;
+    where.push({ sql: sql.replace('?', `$${index}`), params: [value] });
+  };
+  for (const [column, value] of Object.entries(filters)) {
+    if (value === undefined || column === 'search' || column === 'fromDate' || column === 'toDate')
+      continue;
+    addWhere(`s.${column} = ?`, value);
+  }
+  if (pagination.search) addWhere('s.receipt_number ILIKE ?', `%${pagination.search}%`);
+  if (filters.fromDate) addWhere('s.sold_at >= ?', filters.fromDate);
+  if (filters.toDate) addWhere('s.sold_at <= ?', filters.toDate);
+
+  return listRecords({
+    table: 'sales s',
+    columns: ['s.*'],
+    pagination,
+    where,
+    defaultSort: 'sold_at',
+  });
+}
+
+export async function voidSale(id: string) {
+  const sale = await requireById<{ id: string; status: string; branch_id: string }>('sales', id);
+  if (sale.status !== 'completed')
+    throw new UnprocessableError('Only completed sales can be voided');
+
+  const lines = await requestContext.db().query<{
+    product_id: string;
+    quantity: string;
+  }>(`SELECT product_id, quantity FROM ${table('sale_lines')} WHERE tenant_id = $1 AND sale_id = $2`, [requestContext.tenantId(), id]);
+  const location = await defaultLocationId(sale.branch_id);
+
+  for (const line of lines.rows) {
+    await consumeStock(
+      id,
+      sale.branch_id,
+      location,
+      line.product_id,
+      Number(line.quantity),
+      new Date(),
+      true,
+    );
+  }
+
+  const updated = await updateRecord('sales', id, { status: 'voided' });
+  return updated;
+}
