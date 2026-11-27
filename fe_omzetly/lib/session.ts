@@ -1,4 +1,4 @@
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 
 export const SESSION_COOKIE = "omzetly_session";
 export const SESSION_MAX_AGE = 60 * 60 * 24 * 7;
@@ -40,10 +40,12 @@ export async function readSession(): Promise<Session | null> {
 }
 
 export async function saveSession(session: Session): Promise<void> {
+  const requestHeaders = await headers();
+  const forwardedProto = requestHeaders.get("x-forwarded-proto")?.split(",")[0]?.trim();
   (await cookies()).set(SESSION_COOKIE, JSON.stringify(session), {
     httpOnly: true,
     sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
+    secure: (forwardedProto ?? "http") === "https",
     path: "/",
     maxAge: SESSION_MAX_AGE,
   });
