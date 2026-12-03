@@ -42,39 +42,40 @@ const features = [
 
 export function LandingFeatures() {
   return (
-    <section id="fitur" className="space-y-8 py-16">
-      <div className="max-w-2xl space-y-3">
-        <p className="text-xs font-semibold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
-          Fitur utama
-        </p>
-        <h2 className="text-3xl font-bold tracking-tight text-zinc-950 dark:text-white">
-          Semua yang dibutuhkan untuk jalan usaha harian
-        </h2>
-        <p className="text-sm leading-relaxed text-zinc-600 dark:text-zinc-400">
-          Dirancang untuk usaha F&B dan ritel yang ingin rapi tanpa harus membeli banyak tools.
-        </p>
-      </div>
+    <section id="fitur" className="py-24">
+      <div className="mx-auto max-w-6xl px-4 sm:px-8">
+        {/* Header — kiri, tenang, tanpa dekorasi */}
+        <div className="max-w-2xl">
+          <p className="text-sm font-medium text-brand-600">Fitur</p>
+          <h2 className="mt-2 text-3xl font-semibold tracking-tight text-slate-900 sm:text-4xl">
+            Semua yang dibutuhkan untuk jalan usaha harian
+          </h2>
+          <p className="mt-4 text-base leading-relaxed text-slate-600">
+            Dirancang untuk usaha F&B dan ritel yang ingin rapi tanpa harus
+            membeli banyak tools.
+          </p>
+        </div>
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {features.map((feature) => {
-          const Icon = feature.icon;
-          return (
-            <div
-              key={feature.title}
-              className="rounded-2xl border border-zinc-200 bg-white p-6 dark:border-zinc-800 dark:bg-zinc-900"
-            >
-              <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300">
-                <Icon className="h-5 w-5" />
-              </span>
-              <h3 className="mt-4 text-base font-semibold text-zinc-950 dark:text-white">
-                {feature.title}
-              </h3>
-              <p className="mt-2 text-sm leading-relaxed text-zinc-500 dark:text-zinc-400">
-                {feature.description}
-              </p>
-            </div>
-          );
-        })}
+        {/* Grid — pemisah pakai garis tipis, bukan kartu */}
+        <div className="mt-16 grid gap-px overflow-hidden rounded-2xl bg-slate-200 sm:grid-cols-2 lg:grid-cols-3">
+          {features.map((feature) => {
+            const Icon = feature.icon;
+            return (
+              <div
+                key={feature.title}
+                className="group bg-white p-8 transition-colors duration-200 hover:bg-slate-50"
+              >
+                <Icon className="h-5 w-5 text-brand-600" strokeWidth={1.75} />
+                <h3 className="mt-5 text-base font-semibold text-slate-900">
+                  {feature.title}
+                </h3>
+                <p className="mt-2 text-sm leading-relaxed text-slate-600">
+                  {feature.description}
+                </p>
+              </div>
+            );
+          })}
+        </div>
       </div>
     </section>
   );

@@ -8,6 +8,7 @@ export {
   CardHeader,
   CardTitle,
 } from "./card";
+export { CheckIcon } from "./CheckIcon";
 export { EmptyState } from "./empty-state";
 export {
   AlertTriangleIcon,

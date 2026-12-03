@@ -71,14 +71,14 @@ const groups = [
 
 export function Sidebar() {
   return (
-    <aside className="hidden w-64 shrink-0 flex-col border-r border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-950 lg:flex">
+    <aside className="hidden w-64 shrink-0 flex-col border-r border-slate-200 bg-white lg:flex">
       <div className="flex items-center gap-3 px-5 py-6">
-        <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-600 text-white">
+        <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-600 text-white">
           <LayersIcon className="h-5 w-5" />
         </span>
         <div>
-          <p className="text-sm font-bold tracking-tight text-zinc-950 dark:text-white">Omzetly</p>
-          <p className="text-xs text-zinc-500 dark:text-zinc-400">Workspace usaha</p>
+          <p className="text-sm font-bold tracking-tight text-slate-950">Omzetly</p>
+          <p className="text-xs text-slate-500">Workspace usaha</p>
         </div>
       </div>
 
@@ -88,7 +88,7 @@ export function Sidebar() {
       >
         {groups.map((group) => (
           <div key={group.title}>
-            <p className="px-3 pb-1 text-[10px] font-semibold uppercase tracking-wider text-zinc-400 dark:text-zinc-500">
+            <p className="px-3 pb-1 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
               {group.title}
             </p>
             <div className="space-y-0.5">
@@ -108,12 +108,12 @@ export function Sidebar() {
         ))}
       </nav>
 
-      <div className="border-t border-zinc-100 px-5 py-4 dark:border-zinc-800">
-        <div className="flex items-center gap-2 text-xs font-medium text-emerald-700 dark:text-emerald-300">
+      <div className="border-t border-slate-100 px-5 py-4">
+        <div className="flex items-center gap-2 text-xs font-medium text-brand-700">
           <SparklesIcon className="h-4 w-4" />
           Semua modul aktif
         </div>
-        <p className="mt-1 text-xs leading-relaxed text-zinc-500 dark:text-zinc-400">
+        <p className="mt-1 text-xs leading-relaxed text-slate-500">
           Pilih menu untuk mengelola data usaha Anda.
         </p>
       </div>

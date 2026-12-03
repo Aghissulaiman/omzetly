@@ -21,7 +21,7 @@ export function StatGrid({ data }: { data: DashboardData }) {
         label="Transaksi"
         value={formatNumber(data.totals.transactions)}
         hint={`${formatNumber(data.totals.salesCount)} penjualan tercatat`}
-        tone="sky"
+        tone="soft"
         icon={<ReceiptIcon className="h-5 w-5" />}
       />
       <StatCard

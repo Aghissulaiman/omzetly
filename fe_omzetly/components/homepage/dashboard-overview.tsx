@@ -31,17 +31,17 @@ async function loadDashboard(session: Session): Promise<DashboardResult> {
 
 function SessionError({ message }: { message: string }) {
   return (
-    <Card className="border-rose-200 dark:border-rose-900">
+    <Card className="border-rose-200">
       <CardContent className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex gap-3">
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-rose-50 text-rose-700">
             <ShieldCheckIcon className="h-5 w-5" />
           </span>
           <div>
-            <p className="text-sm font-semibold text-zinc-950 dark:text-white">
+            <p className="text-sm font-semibold text-slate-950">
               Sesi perlu diperbarui
             </p>
-            <p className="text-sm text-zinc-500 dark:text-zinc-400">{message}</p>
+            <p className="text-sm text-slate-500">{message}</p>
           </div>
         </div>
         <ButtonLink href="/login" size="sm">
@@ -65,10 +65,10 @@ export async function DashboardOverview() {
     <section id="ringkasan" className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-lg font-semibold text-zinc-950 dark:text-white">
+          <h2 className="text-lg font-semibold text-slate-950">
             Halo, {data.user.displayName}
           </h2>
-          <p className="text-sm text-zinc-500 dark:text-zinc-400">
+          <p className="text-sm text-slate-500">
             {data.user.tenantName} · {data.periodLabel}
           </p>
         </div>
@@ -76,7 +76,7 @@ export async function DashboardOverview() {
       </div>
 
       {data.warnings.length > 0 ? (
-        <div className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-200">
+        <div className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
           <AlertTriangleIcon className="mt-0.5 h-4 w-4 shrink-0" />
           <div>
             <p className="font-semibold">Sebagian ringkasan belum tersedia</p>

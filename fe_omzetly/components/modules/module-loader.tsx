@@ -33,10 +33,10 @@ export async function ModuleLoader({ params }: { params: Promise<{ key: string }
       <Card>
         <CardContent className="flex flex-col items-start gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h1 className="text-lg font-semibold text-zinc-950 dark:text-white">
+            <h1 className="text-lg font-semibold text-slate-950">
               {config.label} belum dapat dimuat
             </h1>
-            <p className="text-sm text-zinc-500 dark:text-zinc-400">
+            <p className="text-sm text-slate-500">
               Pastikan backend Omzetly berjalan dan akun Anda memiliki akses.
             </p>
           </div>

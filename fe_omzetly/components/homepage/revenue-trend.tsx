@@ -36,20 +36,20 @@ export function RevenueTrend({ rows }: { rows: DailySummaryRow[] }) {
                 return (
                   <div key={row.business_date} className="flex h-full flex-1 flex-col justify-end gap-2">
                     <div
-                      className="w-full rounded-t-lg bg-emerald-500/80 transition-all hover:bg-emerald-600 dark:bg-emerald-400/70"
+                      className="w-full rounded-t-lg bg-brand-500/80 transition-all hover:bg-brand-600"
                       style={{ height: `${Math.max(6, (value / max) * 100)}%` }}
                       title={formatCurrency(value)}
                     />
-                    <span className="text-center text-[10px] text-zinc-500 dark:text-zinc-400">
+                    <span className="text-center text-[10px] text-slate-500">
                       {formatShortDate(row.business_date)}
                     </span>
                   </div>
                 );
               })}
             </div>
-            <div className="flex items-center justify-between border-t border-zinc-100 pt-3 text-xs dark:border-zinc-800">
-              <span className="text-zinc-500 dark:text-zinc-400">Total periode</span>
-              <span className="font-semibold text-zinc-900 dark:text-white">
+            <div className="flex items-center justify-between border-t border-slate-100 pt-3 text-xs">
+              <span className="text-slate-500">Total periode</span>
+              <span className="font-semibold text-slate-900">
                 {formatCurrency(values.reduce((total, value) => total + value, 0))}
               </span>
             </div>

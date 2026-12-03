@@ -32,22 +32,22 @@ export function TopProducts({ rows }: { rows: TopProductRow[] }) {
           <ul className="space-y-3">
             {rows.map((row, index) => (
               <li key={row.product_id} className="flex items-center gap-3">
-                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-zinc-100 text-xs font-bold text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300">
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-xs font-bold text-slate-600">
                   {index + 1}
                 </span>
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-medium text-zinc-900 dark:text-zinc-100">
+                  <p className="truncate text-sm font-medium text-slate-900">
                     {row.product_name_snapshot}
                   </p>
-                  <p className="text-xs text-zinc-500 dark:text-zinc-400">
+                  <p className="text-xs text-slate-500">
                     {formatNumber(row.units_sold)} terjual
                   </p>
                 </div>
                 <div className="text-right">
-                  <p className="text-sm font-semibold text-zinc-900 dark:text-white">
+                  <p className="text-sm font-semibold text-slate-900">
                     {formatCurrency(row.net_sales)}
                   </p>
-                  <p className="text-xs text-emerald-600 dark:text-emerald-400">
+                  <p className="text-xs text-brand-600">
                     +{formatCurrency(row.gross_profit)} margin
                   </p>
                 </div>

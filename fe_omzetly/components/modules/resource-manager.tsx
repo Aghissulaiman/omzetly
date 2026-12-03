@@ -227,7 +227,7 @@ export function ResourceManager({
       {error ? (
         <div
           role="alert"
-          className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700 dark:border-rose-900 dark:bg-rose-950/30 dark:text-rose-200"
+          className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700"
         >
           {error}
         </div>
@@ -297,8 +297,8 @@ export function ResourceManager({
           </div>
 
           {totalPages > 1 ? (
-            <div className="flex items-center justify-between border-t border-zinc-100 pt-4 text-sm dark:border-zinc-800">
-              <span className="text-zinc-500 dark:text-zinc-400">
+            <div className="flex items-center justify-between border-t border-slate-100 pt-4 text-sm">
+              <span className="text-slate-500">
                 Halaman {page} dari {totalPages}
                 {meta?.total ? ` · ${meta.total} data` : ""}
               </span>
@@ -328,22 +328,22 @@ export function ResourceManager({
       </Card>
 
       {editing ? (
-        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-0 sm:items-center sm:p-6">
-          <div className="max-h-[92vh] w-full max-w-3xl overflow-y-auto rounded-t-2xl bg-white shadow-xl sm:rounded-2xl dark:bg-zinc-900">
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/50 p-0 sm:items-center sm:p-6">
+          <div className="max-h-[92vh] w-full max-w-3xl overflow-y-auto rounded-t-2xl bg-white shadow-xl sm:rounded-2xl">
             <form onSubmit={handleSubmit}>
-              <div className="flex items-center justify-between border-b border-zinc-100 px-6 py-4 dark:border-zinc-800">
+              <div className="flex items-center justify-between border-b border-slate-100 px-6 py-4">
                 <div>
-                  <h2 className="text-lg font-semibold text-zinc-950 dark:text-white">
+                  <h2 className="text-lg font-semibold text-slate-950">
                     {editing.mode === "create" ? "Tambah" : "Ubah"} {config.label}
                   </h2>
-                  <p className="text-xs text-zinc-500 dark:text-zinc-400">
+                  <p className="text-xs text-slate-500">
                     Field bertanda * wajib diisi.
                   </p>
                 </div>
                 <button
                   type="button"
                   onClick={() => setEditing(null)}
-                  className="rounded-lg px-3 py-1.5 text-sm text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800"
+                  className="rounded-lg px-3 py-1.5 text-sm text-slate-500 hover:bg-slate-100"
                 >
                   Tutup
                 </button>
@@ -360,7 +360,7 @@ export function ResourceManager({
                 />
               </div>
 
-              <div className="flex justify-end gap-2 border-t border-zinc-100 px-6 py-4 dark:border-zinc-800">
+              <div className="flex justify-end gap-2 border-t border-slate-100 px-6 py-4">
                 <Button type="button" variant="secondary" onClick={() => setEditing(null)}>
                   Batal
                 </Button>

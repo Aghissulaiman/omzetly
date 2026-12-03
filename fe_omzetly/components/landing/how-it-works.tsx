@@ -18,20 +18,40 @@ const steps = [
 
 export function LandingHowItWorks() {
   return (
-    <section id="cara-kerja" className="space-y-8 rounded-3xl bg-zinc-900 p-8 text-white sm:p-12 dark:bg-zinc-900">
-      <div className="space-y-3">
-        <p className="text-xs font-semibold uppercase tracking-wider text-emerald-400">Cara kerja</p>
-        <h2 className="text-3xl font-bold tracking-tight">Tiga langkah mulai pakai</h2>
-      </div>
-
-      <div className="grid gap-6 md:grid-cols-3">
-        {steps.map((step) => (
-          <div key={step.number} className="space-y-3">
-            <span className="text-sm font-bold text-emerald-400">{step.number}</span>
-            <h3 className="text-lg font-semibold">{step.title}</h3>
-            <p className="text-sm leading-relaxed text-zinc-300">{step.description}</p>
+    <section id="cara-kerja" className="py-24">
+      <div className="mx-auto max-w-6xl px-4 sm:px-8">
+        <div className="grid gap-12 lg:grid-cols-[1fr_1.6fr] lg:gap-20">
+          {/* Kiri — judul nempel */}
+          <div>
+            <p className="text-sm font-medium text-brand-600">Cara kerja</p>
+            <h2 className="mt-2 text-3xl font-semibold tracking-tight text-slate-900 sm:text-4xl">
+              Tiga langkah mulai pakai
+            </h2>
+            <p className="mt-4 text-base leading-relaxed text-slate-600">
+              Dari daftar sampai transaksi pertama, semuanya selesai dalam
+              hitungan menit.
+            </p>
           </div>
-        ))}
+
+          {/* Kanan — daftar langkah, dipisah garis tipis */}
+          <ol className="divide-y divide-slate-200 border-t border-slate-200">
+            {steps.map((step) => (
+              <li key={step.number} className="grid gap-2 py-6 sm:grid-cols-[3rem_1fr] sm:gap-6">
+                <span className="text-sm font-medium tabular-nums text-slate-400">
+                  {step.number}
+                </span>
+                <div>
+                  <h3 className="text-base font-semibold text-slate-900">
+                    {step.title}
+                  </h3>
+                  <p className="mt-1.5 text-sm leading-relaxed text-slate-600">
+                    {step.description}
+                  </p>
+                </div>
+              </li>
+            ))}
+          </ol>
+        </div>
       </div>
     </section>
   );

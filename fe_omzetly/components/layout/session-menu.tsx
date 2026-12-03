@@ -8,7 +8,7 @@ export async function SessionMenu() {
   if (!session) {
     return (
       <div className="flex items-center gap-3">
-        <span className="hidden text-xs text-zinc-500 sm:inline dark:text-zinc-400">
+        <span className="hidden text-xs text-slate-500 sm:inline">
           Belum terhubung
         </span>
         <ButtonLink href="/login" size="sm">
@@ -21,12 +21,12 @@ export async function SessionMenu() {
   return (
     <div className="flex items-center gap-3">
       <div className="hidden text-right sm:block">
-        <p className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+        <p className="text-sm font-semibold text-slate-900">
           {session.user.displayName}
         </p>
-        <p className="text-xs text-zinc-500 dark:text-zinc-400">{session.user.tenantName}</p>
+        <p className="text-xs text-slate-500">{session.user.tenantName}</p>
       </div>
-      <span className="flex h-9 w-9 items-center justify-center rounded-full bg-emerald-100 text-xs font-bold text-emerald-700 dark:bg-emerald-900 dark:text-emerald-200">
+      <span className="flex h-9 w-9 items-center justify-center rounded-full bg-brand-100 text-xs font-bold text-brand-700">
         {initials(session.user.displayName)}
       </span>
       <Badge tone="success">{roleLabel(session.user.role)}</Badge>

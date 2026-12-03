@@ -15,14 +15,14 @@ export function EmptyState({
   return (
     <div
       className={cn(
-        "flex flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-zinc-200 px-4 py-10 text-center dark:border-zinc-700",
+        "flex flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-slate-200 px-4 py-10 text-center",
         className,
       )}
     >
-      {icon ? <div className="text-emerald-600 dark:text-emerald-400">{icon}</div> : null}
-      <p className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">{title}</p>
+      {icon ? <div className="text-brand-600">{icon}</div> : null}
+      <p className="text-sm font-semibold text-slate-900">{title}</p>
       {description ? (
-        <p className="max-w-sm text-xs leading-relaxed text-zinc-500 dark:text-zinc-400">
+        <p className="max-w-sm text-xs leading-relaxed text-slate-500">
           {description}
         </p>
       ) : null}

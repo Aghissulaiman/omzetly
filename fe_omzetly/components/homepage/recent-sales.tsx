@@ -35,7 +35,7 @@ export function RecentSales({ rows }: { rows: SaleRow[] }) {
           <div className="overflow-x-auto">
             <table className="w-full min-w-[520px] text-left text-sm">
               <thead>
-                <tr className="border-b border-zinc-100 text-xs uppercase tracking-wider text-zinc-500 dark:border-zinc-800 dark:text-zinc-400">
+                <tr className="border-b border-slate-100 text-xs uppercase tracking-wider text-slate-500">
                   <th className="pb-2 font-medium">No. Struk</th>
                   <th className="pb-2 font-medium">Waktu</th>
                   <th className="pb-2 font-medium">Kanal</th>
@@ -43,13 +43,13 @@ export function RecentSales({ rows }: { rows: SaleRow[] }) {
                   <th className="pb-2 text-right font-medium">Total</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800">
+              <tbody className="divide-y divide-slate-100">
                 {rows.map((row) => (
                   <tr key={row.id}>
-                    <td className="py-3 font-medium text-zinc-900 dark:text-zinc-100">
+                    <td className="py-3 font-medium text-slate-900">
                       {row.receipt_number}
                     </td>
-                    <td className="py-3 text-zinc-500 dark:text-zinc-400">
+                    <td className="py-3 text-slate-500">
                       {formatDateTime(row.sold_at)}
                     </td>
                     <td className="py-3">
@@ -58,7 +58,7 @@ export function RecentSales({ rows }: { rows: SaleRow[] }) {
                     <td className="py-3">
                       <Badge tone={statusTone(row.status)}>{statusLabel(row.status)}</Badge>
                     </td>
-                    <td className="py-3 text-right font-semibold text-zinc-900 dark:text-white">
+                    <td className="py-3 text-right font-semibold text-slate-900">
                       {formatCurrency(row.total_amount)}
                     </td>
                   </tr>

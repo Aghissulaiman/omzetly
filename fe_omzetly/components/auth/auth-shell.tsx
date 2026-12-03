@@ -15,12 +15,12 @@ export function AuthShell({
   footer: ReactNode;
 }) {
   return (
-    <main className="flex min-h-screen flex-col bg-zinc-50 dark:bg-black">
+    <main className="flex min-h-screen flex-col bg-slate-50">
       <div className="flex items-center gap-2 px-6 py-5">
-        <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-600 text-white">
+        <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-600 text-white">
           <LayersIcon className="h-5 w-5" />
         </span>
-        <span className="text-base font-bold tracking-tight text-zinc-950 dark:text-white">
+        <span className="text-base font-bold tracking-tight text-slate-950">
           Omzetly
         </span>
       </div>
@@ -37,7 +37,7 @@ export function AuthShell({
           </CardHeader>
           <CardContent className="pt-5">
             {children}
-            <div className="mt-6 text-center text-sm text-zinc-500 dark:text-zinc-400">
+            <div className="mt-6 text-center text-sm text-slate-500">
               {footer}
             </div>
           </CardContent>

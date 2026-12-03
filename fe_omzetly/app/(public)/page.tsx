@@ -5,20 +5,23 @@ import {
   LandingFooter,
   LandingHeader,
   LandingHowItWorks,
+  
 } from "@/components/landing";
+import { LandingPricing } from "@/components/landing/LandingPricing";
 
 export default function LandingPage() {
   return (
     <div className="flex min-h-screen flex-col">
       <LandingHeader />
-      <main className="mx-auto w-full max-w-6xl flex-1 px-4 sm:px-8">
-        <div className="py-10 sm:py-14">
-          <Hero />
-        </div>
-        <LandingFeatures />
-        <LandingHowItWorks />
-        <div className="py-16">
-          <LandingCta />
+      <main className="flex-1">
+        <Hero />
+        <div className="mx-auto w-full max-w-6xl px-4 sm:px-8">
+          <LandingFeatures />
+          <LandingHowItWorks />
+          <LandingPricing />
+          <div className="py-16">
+            <LandingCta />
+          </div>
         </div>
       </main>
       <LandingFooter />

@@ -33,9 +33,9 @@ export function ResourceForm({
                 type="checkbox"
                 checked={Boolean(value)}
                 onChange={(event) => onChange(field.name, event.target.checked)}
-                className="h-4 w-4 rounded border-zinc-300 text-emerald-600 focus:ring-emerald-500 dark:border-zinc-700"
+                className="h-4 w-4 rounded border-slate-300 text-brand-600 focus:ring-brand-500"
               />
-              <span className="text-sm font-medium text-zinc-800 dark:text-zinc-200">
+              <span className="text-sm font-medium text-slate-800">
                 {field.label}
               </span>
             </label>
@@ -51,9 +51,9 @@ export function ResourceForm({
                 rows={5}
                 value={String(value)}
                 onChange={(event) => onChange(field.name, event.target.value)}
-                className="mt-2 w-full rounded-xl border border-zinc-200 bg-white px-4 py-3 font-mono text-xs text-zinc-950 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 dark:border-zinc-700 dark:bg-zinc-900 dark:text-white"
+                className="mt-2 w-full rounded-xl border border-slate-200 bg-white px-4 py-3 font-mono text-xs text-slate-950 outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20"
               />
-              <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
+              <p className="mt-1 text-xs text-slate-500">
                 Format JSON {field.jsonType ?? "array"}. Kosongkan untuk tidak mengirim.
               </p>
             </div>
@@ -69,7 +69,7 @@ export function ResourceForm({
                 rows={3}
                 value={String(value)}
                 onChange={(event) => onChange(field.name, event.target.value)}
-                className="mt-2 w-full rounded-xl border border-zinc-200 bg-white px-4 py-3 text-sm text-zinc-950 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 dark:border-zinc-700 dark:bg-zinc-900 dark:text-white"
+                className="mt-2 w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-950 outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20"
               />
             </div>
           );
@@ -83,7 +83,7 @@ export function ResourceForm({
                 id={field.name}
                 value={String(value)}
                 onChange={(event) => onChange(field.name, event.target.value)}
-                className="mt-2 h-11 w-full rounded-xl border border-zinc-200 bg-white px-3 text-sm text-zinc-950 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 dark:border-zinc-700 dark:bg-zinc-900 dark:text-white"
+                className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-950 outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20"
               >
                 <option value="">Pilih…</option>
                 {field.options?.map((option) => (
@@ -106,7 +106,7 @@ export function ResourceForm({
                   id={field.name}
                   value={String(value)}
                   onChange={(event) => onChange(field.name, event.target.value)}
-                  className="mt-2 h-11 w-full rounded-xl border border-zinc-200 bg-white px-3 text-sm text-zinc-950 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 dark:border-zinc-700 dark:bg-zinc-900 dark:text-white"
+                  className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-950 outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20"
                 >
                   <option value="">Pilih…</option>
                   {options.map((option) => (

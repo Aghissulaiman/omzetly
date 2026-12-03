@@ -5,7 +5,7 @@ function Card({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
   return (
     <div
       className={cn(
-        "rounded-2xl border border-zinc-200 bg-white shadow-sm dark:border-zinc-800 dark:bg-zinc-900",
+        "rounded-2xl border border-slate-200 bg-white shadow-sm",
         className,
       )}
       {...props}
@@ -19,12 +19,12 @@ function CardHeader({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
 
 function CardTitle({ className, ...props }: HTMLAttributes<HTMLHeadingElement>) {
   return (
-    <h3 className={cn("text-base font-semibold text-zinc-950 dark:text-white", className)} {...props} />
+    <h3 className={cn("text-base font-semibold text-slate-950", className)} {...props} />
   );
 }
 
 function CardDescription({ className, ...props }: HTMLAttributes<HTMLParagraphElement>) {
-  return <p className={cn("text-sm text-zinc-500 dark:text-zinc-400", className)} {...props} />;
+  return <p className={cn("text-sm text-slate-500", className)} {...props} />;
 }
 
 function CardContent({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
@@ -34,7 +34,7 @@ function CardContent({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
 function CardFooter({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
   return (
     <div
-      className={cn("flex items-center gap-3 border-t border-zinc-100 p-5 dark:border-zinc-800", className)}
+      className={cn("flex items-center gap-3 border-t border-slate-100 p-5", className)}
       {...props}
     />
   );

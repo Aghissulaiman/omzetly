@@ -15,7 +15,7 @@ function valueAt(row: Row, key: string): unknown {
 function Cell({ row, column }: { row: Row; column: ResourceColumn }) {
   const raw = valueAt(row, column.key);
   if (raw === null || raw === undefined || raw === "") {
-    return <span className="text-zinc-400 dark:text-zinc-500">—</span>;
+    return <span className="text-slate-400">—</span>;
   }
 
   switch (column.format) {
@@ -27,7 +27,7 @@ function Cell({ row, column }: { row: Row; column: ResourceColumn }) {
       return <Badge tone="neutral">{String(raw)}</Badge>;
     case "mono":
       return (
-        <span className="font-mono text-xs text-zinc-500 dark:text-zinc-400">{String(raw)}</span>
+        <span className="font-mono text-xs text-slate-500">{String(raw)}</span>
       );
     default:
       return <span>{String(raw)}</span>;
@@ -65,7 +65,7 @@ export function ResourceTable({
     <div className="overflow-x-auto">
       <table className="w-full min-w-[720px] text-left text-sm">
         <thead>
-          <tr className="border-b border-zinc-100 text-xs uppercase tracking-wider text-zinc-500 dark:border-zinc-800 dark:text-zinc-400">
+          <tr className="border-b border-slate-100 text-xs uppercase tracking-wider text-slate-500">
             {columns.map((column) => (
               <th key={column.key} className="whitespace-nowrap px-3 py-3 font-medium first:pl-0">
                 {column.label}
@@ -76,9 +76,9 @@ export function ResourceTable({
             ) : null}
           </tr>
         </thead>
-        <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800">
+        <tbody className="divide-y divide-slate-100">
           {rows.map((row, index) => (
-            <tr key={String(row.id ?? index)} className="hover:bg-zinc-50/60 dark:hover:bg-zinc-800/40">
+            <tr key={String(row.id ?? index)} className="hover:bg-slate-50/60">
               {columns.map((column) => (
                 <td key={column.key} className="max-w-xs truncate px-3 py-3 first:pl-0">
                   <Cell row={row} column={column} />
@@ -91,7 +91,7 @@ export function ResourceTable({
                       <button
                         type="button"
                         onClick={() => onEdit?.(row)}
-                        className="rounded-lg px-2 py-1 text-xs font-medium text-zinc-600 hover:bg-zinc-100 hover:text-zinc-950 dark:text-zinc-300 dark:hover:bg-zinc-800"
+                        className="rounded-lg px-2 py-1 text-xs font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-950"
                       >
                         Ubah
                       </button>
@@ -100,7 +100,7 @@ export function ResourceTable({
                       <button
                         type="button"
                         onClick={() => onDelete?.(row)}
-                        className="rounded-lg px-2 py-1 text-xs font-medium text-rose-600 hover:bg-rose-50 dark:text-rose-300 dark:hover:bg-rose-950/30"
+                        className="rounded-lg px-2 py-1 text-xs font-medium text-rose-600 hover:bg-rose-50"
                       >
                         Hapus
                       </button>

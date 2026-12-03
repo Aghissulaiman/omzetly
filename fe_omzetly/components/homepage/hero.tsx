@@ -1,91 +1,108 @@
-import { ArrowRightIcon, Badge, ButtonLink, SparklesIcon, TrendUpIcon, WalletIcon } from "@/components/ui";
+import { ArrowRightIcon, Badge, ButtonLink, CheckIcon, SparklesIcon } from "@/components/ui";
 import { cn } from "@/lib/cn";
+
+const HIGHLIGHTS = [
+  "Gratis 30 hari",
+  "Tanpa kartu kredit",
+  "Setup 5 menit",
+];
 
 export function Hero({ compact = false }: { compact?: boolean }) {
   return (
     <section
       className={cn(
-        "relative overflow-hidden rounded-3xl border border-emerald-200 bg-gradient-to-br from-emerald-50 via-white to-sky-50 px-6 py-14 sm:px-12 sm:py-20 dark:border-emerald-900 dark:from-emerald-950/50 dark:via-zinc-950 dark:to-sky-950/30",
+        "relative flex min-h-[calc(100vh-4rem)] items-center overflow-hidden bg-slate-50/60",
         compact ? "max-w-5xl" : "",
       )}
     >
-      <div className="pointer-events-none absolute -right-20 -top-24 h-80 w-80 rounded-full bg-emerald-200/50 blur-3xl dark:bg-emerald-500/10" />
-      <div className="pointer-events-none absolute -bottom-24 -left-20 h-72 w-72 rounded-full bg-sky-200/40 blur-3xl dark:bg-sky-500/10" />
+      <div className="mx-auto w-full max-w-6xl px-4 py-12 sm:px-8">
+        <div className="grid items-center gap-12 lg:grid-cols-2 lg:gap-16">
+          {/* KIRI — teks & CTA */}
+          <div className="text-center lg:text-left">
+            <h1 className="mt-5 text-3xl font-bold leading-[1.15] tracking-tight text-slate-950 sm:text-4xl lg:text-5xl">
+              Kelola omzet, stok, dan tim{" "}
+              <span className="text-brand-600">tanpa spreadsheet.</span>
+            </h1>
 
-      <div className="relative grid gap-10 lg:grid-cols-[1.2fr_1fr] lg:items-center">
-        <div className="space-y-6">
-          <Badge tone="success" className="w-fit gap-1.5">
-            <SparklesIcon className="h-3.5 w-3.5" />
-            Khusus usaha kuliner & ritel
-          </Badge>
+            <p className="mx-auto mt-4 max-w-lg text-base leading-relaxed text-slate-600 lg:mx-0">
+              Catat penjualan, pantau stok, dan lihat margin usaha Anda dalam
+              satu dashboard. Fokus jualan, bukan utak-atik angka.
+            </p>
 
-          <h1 className="max-w-2xl text-4xl font-bold leading-tight tracking-tight text-zinc-950 sm:text-5xl dark:text-white">
-            Kelola omzet, stok, dan tim dalam {" "}
-            <span className="text-emerald-600 dark:text-emerald-400">satu aplikasi.</span>
-          </h1>
-
-          <p className="max-w-xl text-base leading-relaxed text-zinc-600 dark:text-zinc-300">
-            Omzetly membantu coffee shop, resto, dan toko mencatat penjualan, memantau stok,
-            menghitung margin, dan membuat keputusan tanpa spreadsheet berantakan.
-          </p>
-
-          <div className="flex flex-wrap gap-3">
-            <ButtonLink href="/register" className="gap-2">
-              Mulai gratis
-              <ArrowRightIcon className="h-4 w-4" />
-            </ButtonLink>
-            <ButtonLink href="/login" variant="secondary">
-              Sudah punya akun? Masuk
-            </ButtonLink>
-          </div>
-
-          <p className="text-xs text-zinc-500 dark:text-zinc-400">
-            Tanpa kartu kredit. Langsung dapat workspace dan cabang utama.
-          </p>
-        </div>
-
-        <div className="relative">
-          <div className="rounded-3xl border border-white/70 bg-white/80 p-5 shadow-xl shadow-emerald-900/5 backdrop-blur dark:border-zinc-800 dark:bg-zinc-900/80">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-xs text-zinc-500 dark:text-zinc-400">Omzet hari ini</p>
-                <p className="mt-1 text-3xl font-bold tracking-tight text-zinc-950 dark:text-white">
-                  Rp 2.480.000
-                </p>
-              </div>
-              <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-100 text-emerald-700 dark:bg-emerald-900 dark:text-emerald-200">
-                <WalletIcon className="h-5 w-5" />
-              </span>
+            <div className="mt-7 flex flex-col items-center gap-3 sm:flex-row lg:items-start">
+              <ButtonLink
+                href="/register"
+                size="lg"
+                className="group w-full gap-2 sm:w-auto"
+              >
+                Ayo mulai sekarang
+                <ArrowRightIcon className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
+              </ButtonLink>
+              <ButtonLink
+                href="/login"
+                variant="secondary"
+                size="lg"
+                className="w-full sm:w-auto"
+              >
+                Lihat demo
+              </ButtonLink>
             </div>
 
-            <div className="mt-6 flex h-32 items-end gap-2">
-              {[38, 52, 44, 68, 60, 82, 74].map((height, index) => (
-                <div key={index} className="flex h-full flex-1 items-end">
-                  <div
-                    className="w-full rounded-t-lg bg-emerald-500/80"
-                    style={{ height: `${height}%` }}
-                  />
-                </div>
+            <ul className="mt-6 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-sm text-slate-500 lg:justify-start">
+              {HIGHLIGHTS.map((item) => (
+                <li key={item} className="flex items-center gap-1.5">
+                  <CheckIcon className="h-4 w-4 text-brand-600" />
+                  {item}
+                </li>
               ))}
-            </div>
-
-            <div className="mt-5 grid grid-cols-2 gap-3 border-t border-zinc-100 pt-4 dark:border-zinc-800">
-              <div className="rounded-xl bg-zinc-50 p-3 dark:bg-zinc-800">
-                <p className="text-xs text-zinc-500 dark:text-zinc-400">Transaksi</p>
-                <p className="mt-1 font-semibold text-zinc-900 dark:text-white">86</p>
-              </div>
-              <div className="rounded-xl bg-zinc-50 p-3 dark:bg-zinc-800">
-                <p className="text-xs text-zinc-500 dark:text-zinc-400">Stok menipis</p>
-                <p className="mt-1 font-semibold text-amber-600 dark:text-amber-300">4 item</p>
-              </div>
-            </div>
+            </ul>
           </div>
 
-          <div className="absolute -bottom-5 -left-5 hidden items-center gap-2 rounded-xl border border-emerald-200 bg-white px-4 py-3 shadow-lg sm:flex dark:border-emerald-900 dark:bg-zinc-900">
-            <TrendUpIcon className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
-            <span className="text-xs font-semibold text-zinc-900 dark:text-white">
-              Margin naik 12%
-            </span>
+          {/* KANAN — visual dashboard */}
+          <div className="relative">
+            <div className="overflow-hidden rounded-2xl bg-white shadow-2xl shadow-slate-900/10 ring-1 ring-slate-900/5">
+              <div className="flex items-center gap-1.5 bg-slate-100/70 px-4 py-2.5">
+                <span className="h-2.5 w-2.5 rounded-full bg-slate-300" />
+                <span className="h-2.5 w-2.5 rounded-full bg-slate-300" />
+                <span className="h-2.5 w-2.5 rounded-full bg-slate-300" />
+                <span className="ml-3 text-xs text-slate-400">
+                  app.omzetly.com/dashboard
+                </span>
+              </div>
+
+              <div className="space-y-4 p-5">
+                <div>
+                  <p className="text-xs text-slate-500">Omzet hari ini</p>
+                  <p className="mt-1 text-2xl font-bold tracking-tight text-slate-900">
+                    Rp 2.480.000
+                  </p>
+                  <div className="mt-4 flex h-16 items-end gap-1.5">
+                    {[38, 52, 44, 68, 60, 82, 74].map((h, i) => (
+                      <div
+                        key={i}
+                        className="flex-1 rounded-t bg-brand-500/80"
+                        style={{ height: `${h}%` }}
+                      />
+                    ))}
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <p className="text-xs text-slate-500">Transaksi</p>
+                    <p className="mt-1 font-semibold text-slate-900">86</p>
+                  </div>
+                  <div>
+                    <p className="text-xs text-slate-500">Margin</p>
+                    <p className="mt-1 font-semibold text-emerald-600">+12,4%</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Glow lembut di belakang */}
+            <div className="pointer-events-none absolute -right-10 -top-10 -z-10 h-48 w-48 rounded-full bg-brand-200/50 blur-3xl" />
+            <div className="pointer-events-none absolute -bottom-10 -left-10 -z-10 h-40 w-40 rounded-full bg-indigo-200/40 blur-3xl" />
           </div>
         </div>
       </div>

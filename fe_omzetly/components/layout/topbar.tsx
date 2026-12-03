@@ -4,12 +4,12 @@ import { SessionMenu } from "./session-menu";
 
 export function Topbar() {
   return (
-    <header className="sticky top-0 z-10 flex h-16 items-center justify-between gap-4 border-b border-zinc-200 bg-white/80 px-4 backdrop-blur sm:px-8 lg:px-10 dark:border-zinc-800 dark:bg-zinc-950/80">
+    <header className="sticky top-0 z-10 flex h-16 items-center justify-between gap-4 border-b border-slate-200 bg-white/80 px-4 backdrop-blur sm:px-8 lg:px-10">
       <div>
-        <p className="text-xs font-medium uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
+        <p className="text-xs font-medium uppercase tracking-wider text-brand-600">
           Omzetly Workspace
         </p>
-        <p className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">Ringkasan bisnis</p>
+        <p className="text-sm font-semibold text-slate-900">Ringkasan bisnis</p>
       </div>
       <Suspense
         fallback={

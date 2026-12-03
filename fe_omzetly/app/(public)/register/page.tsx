@@ -15,7 +15,7 @@ export default function RegisterPage() {
       footer={
         <>
           Sudah punya akun?{" "}
-          <Link href="/login" className="font-semibold text-emerald-600 hover:underline dark:text-emerald-400">
+          <Link href="/login" className="font-semibold text-brand-600 hover:underline">
             Masuk
           </Link>
         </>

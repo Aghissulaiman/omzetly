@@ -80,7 +80,7 @@ export function LoginForm() {
       {error ? (
         <p
           role="alert"
-          className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700 dark:border-rose-900 dark:bg-rose-950/30 dark:text-rose-200"
+          className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700"
         >
           {error}
         </p>
@@ -93,7 +93,7 @@ export function LoginForm() {
       <button
         type="button"
         onClick={() => setValues(demo)}
-        className="w-full text-center text-xs text-zinc-500 underline-offset-4 hover:underline dark:text-zinc-400"
+        className="w-full text-center text-xs text-slate-500 underline-offset-4 hover:underline"
       >
         Coba akun demo
       </button>
