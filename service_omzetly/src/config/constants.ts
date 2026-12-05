@@ -72,7 +72,10 @@ const ROLE_PERMISSIONS: Record<Role, Set<Permission>> = {
     'traceability:write',
   ]),
   cashier: new Set<Permission>([
+    'branches:read',
     'products:read',
+    'ingredients:read',
+    'inventory:read',
     'sales:read',
     'sales:write',
     'reports:read',
