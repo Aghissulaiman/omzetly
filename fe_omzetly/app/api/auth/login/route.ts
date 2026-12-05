@@ -1,7 +1,3 @@
-import { BackendApiError, backendRequest } from "@/lib/api/client";
-import { toSession } from "@/lib/auth/session-payload";
-import { saveSession } from "@/lib/session";
-
 export async function POST(request: Request) {
   try {
     const body = (await request.json()) as { email?: string; password?: string };
@@ -13,22 +9,37 @@ export async function POST(request: Request) {
       );
     }
 
-    const payload = await backendRequest<Parameters<typeof toSession>[0]>("/auth/login", {
+    // Call BE login - BE sets omzetly_session cookie and returns user data
+    const BACKEND_API_URL = process.env.BACKEND_API_URL || "http://localhost:3000/api/v1";
+    const beRes = await fetch(`${BACKEND_API_URL}/auth/login`, {
       method: "POST",
-      body: { email: body.email, password: body.password },
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(body),
+      credentials: "include",
     });
-    const session = toSession(payload);
 
-    await saveSession(session);
+    const bePayload = (await beRes.json().catch(() => null)) as {
+      success: boolean;
+      data?: { id: string; email: string; displayName: string; role: string };
+      error?: { message?: string; code?: string };
+    };
 
+    if (!bePayload?.success) {
+      return Response.json(
+        { error: { message: "Login gagal" } },
+        { status: 500 }
+      );
+    }
+
+    // BE has already set omzetly_session cookie via res.cookie()
+    // Just return success with user data
     return Response.json({
       success: true,
-      user: session.user,
-      tenants: session.tenants,
+      user: bePayload.data,
     });
   } catch (error) {
-    const status = error instanceof BackendApiError ? error.status : 500;
-    const message = error instanceof Error ? error.message : "Login gagal.";
-    return Response.json({ error: { message } }, { status });
+    return Response.json({ error: { message: "Login gagal." } }, { status: 500 });
   }
 }

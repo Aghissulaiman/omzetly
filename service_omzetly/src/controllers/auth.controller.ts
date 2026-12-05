@@ -25,7 +25,13 @@ export const login = asyncHandler(async (req, res) => {
   });
   ok(res, {
     success: true,
-    data: result.user,
+    data: {
+      ...result.user,
+      accessToken: result.accessToken,
+      refreshToken: result.refreshToken,
+      expiresIn: result.expiresIn,
+      tenants: result.tenants,
+    },
   });
 });
 
