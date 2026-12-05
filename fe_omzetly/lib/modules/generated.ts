@@ -116,35 +116,11 @@ export const resources: ResourceConfig[] = [
       },
       {
         "name": "role",
-        "label": "Peran",
-        "type": "select",
-        "options": [
-          {
-            "value": "owner",
-            "label": "Pemilik"
-          },
-          {
-            "value": "admin",
-            "label": "Admin"
-          },
-          {
-            "value": "manager",
-            "label": "Manajer"
-          },
-          {
-            "value": "cashier",
-            "label": "Kasir"
-          },
-          {
-            "value": "inventory_staff",
-            "label": "Staf gudang"
-          },
-          {
-            "value": "viewer",
-            "label": "Pengamat"
-          }
-        ],
-        "required": true
+        "label": "Peran (key)",
+        "type": "text",
+        "required": true,
+        "defaultValue": "cashier",
+        "example": "owner/admin/manager/cashier/inventory_staff/viewer atau key role custom"
       },
       {
         "name": "status",

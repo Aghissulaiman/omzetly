@@ -37,7 +37,7 @@ export default function HomePage() {
               Catat penjualan
               <ArrowRightIcon className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
             </ButtonLink>
-            <ButtonLink href={"/modules/reports-daily" as never} variant="secondary">
+            <ButtonLink href={"/modules/git" as never} variant="secondary">
               Lihat laporan
             </ButtonLink>
           </div>

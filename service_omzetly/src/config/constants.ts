@@ -10,6 +10,7 @@ export type Role = (typeof ROLES)[number];
 export const RESOURCES = [
   'tenants',
   'members',
+  'roles',
   'branches',
   'units',
   'products',
@@ -97,11 +98,32 @@ const ROLE_PERMISSIONS: Record<Role, Set<Permission>> = {
   viewer: new Set<Permission>(RESOURCES.map((resource) => `${resource}:read` as Permission)),
 };
 
-export function hasPermission(role: Role, resource: Resource, action: Action): boolean {
-  const permissions: Set<Permission> | undefined = ROLE_PERMISSIONS[role];
+export function hasPermission(role: string, resource: Resource, action: Action): boolean {
+  const permissions = (ROLE_PERMISSIONS as Record<string, Set<Permission> | undefined>)[role];
   if (!permissions) return false;
   return permissions.has(`${resource}:${action}`) || permissions.has(`*:${action}`);
 }
+
+export function isBuiltInRole(role: string): role is Role {
+  return (ROLES as readonly string[]).includes(role);
+}
+
+export function getBuiltInRolePermissions(role: Role): Permission[] {
+  return [...(ROLE_PERMISSIONS[role] ?? new Set<Permission>())];
+}
+
+export function permissionAllowed(permissions: Iterable<string>, resource: Resource, action: Action): boolean {
+  const set = permissions instanceof Set ? permissions : new Set(permissions);
+  return set.has(`${resource}:${action}`) || set.has(`*:${action}`) || set.has('*:*');
+}
+
+export const PERMISSION_OPTIONS = RESOURCES.flatMap((resource) =>
+  (['read', 'write', 'delete'] as const).map((action) => ({
+    resource,
+    action,
+    key: `${resource}:${action}` as Permission,
+  })),
+);
 
 export const MOVEMENT_TYPES = [
   'opening',

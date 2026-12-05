@@ -18,7 +18,7 @@ export const login = asyncHandler(async (req, res) => {
     user: result.user,
     tenants: result.tenants,
   }), {
-    httpOnly: true,
+    httpOnly: false,
     sameSite: 'lax',
     path: '/',
     secure: process.env.NODE_ENV === 'production',
@@ -46,7 +46,7 @@ export const refresh = asyncHandler(async (req, res) => {
     user: newTokens.user,
     tenants: newTokens.tenants,
   }), {
-    httpOnly: true,
+    httpOnly: false,
     sameSite: 'lax',
     path: '/',
     secure: process.env.NODE_ENV === 'production',

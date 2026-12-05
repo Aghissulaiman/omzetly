@@ -25,6 +25,7 @@ import { forecastsRouter } from '../modules/forecasts/forecasts.routes';
 import { recommendationsRouter } from '../modules/recommendations/recommendations.routes';
 import { publicQrRouter, traceabilityRouter } from '../modules/traceability/traceability.routes';
 import { auditRouter } from '../modules/audit/audit.routes';
+import { rolesRouter } from '../modules/roles/roles.routes';
 
 /** Public, unauthenticated routes (verified traceability data only). */
 export const publicRouter = Router();
@@ -38,6 +39,7 @@ apiRouter.use(requestTransaction, apiLimiter, idempotency);
 apiRouter.use('/auth', authRouter);
 apiRouter.use('/tenants', tenantsRouter);
 apiRouter.use('/memberships', membershipsRouter);
+apiRouter.use('/roles', rolesRouter);
 apiRouter.use('/branches', branchesRouter);
 apiRouter.use('/units', unitsRouter);
 apiRouter.use('/unit-conversions', unitConversionsRouter);

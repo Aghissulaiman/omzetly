@@ -6,7 +6,7 @@ export interface AuthenticatedUser {
   email: string;
   displayName: string;
   tenantId: string;
-  role: Role;
+  role: Role | (string & {});
   tokenId: string;
 }
 
