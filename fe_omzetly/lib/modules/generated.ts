@@ -442,14 +442,19 @@ export const resources: ResourceConfig[] = [
         "format": "text"
       },
       {
-        "key": "ingredients_summary",
-        "label": "Bahan",
-        "format": "text"
+        "key": "cost_price",
+        "label": "Harga modal",
+        "format": "currency"
       },
       {
         "key": "sale_price",
         "label": "Harga jual",
         "format": "currency"
+      },
+      {
+        "key": "ingredients_summary",
+        "label": "Bahan",
+        "format": "text"
       },
       {
         "key": "is_active",
@@ -462,7 +467,7 @@ export const resources: ResourceConfig[] = [
         "name": "sku",
         "label": "SKU",
         "type": "text",
-        "required": false
+        "required": true
       },
       {
         "name": "name",
@@ -474,19 +479,25 @@ export const resources: ResourceConfig[] = [
         "name": "categoryId",
         "label": "Kategori",
         "type": "relation",
-        "required": false,
+        "required": true,
         "relationPath": "/categories"
       },
       {
-        "name": "description",
-        "label": "Deskripsi",
-        "type": "textarea",
-        "required": false
+        "name": "costPrice",
+        "label": "Harga modal",
+        "type": "number",
+        "required": true
       },
       {
         "name": "salePrice",
         "label": "Harga jual",
         "type": "number",
+        "required": true
+      },
+      {
+        "name": "description",
+        "label": "Deskripsi",
+        "type": "textarea",
         "required": false
       },
       {

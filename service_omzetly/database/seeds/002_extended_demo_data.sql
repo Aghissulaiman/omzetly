@@ -145,14 +145,14 @@ BEGIN
     END IF;
 
     v_prod_coffee := md5(t.id::text || ':product:coffee')::uuid;
-    INSERT INTO app.products (id, tenant_id, category_id, sku, name, description, sale_price)
-    VALUES (v_prod_coffee, t.id, v_cat_drink, 'DRK-001', 'Kopi Susu', 'Kopi susu gula aren', 18000)
+    INSERT INTO app.products (id, tenant_id, category_id, sku, name, description, cost_price, sale_price)
+    VALUES (v_prod_coffee, t.id, v_cat_drink, 'DRK-001', 'Kopi Susu', 'Kopi susu gula aren', 12.15, 18000)
     ON CONFLICT DO NOTHING;
     SELECT id INTO v_prod_coffee FROM app.products WHERE tenant_id = t.id AND sku = 'DRK-001' LIMIT 1;
 
     v_prod_toast := md5(t.id::text || ':product:toast')::uuid;
-    INSERT INTO app.products (id, tenant_id, category_id, sku, name, description, sale_price)
-    VALUES (v_prod_toast, t.id, v_cat_food, 'FOD-001', 'Roti Bakar', 'Roti bakar cokelat keju', 22000)
+    INSERT INTO app.products (id, tenant_id, category_id, sku, name, description, cost_price, sale_price)
+    VALUES (v_prod_toast, t.id, v_cat_food, 'FOD-001', 'Roti Bakar', 'Roti bakar cokelat keju', 7.00, 22000)
     ON CONFLICT DO NOTHING;
     SELECT id INTO v_prod_toast FROM app.products WHERE tenant_id = t.id AND sku = 'FOD-001' LIMIT 1;
 

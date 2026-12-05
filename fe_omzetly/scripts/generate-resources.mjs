@@ -530,7 +530,14 @@ function buildColumns(path, schemaName) {
     '/units': ['name', 'symbol', 'dimension', 'is_base'],
     '/unit-conversions': ['from_unit_id', 'to_unit_id', 'factor'],
     '/categories': ['name', 'parent_id'],
-    '/products': ['name', 'sku', 'ingredients_summary', 'sale_price', 'is_active'],
+    '/products': [
+      'name',
+      'sku',
+      'cost_price',
+      'sale_price',
+      'ingredients_summary',
+      'is_active',
+    ],
     '/ingredients': ['name', 'sku', 'reorder_point', 'target_stock'],
     '/recipes': ['product_id', 'ingredient_id', 'quantity', 'expected_yield', 'valid_from'],
     '/locations': ['name', 'branch_id', 'is_active'],
@@ -559,7 +566,7 @@ function buildColumns(path, schemaName) {
   const fallback = ['id', ...Object.keys(props).map(snakeCase).slice(0, 4)];
   const names = preferred[path] ?? fallback;
 
-  return names.slice(0, path === '/sales' ? 6 : 5).map((name) => {
+  return names.slice(0, path === '/sales' || path === '/products' ? 6 : 5).map((name) => {
     let format = 'text';
     if (name === 'id') format = 'mono';
     else if (moneyKeys.test(name)) format = 'currency';

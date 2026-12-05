@@ -23,21 +23,23 @@ const ingredientSchema = z.object({
 type ProductIngredient = z.infer<typeof ingredientSchema>;
 
 const createSchema = z.object({
-  sku: z.string().trim().max(60).optional().nullable(),
+  sku: z.string().trim().min(1).max(60),
   name: z.string().trim().min(1).max(160),
-  categoryId: uuid.optional().nullable(),
+  categoryId: uuid,
   description: optionalText,
-  salePrice: decimal.default('0'),
+  costPrice: decimal,
+  salePrice: decimal,
   isActive: z.boolean().default(true),
   trackInventory: z.boolean().default(true),
   ingredients: z.array(ingredientSchema).optional(),
 });
 
 const updateSchema = z.object({
-  sku: z.string().trim().max(60).optional().nullable(),
+  sku: z.string().trim().min(1).max(60).optional(),
   name: z.string().trim().min(1).max(160).optional(),
-  categoryId: uuid.optional().nullable(),
+  categoryId: uuid.optional(),
   description: optionalText,
+  costPrice: decimal.optional(),
   salePrice: decimal.optional(),
   isActive: z.boolean().optional(),
   trackInventory: z.boolean().optional(),
@@ -80,10 +82,10 @@ async function replaceProductIngredients(
     seen.add(key);
   }
 
-  await db.query(
-    `DELETE FROM ${table('recipes')} WHERE tenant_id = $1 AND product_id = $2`,
-    [tenantId, productId],
-  );
+  await db.query(`DELETE FROM ${table('recipes')} WHERE tenant_id = $1 AND product_id = $2`, [
+    tenantId,
+    productId,
+  ]);
 
   for (const ingredient of ingredients) {
     await db.query(
@@ -109,10 +111,11 @@ export const productsRouter = crudRouter({
   createSchema,
   updateSchema,
   onBeforeCreate: (data) => ({
-    sku: data.sku ?? null,
+    sku: data.sku,
     name: data.name,
-    category_id: data.categoryId ?? null,
+    category_id: data.categoryId,
     description: data.description ?? null,
+    cost_price: data.costPrice,
     sale_price: data.salePrice,
     is_active: data.isActive,
     track_inventory: data.trackInventory,
@@ -128,6 +131,7 @@ export const productsRouter = crudRouter({
       name: 'name',
       categoryId: 'category_id',
       description: 'description',
+      costPrice: 'cost_price',
       salePrice: 'sale_price',
       isActive: 'is_active',
       trackInventory: 'track_inventory',

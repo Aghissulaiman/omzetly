@@ -53,11 +53,11 @@ INSERT INTO product_categories (id, tenant_id, name) VALUES
   ('cccc0002-0000-4000-8000-000000000002', '11111111-1111-4111-8111-111111111111', 'Makanan')
 ON CONFLICT (tenant_id, id) DO NOTHING;
 
-INSERT INTO products (id, tenant_id, category_id, sku, name, sale_price) VALUES
+INSERT INTO products (id, tenant_id, category_id, sku, name, cost_price, sale_price) VALUES
   ('dddd0001-0000-4000-8000-000000000001', '11111111-1111-4111-8111-111111111111',
-   'cccc0001-0000-4000-8000-000000000001', 'DRK-001', 'Kopi Susu', 18000),
+   'cccc0001-0000-4000-8000-000000000001', 'DRK-001', 'Kopi Susu', 12.15, 18000),
   ('dddd0002-0000-4000-8000-000000000002', '11111111-1111-4111-8111-111111111111',
-   'cccc0002-0000-4000-8000-000000000002', 'FOD-001', 'Roti Bakar', 22000)
+   'cccc0002-0000-4000-8000-000000000002', 'FOD-001', 'Roti Bakar', 7.00, 22000)
 ON CONFLICT (tenant_id, id) DO NOTHING;
 
 INSERT INTO ingredients (id, tenant_id, name, sku, base_unit_id, reorder_point, target_stock, average_unit_cost) VALUES

@@ -720,13 +720,12 @@
       },
       "ProductRequest": {
         "type": "object",
-        "required": ["name"],
+        "required": ["sku", "name", "categoryId", "costPrice", "salePrice"],
         "properties": {
           "sku": {
             "type": "string",
             "maxLength": 60,
-            "example": "DRK-001",
-            "nullable": true
+            "example": "DRK-001"
           },
           "name": {
             "type": "string",
@@ -735,18 +734,22 @@
           },
           "categoryId": {
             "type": "string",
-            "format": "uuid",
-            "nullable": true
+            "format": "uuid"
           },
-          "description": {
+          "costPrice": {
             "type": "string",
-            "maxLength": 2000,
-            "nullable": true
+            "pattern": "^\\d+(\\.\\d{1,8})?$",
+            "example": "12000.00"
           },
           "salePrice": {
             "type": "string",
             "pattern": "^\\d+(\\.\\d{1,8})?$",
             "example": "18000.00"
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 2000,
+            "nullable": true
           },
           "isActive": {
             "type": "boolean",

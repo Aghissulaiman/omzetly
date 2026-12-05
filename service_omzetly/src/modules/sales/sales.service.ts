@@ -30,6 +30,7 @@ async function computeCostAmount(
   productId: string,
   soldQuantity: number,
   soldAt: Date,
+  fallbackUnitCost: string,
 ): Promise<number> {
   const result = await requestContext.db().query<{
     quantity: string;
@@ -44,6 +45,10 @@ async function computeCostAmount(
      ORDER BY r.valid_from DESC`,
     [requestContext.tenantId(), productId, soldAt.toISOString().slice(0, 10)],
   );
+  if (result.rows.length === 0) {
+    return Number(fallbackUnitCost) * soldQuantity;
+  }
+
   return (
     result.rows.reduce((sum, row) => {
       const usage = Number(row.quantity) / Number(row.expected_yield);
@@ -93,11 +98,11 @@ export async function createSale(input: SaleInput) {
   const soldAt = input.soldAt ?? new Date();
   const computedLines = await Promise.all(
     input.lines.map(async (line) => {
-      const product = await requireById<{ name: string; track_inventory: boolean }>(
-        'products',
-        line.productId,
-        ['name', 'track_inventory'],
-      );
+      const product = await requireById<{
+        name: string;
+        track_inventory: boolean;
+        cost_price: string;
+      }>('products', line.productId, ['name', 'track_inventory', 'cost_price']);
       const gross = Number(line.unitPrice) * Number(line.quantity);
       const lineDiscount = Number(line.discountAmount ?? '0');
       const lineTax = Number(line.taxAmount ?? '0');
@@ -106,7 +111,14 @@ export async function createSale(input: SaleInput) {
       }
       const costAmount =
         line.costAmount ??
-        money(await computeCostAmount(line.productId, Number(line.quantity), soldAt));
+        money(
+          await computeCostAmount(
+            line.productId,
+            Number(line.quantity),
+            soldAt,
+            product.cost_price,
+          ),
+        );
       return {
         ...line,
         productName: product.name,

@@ -60,6 +60,7 @@ export type ProductRow = {
   id: string;
   name: string;
   sku: string | null;
+  cost_price: string | null;
   sale_price: string | null;
   is_active: boolean;
 };
