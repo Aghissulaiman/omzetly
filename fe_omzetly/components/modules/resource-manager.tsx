@@ -13,7 +13,11 @@ const PAGE_SIZE = 20;
 
 type RelationMap = Record<
   string,
-  Array<{ value: string; label: string; meta?: { baseUnitId?: string } }>
+  Array<{
+    value: string;
+    label: string;
+    meta?: { baseUnitId?: string; unitSymbol?: string };
+  }>
 >;
 type Editing = { mode: "create" } | { mode: "edit"; row: Row } | null;
 
@@ -134,7 +138,7 @@ function buildPayload(fields: ResourceField[], values: FormValues): Record<strin
         if (field.required && parsed.length === 0) {
           throw new Error(`${field.label} minimal berisi satu item.`);
         }
-        if (!field.required && parsed.length === 0) continue;
+        if (!field.required && parsed.length === 0 && !field.sendEmpty) continue;
         if (field.itemFields?.length) {
           parsed = parsed.map((item, index) => {
             if (item === null || typeof item !== "object" || Array.isArray(item)) {
@@ -248,11 +252,20 @@ export function ResourceManager({
             const value = row.id ?? row.user_id;
             if (!value) return [];
             const baseUnit = row.base_unit_id ?? row.baseUnitId;
+            const unitSymbol = row.base_unit_symbol ?? row.baseUnitSymbol;
+            const label = relationLabel(row);
             return [
               {
                 value: String(value),
-                label: relationLabel(row),
-                ...(baseUnit ? { meta: { baseUnitId: String(baseUnit) } } : {}),
+                label: unitSymbol ? `${label} (${unitSymbol})` : label,
+                ...(baseUnit || unitSymbol
+                  ? {
+                      meta: {
+                        ...(baseUnit ? { baseUnitId: String(baseUnit) } : {}),
+                        ...(unitSymbol ? { unitSymbol: String(unitSymbol) } : {}),
+                      },
+                    }
+                  : {}),
               },
             ];
           });

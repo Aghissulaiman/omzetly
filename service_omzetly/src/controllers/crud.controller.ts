@@ -29,6 +29,14 @@ export interface CrudOptions {
   onBeforeUpdate?: (
     data: Record<string, unknown>,
   ) => Record<string, unknown> | Promise<Record<string, unknown>>;
+  onAfterCreate?: (
+    row: Record<string, unknown> & { id: string },
+    data: Record<string, unknown>,
+  ) => void | Promise<void>;
+  onAfterUpdate?: (
+    row: Record<string, unknown> & { id: string },
+    data: Record<string, unknown>,
+  ) => void | Promise<void>;
   enrich?: (
     rows: Record<string, unknown>[],
   ) => Record<string, unknown>[] | Promise<Record<string, unknown>[]>;
@@ -92,9 +100,11 @@ export function createCrudController(options: CrudOptions): CrudController {
     }),
 
     create: asyncHandler(async (req, res) => {
-      let data = req.validated.body as Record<string, unknown>;
+      const input = req.validated.body as Record<string, unknown>;
+      let data = input;
       if (options.onBeforeCreate) data = await options.onBeforeCreate(data);
       const row = await insertRecord(options.table, data, tenantScoped);
+      if (options.onAfterCreate) await options.onAfterCreate(row, input);
       await writeAudit({
         action: 'create',
         entityTable: options.table,
@@ -107,9 +117,11 @@ export function createCrudController(options: CrudOptions): CrudController {
     update: asyncHandler(async (req, res) => {
       const { id } = req.validated.params as { id: string };
       const before = await requireById(options.table, id, [], tenantScoped);
-      let data = req.validated.body as Record<string, unknown>;
+      const input = req.validated.body as Record<string, unknown>;
+      let data = input;
       if (options.onBeforeUpdate) data = await options.onBeforeUpdate(data);
       const row = await updateRecord(options.table, id, data, tenantScoped);
+      if (options.onAfterUpdate) await options.onAfterUpdate(row, input);
       await writeAudit({
         action: 'update',
         entityTable: options.table,

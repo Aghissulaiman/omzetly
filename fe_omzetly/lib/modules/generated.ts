@@ -121,7 +121,7 @@ export const resources: ResourceConfig[] = [
         "options": [
           {
             "value": "owner",
-            "label": "Owner"
+            "label": "Pemilik"
           },
           {
             "value": "admin",
@@ -129,19 +129,19 @@ export const resources: ResourceConfig[] = [
           },
           {
             "value": "manager",
-            "label": "Manager"
+            "label": "Manajer"
           },
           {
             "value": "cashier",
-            "label": "Cashier"
+            "label": "Kasir"
           },
           {
             "value": "inventory_staff",
-            "label": "Inventory staff"
+            "label": "Staf gudang"
           },
           {
             "value": "viewer",
-            "label": "Viewer"
+            "label": "Pengamat"
           }
         ],
         "required": true
@@ -153,11 +153,11 @@ export const resources: ResourceConfig[] = [
         "options": [
           {
             "value": "active",
-            "label": "Active"
+            "label": "Aktif"
           },
           {
             "value": "invited",
-            "label": "Invited"
+            "label": "Diundang"
           }
         ],
         "required": false,
@@ -294,7 +294,7 @@ export const resources: ResourceConfig[] = [
         "options": [
           {
             "value": "mass",
-            "label": "Mass"
+            "label": "Massa"
           },
           {
             "value": "volume",
@@ -302,15 +302,15 @@ export const resources: ResourceConfig[] = [
           },
           {
             "value": "count",
-            "label": "Count"
+            "label": "Jumlah"
           },
           {
             "value": "length",
-            "label": "Length"
+            "label": "Panjang"
           },
           {
             "value": "other",
-            "label": "Other"
+            "label": "Lainnya"
           }
         ],
         "required": true
@@ -442,6 +442,11 @@ export const resources: ResourceConfig[] = [
         "format": "text"
       },
       {
+        "key": "ingredients_summary",
+        "label": "Bahan",
+        "format": "text"
+      },
+      {
         "key": "sale_price",
         "label": "Harga jual",
         "format": "currency"
@@ -462,7 +467,7 @@ export const resources: ResourceConfig[] = [
       {
         "name": "name",
         "label": "Nama",
-        "type": "textarea",
+        "type": "text",
         "required": true
       },
       {
@@ -497,6 +502,41 @@ export const resources: ResourceConfig[] = [
         "type": "boolean",
         "required": false,
         "defaultValue": true
+      },
+      {
+        "name": "ingredients",
+        "label": "Bahan produk (satuan dasar)",
+        "type": "json",
+        "required": false,
+        "jsonType": "array",
+        "sendEmpty": true,
+        "itemFields": [
+          {
+            "name": "ingredientId",
+            "label": "Bahan",
+            "type": "relation",
+            "required": true,
+            "relationPath": "/ingredients"
+          },
+          {
+            "name": "quantity",
+            "label": "Jumlah (satuan dasar)",
+            "type": "number",
+            "required": true
+          },
+          {
+            "name": "validFrom",
+            "label": "Berlaku dari",
+            "type": "date",
+            "required": false
+          },
+          {
+            "name": "validUntil",
+            "label": "Berlaku sampai",
+            "type": "date",
+            "required": false
+          }
+        ]
       }
     ],
     "supports": {
@@ -538,7 +578,7 @@ export const resources: ResourceConfig[] = [
       {
         "name": "name",
         "label": "Nama",
-        "type": "textarea",
+        "type": "text",
         "required": true
       },
       {
@@ -753,13 +793,13 @@ export const resources: ResourceConfig[] = [
       {
         "name": "name",
         "label": "Nama",
-        "type": "textarea",
+        "type": "text",
         "required": true
       },
       {
         "name": "contactName",
         "label": "Contact Name",
-        "type": "textarea",
+        "type": "text",
         "required": false
       },
       {
@@ -908,23 +948,23 @@ export const resources: ResourceConfig[] = [
         "options": [
           {
             "value": "cash",
-            "label": "Cash"
+            "label": "Tunai"
           },
           {
             "value": "bank_transfer",
-            "label": "Bank transfer"
+            "label": "Transfer bank"
           },
           {
             "value": "card",
-            "label": "Card"
+            "label": "Kartu"
           },
           {
             "value": "e_wallet",
-            "label": "E wallet"
+            "label": "E-wallet"
           },
           {
             "value": "other",
-            "label": "Other"
+            "label": "Lainnya"
           }
         ],
         "required": false
@@ -940,7 +980,7 @@ export const resources: ResourceConfig[] = [
           },
           {
             "value": "posted",
-            "label": "Posted"
+            "label": "Diposting"
           }
         ],
         "required": false,
@@ -949,7 +989,7 @@ export const resources: ResourceConfig[] = [
       {
         "name": "vendorName",
         "label": "Vendor Name",
-        "type": "textarea",
+        "type": "text",
         "required": false
       },
       {
@@ -1026,7 +1066,7 @@ export const resources: ResourceConfig[] = [
           },
           {
             "value": "ordered",
-            "label": "Ordered"
+            "label": "Dipesan"
           }
         ],
         "required": false,
@@ -1161,7 +1201,7 @@ export const resources: ResourceConfig[] = [
           },
           {
             "value": "posted",
-            "label": "Posted"
+            "label": "Diposting"
           }
         ],
         "required": false,
@@ -1248,14 +1288,19 @@ export const resources: ResourceConfig[] = [
         "format": "text"
       },
       {
+        "key": "items_summary",
+        "label": "Produk",
+        "format": "text"
+      },
+      {
         "key": "status",
         "label": "Status",
         "format": "badge"
       },
       {
-        "key": "channel",
-        "label": "Saluran",
-        "format": "badge"
+        "key": "payment_methods",
+        "label": "Pembayaran",
+        "format": "text"
       },
       {
         "key": "sold_at",
@@ -1293,7 +1338,7 @@ export const resources: ResourceConfig[] = [
           },
           {
             "value": "completed",
-            "label": "Completed"
+            "label": "Selesai"
           }
         ],
         "required": false,
@@ -1306,7 +1351,7 @@ export const resources: ResourceConfig[] = [
         "options": [
           {
             "value": "in_store",
-            "label": "In store"
+            "label": "Di toko"
           },
           {
             "value": "online",
@@ -1318,7 +1363,7 @@ export const resources: ResourceConfig[] = [
           },
           {
             "value": "other",
-            "label": "Other"
+            "label": "Lainnya"
           }
         ],
         "required": false,
@@ -1416,23 +1461,23 @@ export const resources: ResourceConfig[] = [
             "options": [
               {
                 "value": "cash",
-                "label": "Cash"
+                "label": "Tunai"
               },
               {
                 "value": "bank_transfer",
-                "label": "Bank transfer"
+                "label": "Transfer bank"
               },
               {
                 "value": "card",
-                "label": "Card"
+                "label": "Kartu"
               },
               {
                 "value": "e_wallet",
-                "label": "E wallet"
+                "label": "E-wallet"
               },
               {
                 "value": "other",
-                "label": "Other"
+                "label": "Lainnya"
               }
             ],
             "required": true
@@ -1450,19 +1495,19 @@ export const resources: ResourceConfig[] = [
             "options": [
               {
                 "value": "pending",
-                "label": "Pending"
+                "label": "Tertunda"
               },
               {
                 "value": "settled",
-                "label": "Settled"
+                "label": "Lunas"
               },
               {
                 "value": "failed",
-                "label": "Failed"
+                "label": "Gagal"
               },
               {
                 "value": "refunded",
-                "label": "Refunded"
+                "label": "Refund"
               }
             ],
             "required": false,
@@ -1552,27 +1597,27 @@ export const resources: ResourceConfig[] = [
         "options": [
           {
             "value": "expired",
-            "label": "Expired"
+            "label": "Kedaluwarsa"
           },
           {
             "value": "overproduction",
-            "label": "Overproduction"
+            "label": "Kelebihan produksi"
           },
           {
             "value": "spoilage",
-            "label": "Spoilage"
+            "label": "Rusak"
           },
           {
             "value": "damage",
-            "label": "Damage"
+            "label": "Rusak"
           },
           {
             "value": "quality_issue",
-            "label": "Quality issue"
+            "label": "Masalah kualitas"
           },
           {
             "value": "other",
-            "label": "Other"
+            "label": "Lainnya"
           }
         ],
         "required": true
@@ -1594,7 +1639,7 @@ export const resources: ResourceConfig[] = [
           },
           {
             "value": "posted",
-            "label": "Posted"
+            "label": "Diposting"
           }
         ],
         "required": false,
@@ -2016,7 +2061,7 @@ export const resources: ResourceConfig[] = [
       {
         "name": "certificationName",
         "label": "Nama sertifikasi",
-        "type": "textarea",
+        "type": "text",
         "required": true
       },
       {
@@ -2028,7 +2073,7 @@ export const resources: ResourceConfig[] = [
       {
         "name": "issuer",
         "label": "Penerbit",
-        "type": "textarea",
+        "type": "text",
         "required": false
       },
       {
@@ -2046,7 +2091,7 @@ export const resources: ResourceConfig[] = [
       {
         "name": "documentUri",
         "label": "URL dokumen",
-        "type": "textarea",
+        "type": "text",
         "required": false
       },
       {
@@ -2056,23 +2101,23 @@ export const resources: ResourceConfig[] = [
         "options": [
           {
             "value": "unverified",
-            "label": "Unverified"
+            "label": "Belum diverifikasi"
           },
           {
             "value": "pending",
-            "label": "Pending"
+            "label": "Tertunda"
           },
           {
             "value": "verified",
-            "label": "Verified"
+            "label": "Terverifikasi"
           },
           {
             "value": "rejected",
-            "label": "Rejected"
+            "label": "Ditolak"
           },
           {
             "value": "expired",
-            "label": "Expired"
+            "label": "Kedaluwarsa"
           }
         ],
         "required": false,
@@ -2176,15 +2221,15 @@ export const resources: ResourceConfig[] = [
           },
           {
             "value": "released",
-            "label": "Released"
+            "label": "Dilepas"
           },
           {
             "value": "recalled",
-            "label": "Recalled"
+            "label": "Ditarik"
           },
           {
             "value": "expired",
-            "label": "Expired"
+            "label": "Kedaluwarsa"
           }
         ],
         "required": false,

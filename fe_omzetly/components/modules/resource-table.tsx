@@ -4,6 +4,68 @@ import type { ResourceColumn } from "@/lib/modules/types";
 
 export type Row = Record<string, unknown>;
 
+const valueLabels: Record<string, string> = {
+  true: "Aktif",
+  false: "Nonaktif",
+  completed: "Selesai",
+  draft: "Draft",
+  voided: "Dibatalkan",
+  refunded: "Refund",
+  posted: "Diposting",
+  ordered: "Dipesan",
+  received: "Diterima",
+  pending: "Tertunda",
+  settled: "Lunas",
+  failed: "Gagal",
+  active: "Aktif",
+  inactive: "Nonaktif",
+  invited: "Diundang",
+  revoked: "Dicabut",
+  unverified: "Belum diverifikasi",
+  verified: "Terverifikasi",
+  rejected: "Ditolak",
+  accepted: "Diterima",
+  cancelled: "Dibatalkan",
+  new: "Baru",
+  partially_received: "Diterima sebagian",
+  released: "Dilepas",
+  recalled: "Ditarik",
+  expired: "Kedaluwarsa",
+  damage: "Rusak",
+  spoilage: "Rusak",
+  waste: "Limbah",
+  quality_issue: "Masalah kualitas",
+  overproduction: "Kelebihan produksi",
+  seasonal: "Musiman",
+  purchase_receipt: "Penerimaan pembelian",
+  sale_consumption: "Pemakaian penjualan",
+  return_in: "Retur masuk",
+  transfer_in: "Transfer masuk",
+  transfer_out: "Transfer keluar",
+  adjustment_in: "Penyesuaian masuk",
+  adjustment_out: "Penyesuaian keluar",
+  moving_average: "Rata-rata bergerak",
+  weighted_average: "Rata-rata tertimbang",
+  length: "Panjang",
+  owner: "Pemilik",
+  admin: "Admin",
+  manager: "Manajer",
+  cashier: "Kasir",
+  inventory_staff: "Staf gudang",
+  viewer: "Pengamat",
+  in_store: "Di toko",
+  online: "Online",
+  manual: "Manual",
+  other: "Lainnya",
+  cash: "Tunai",
+  bank_transfer: "Transfer bank",
+  card: "Kartu",
+  e_wallet: "E-wallet",
+  mass: "Massa",
+  volume: "Volume",
+  count: "Jumlah",
+};
+
 function camel(key: string) {
   return key.replace(/_([a-z])/g, (_, char: string) => char.toUpperCase());
 }
@@ -46,13 +108,15 @@ function Cell({
     case "date":
       return <span className="tabular-nums">{formatDateTime(display)}</span>;
     case "badge":
-      return <Badge tone="neutral">{display}</Badge>;
+      return (
+        <Badge tone="neutral">{valueLabels[display.toLowerCase()] ?? display}</Badge>
+      );
     case "mono":
       return (
         <span className="font-mono text-xs text-slate-500">{display}</span>
       );
     default:
-      return <span>{display}</span>;
+      return <span title={display}>{display}</span>;
   }
 }
 

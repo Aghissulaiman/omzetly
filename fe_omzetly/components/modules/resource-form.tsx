@@ -5,7 +5,11 @@ export type FormValues = Record<string, string | boolean>;
 
 type Relations = Record<
   string,
-  Array<{ value: string; label: string; meta?: { baseUnitId?: string } }>
+  Array<{
+    value: string;
+    label: string;
+    meta?: { baseUnitId?: string; unitSymbol?: string };
+  }>
 >;
 type ItemRow = Record<string, unknown>;
 

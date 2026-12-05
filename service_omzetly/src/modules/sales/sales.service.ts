@@ -200,6 +200,20 @@ export async function getSale(id: string) {
   return { ...sale, lines: lines.rows, payments: payments.rows };
 }
 
+const paymentLabels: Record<string, string> = {
+  cash: 'Tunai',
+  bank_transfer: 'Transfer bank',
+  card: 'Kartu',
+  e_wallet: 'E-wallet',
+  other: 'Lainnya',
+};
+
+function quantityLabel(value: unknown): string {
+  const parsed = Number(value);
+  if (!Number.isFinite(parsed)) return String(value ?? '');
+  return String(parsed).replace('.', ',');
+}
+
 export async function listSales(pagination: Pagination, filters: Record<string, unknown>) {
   const where: { sql: string; params: unknown[] }[] = [];
   // $1 is reserved by the repository for the tenant RLS predicate.
@@ -217,13 +231,71 @@ export async function listSales(pagination: Pagination, filters: Record<string, 
   if (filters.fromDate) addWhere('s.sold_at >= ?', filters.fromDate);
   if (filters.toDate) addWhere('s.sold_at <= ?', filters.toDate);
 
-  return listRecords({
+  const result = await listRecords<Record<string, unknown>>({
     table: 'sales s',
     columns: ['s.*'],
     pagination,
     where,
     defaultSort: 'sold_at',
   });
+
+  const rows = result.rows;
+  if (rows.length === 0) return result;
+
+  const ids = rows.map((row) => String(row.id));
+  const [lineResult, paymentResult] = await Promise.all([
+    requestContext.db().query<{
+      sale_id: string;
+      product_name_snapshot: string;
+      quantity: string;
+    }>(
+      `SELECT sale_id, product_name_snapshot, quantity
+       FROM ${table('sale_lines')}
+       WHERE tenant_id = $1 AND sale_id = ANY($2::uuid[])
+       ORDER BY created_at ASC`,
+      [requestContext.tenantId(), ids],
+    ),
+    requestContext.db().query<{ sale_id: string; method: string }>(
+      `SELECT sale_id, method
+       FROM ${table('payments')}
+       WHERE tenant_id = $1 AND sale_id = ANY($2::uuid[])
+       ORDER BY created_at ASC`,
+      [requestContext.tenantId(), ids],
+    ),
+  ]);
+
+  const linesBySale = new Map<string, { name: string; quantity: string }[]>();
+  for (const line of lineResult.rows) {
+    const list = linesBySale.get(line.sale_id) ?? [];
+    list.push({
+      name: line.product_name_snapshot || 'Produk',
+      quantity: quantityLabel(line.quantity),
+    });
+    linesBySale.set(line.sale_id, list);
+  }
+
+  const paymentsBySale = new Map<string, string[]>();
+  for (const payment of paymentResult.rows) {
+    const list = paymentsBySale.get(payment.sale_id) ?? [];
+    list.push(paymentLabels[payment.method] ?? payment.method);
+    paymentsBySale.set(payment.sale_id, list);
+  }
+
+  return {
+    total: result.total,
+    rows: rows.map((row) => {
+      const lines = linesBySale.get(String(row.id)) ?? [];
+      const methods = paymentsBySale.get(String(row.id)) ?? [];
+      return {
+        ...row,
+        items_summary: lines.length
+          ? lines.map((line) => `${line.name} ×${line.quantity}`).join(', ')
+          : '—',
+        item_count: lines.length,
+        payment_methods: methods.length ? methods.join(', ') : '—',
+      };
+    }),
+  };
 }
 
 export async function voidSale(id: string) {

@@ -251,6 +251,11 @@ const fieldLabels = {
   verification_status: 'Status verifikasi',
   verificationNotes: 'Catatan verifikasi',
   verification_notes: 'Catatan verifikasi',
+  items_summary: 'Produk',
+  ingredients_summary: 'Bahan',
+  item_count: 'Jumlah item',
+  payment_methods: 'Pembayaran',
+  channel_label: 'Saluran',
   transactionCount: 'Jumlah transaksi',
   transaction_count: 'Jumlah transaksi',
   netSales: 'Penjualan bersih',
@@ -290,6 +295,31 @@ const lineLabels = {
   PurchaseOrderRequest: 'Item pembelian',
   GoodsReceiptRequest: 'Item penerimaan',
   WasteEventRequest: 'Item limbah',
+};
+
+const customFields = {
+  ProductRequest: [
+    {
+      name: 'ingredients',
+      label: 'Bahan produk (satuan dasar)',
+      type: 'json',
+      required: false,
+      jsonType: 'array',
+      sendEmpty: true,
+      itemFields: [
+        {
+          name: 'ingredientId',
+          label: 'Bahan',
+          type: 'relation',
+          required: true,
+          relationPath: '/ingredients',
+        },
+        { name: 'quantity', label: 'Jumlah (satuan dasar)', type: 'number', required: true },
+        { name: 'validFrom', label: 'Berlaku dari', type: 'date', required: false },
+        { name: 'validUntil', label: 'Berlaku sampai', type: 'date', required: false },
+      ],
+    },
+  ],
 };
 
 const relations = {
@@ -345,6 +375,69 @@ function snakeCase(value) {
 const moneyKeys = /(price|amount|total|subtotal|cost|sales|expense|valuation|profit)/i;
 const dateKeys = /(at$|date$|time$|_at$|_date$)/i;
 const longKeys = /(description|notes|address|payload)/i;
+const shortKeys =
+  /^(name|code|sku|symbol|email|phone|contactName|vendorName|legalName|certificationName|certificateNumber|receiptNumber|orderNumber|eventNumber|expenseNumber|batchCode|issuer|timezone|documentUri|displayName|display_name)$/;
+
+const enumLabels = {
+  true: 'Aktif',
+  false: 'Nonaktif',
+  accepted: 'Diterima',
+  active: 'Aktif',
+  adjustment_in: 'Penyesuaian masuk',
+  adjustment_out: 'Penyesuaian keluar',
+  admin: 'Admin',
+  bank_transfer: 'Transfer bank',
+  cancelled: 'Dibatalkan',
+  card: 'Kartu',
+  cash: 'Tunai',
+  cashier: 'Kasir',
+  completed: 'Selesai',
+  count: 'Jumlah',
+  damage: 'Rusak',
+  dismissed: 'Diabaikan',
+  draft: 'Draft',
+  e_wallet: 'E-wallet',
+  expired: 'Kedaluwarsa',
+  failed: 'Gagal',
+  in_store: 'Di toko',
+  inventory_staff: 'Staf gudang',
+  invited: 'Diundang',
+  length: 'Panjang',
+  manager: 'Manajer',
+  manual: 'Manual',
+  mass: 'Massa',
+  moving_average: 'Rata-rata bergerak',
+  new: 'Baru',
+  online: 'Online',
+  opening: 'Saldo awal',
+  ordered: 'Dipesan',
+  other: 'Lainnya',
+  overproduction: 'Kelebihan produksi',
+  owner: 'Pemilik',
+  partially_received: 'Diterima sebagian',
+  pending: 'Tertunda',
+  posted: 'Diposting',
+  purchase_receipt: 'Penerimaan pembelian',
+  quality_issue: 'Masalah kualitas',
+  recalled: 'Ditarik',
+  received: 'Diterima',
+  refunded: 'Refund',
+  rejected: 'Ditolak',
+  released: 'Dilepas',
+  return_in: 'Retur masuk',
+  sale_consumption: 'Pemakaian penjualan',
+  seasonal: 'Musiman',
+  settled: 'Lunas',
+  spoilage: 'Rusak',
+  transfer_in: 'Transfer masuk',
+  transfer_out: 'Transfer keluar',
+  unverified: 'Belum diverifikasi',
+  verified: 'Terverifikasi',
+  viewer: 'Pengamat',
+  volume: 'Volume',
+  waste: 'Limbah',
+  weighted_average: 'Rata-rata tertimbang',
+};
 
 function humanize(value) {
   if (fieldLabels[value]) return fieldLabels[value];
@@ -366,7 +459,10 @@ function typeOfField(name, property, required, relationPath) {
   if (property.enum) {
     return {
       type: 'select',
-      options: property.enum.map((value) => ({ value: String(value), label: humanize(String(value)) })),
+      options: property.enum.map((value) => ({
+        value: String(value),
+        label: enumLabels[String(value)] ?? humanize(String(value)),
+      })),
       required,
     };
   }
@@ -382,7 +478,7 @@ function typeOfField(name, property, required, relationPath) {
   if (property.type === 'number' || property.type === 'integer' || property.pattern) {
     return { type: 'number', required };
   }
-  if (longKeys.test(name) || (property.maxLength ?? 0) > 120) {
+  if (!shortKeys.test(name) && (longKeys.test(name) || (property.maxLength ?? 0) > 200)) {
     return { type: 'textarea', required };
   }
   return { type: 'text', required };
@@ -403,7 +499,7 @@ function buildFields(schemaName) {
   const schema = schemaOf(schemaName);
   if (!schema?.properties) return [];
   const required = new Set(schema.required ?? []);
-  return Object.entries(schema.properties).map(([name, property]) => {
+  const fields = Object.entries(schema.properties).map(([name, property]) => {
     const field = {
       name,
       label: humanize(name),
@@ -419,6 +515,12 @@ function buildFields(schemaName) {
     }
     return field;
   });
+  for (const extra of customFields[schemaName] ?? []) {
+    if (!fields.some((field) => field.name === extra.name)) {
+      fields.push({ ...extra });
+    }
+  }
+  return fields;
 }
 
 function buildColumns(path, schemaName) {
@@ -428,7 +530,7 @@ function buildColumns(path, schemaName) {
     '/units': ['name', 'symbol', 'dimension', 'is_base'],
     '/unit-conversions': ['from_unit_id', 'to_unit_id', 'factor'],
     '/categories': ['name', 'parent_id'],
-    '/products': ['name', 'sku', 'sale_price', 'is_active'],
+    '/products': ['name', 'sku', 'ingredients_summary', 'sale_price', 'is_active'],
     '/ingredients': ['name', 'sku', 'reorder_point', 'target_stock'],
     '/recipes': ['product_id', 'ingredient_id', 'quantity', 'expected_yield', 'valid_from'],
     '/locations': ['name', 'branch_id', 'is_active'],
@@ -437,7 +539,14 @@ function buildColumns(path, schemaName) {
     '/expenses': ['expense_number', 'description', 'amount', 'spent_at', 'status'],
     '/purchase-orders': ['order_number', 'status', 'ordered_at', 'expected_at'],
     '/goods-receipts': ['receipt_number', 'received_at', 'status', 'location_id'],
-    '/sales': ['receipt_number', 'status', 'channel', 'sold_at', 'total_amount'],
+    '/sales': [
+      'receipt_number',
+      'items_summary',
+      'status',
+      'payment_methods',
+      'sold_at',
+      'total_amount',
+    ],
     '/waste-events': ['event_number', 'reason', 'occurred_at', 'status'],
     '/traceability/certifications': ['supplier_id', 'certification_name', 'certificate_number', 'verification_status', 'expires_at'],
     '/traceability/batches': ['batch_code', 'product_id', 'produced_at', 'quantity', 'status'],
@@ -450,7 +559,7 @@ function buildColumns(path, schemaName) {
   const fallback = ['id', ...Object.keys(props).map(snakeCase).slice(0, 4)];
   const names = preferred[path] ?? fallback;
 
-  return names.slice(0, 5).map((name) => {
+  return names.slice(0, path === '/sales' ? 6 : 5).map((name) => {
     let format = 'text';
     if (name === 'id') format = 'mono';
     else if (moneyKeys.test(name)) format = 'currency';

@@ -21,6 +21,7 @@ export type ResourceField = {
   minItems?: number;
   itemFields?: ResourceField[];
   defaultValue?: unknown;
+  sendEmpty?: boolean;
 };
 
 export type ResourceColumn = {
