@@ -180,13 +180,6 @@ function buildPayload(fields: ResourceField[], values: FormValues): Record<strin
 function listParams(config: ResourceConfig, page: number, search: string) {
   const params: Record<string, string | number> = { page, limit: PAGE_SIZE };
   if (search) params.search = search;
-  if (config.path.startsWith("/reports/")) {
-    const to = new Date();
-    const from = new Date(to);
-    from.setDate(from.getDate() - 29);
-    params.fromDate = from.toISOString();
-    params.toDate = to.toISOString();
-  }
   return params;
 }
 

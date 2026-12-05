@@ -1,20 +1,54 @@
-import { asyncHandler, created, ok } from '../common/http';
+import { asyncHandler, ok } from '../common/http';
 import * as service from '../modules/auth/auth.service';
 
 export const register = asyncHandler(async (req, res) => {
-  created(
-    res,
-    await service.register(req.validated.body as Parameters<typeof service.register>[0]),
-  );
+  res.status(201).json({
+    success: true,
+    data: await service.register(req.validated.body as Parameters<typeof service.register>[0]),
+  });
 });
 
 export const login = asyncHandler(async (req, res) => {
-  ok(res, await service.login(req.validated.body as Parameters<typeof service.login>[0]));
+  const result: any = await service.login(req.validated.body as Parameters<typeof service.login>[0]);
+  // Set session cookie
+  res.cookie('omzetly_session', JSON.stringify({
+    accessToken: result.tokens.accessToken,
+    refreshToken: result.tokens.refreshToken,
+    expiresIn: result.tokens.expiresIn,
+    user: result.user,
+    tenants: result.tenants,
+  }), {
+    httpOnly: true,
+    sameSite: 'lax',
+    path: '/',
+    secure: process.env.NODE_ENV === 'production',
+  });
+  ok(res, {
+    success: true,
+    data: result.user,
+  });
 });
 
 export const refresh = asyncHandler(async (req, res) => {
   const { refreshToken } = req.validated.body as { refreshToken: string };
-  ok(res, await service.refresh(refreshToken));
+  const newTokens: any = await service.refresh(refreshToken);
+  // Set session cookie
+  res.cookie('omzetly_session', JSON.stringify({
+    accessToken: newTokens.accessToken,
+    refreshToken: newTokens.refreshToken,
+    expiresIn: newTokens.expiresIn,
+    user: newTokens.user,
+    tenants: newTokens.tenants,
+  }), {
+    httpOnly: true,
+    sameSite: 'lax',
+    path: '/',
+    secure: process.env.NODE_ENV === 'production',
+  });
+  ok(res, {
+    success: true,
+    data: newTokens.user,
+  });
 });
 
 export const me = asyncHandler(async (req, res) => {
@@ -27,6 +61,6 @@ export const switchTenant = asyncHandler(async (req, res) => {
 });
 
 export const logout = asyncHandler(async (req, res) => {
-  const refreshToken = req.body?.refreshToken as string | undefined;
-  ok(res, await service.logout(refreshToken, req.user!.id, req.user!.tenantId));
+  res.clearCookie('omzetly_session', { path: '/' });
+  res.redirect(302, '/');
 });

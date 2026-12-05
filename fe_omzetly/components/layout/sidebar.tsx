@@ -244,7 +244,7 @@ function SidebarFooter() {
 
 export function Sidebar() {
   return (
-    <aside className="hidden w-72 shrink-0 flex-col border-r border-slate-200 bg-white lg:flex">
+    <aside className="sticky top-0 w-72 shrink-0 flex-col border-r border-slate-200 bg-white overflow-hidden lg:flex">
       <SidebarBrand />
       <div className="border-t border-slate-100" />
       <SidebarNav />
