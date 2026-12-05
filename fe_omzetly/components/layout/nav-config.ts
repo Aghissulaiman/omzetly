@@ -37,6 +37,7 @@ export const navGroups: NavGroup[] = [
       { href: "/modules/locations", label: "Lokasi" },
       { href: "/modules/suppliers", label: "Supplier" },
       { href: "/modules/branches", label: "Cabang" },
+      { href: "/modules/inventory-balances", label: "Stok" },
     ],
   },
   {

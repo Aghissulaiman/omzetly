@@ -3,7 +3,7 @@
   "info": {
     "title": "Omzetly API",
     "version": "1.0.0",
-    "description": "Backend multi-tenant F&B: master data, purchasing, sales, inventory, finance, reports, forecasting, recommendations, dan traceability. Semua uang dan kuantitas adalah string desimal (NUMERIC); semua ID adalah UUID. Struktur aplikasi: routes → middleware → controllers → services → repository. Gunakan header Idempotency-Key untuk write yang bisa di-retry.",
+    "description": "Backend multi-tenant F&B: master data, purchasing, sales, inventory, finance, reports, forecasting, recommendations, dan traceability. Semua uang dan kuantitas adalah string desimal (NUMERIC); semua ID adalah UUID. Struktur aplikasi: routes \u2192 middleware \u2192 controllers \u2192 services \u2192 repository. Gunakan header Idempotency-Key untuk write yang bisa di-retry.",
     "contact": {
       "name": "Omzetly"
     }
@@ -152,7 +152,10 @@
         "in": "query",
         "schema": {
           "type": "string",
-          "enum": ["asc", "desc"],
+          "enum": [
+            "asc",
+            "desc"
+          ],
           "default": "desc"
         }
       },
@@ -390,11 +393,16 @@
     "schemas": {
       "SuccessResponse": {
         "type": "object",
-        "required": ["success", "data"],
+        "required": [
+          "success",
+          "data"
+        ],
         "properties": {
           "success": {
             "type": "boolean",
-            "enum": [true]
+            "enum": [
+              true
+            ]
           },
           "data": {
             "description": "Payload object or array"
@@ -439,15 +447,23 @@
       },
       "ErrorResponse": {
         "type": "object",
-        "required": ["success", "error"],
+        "required": [
+          "success",
+          "error"
+        ],
         "properties": {
           "success": {
             "type": "boolean",
-            "enum": [false]
+            "enum": [
+              false
+            ]
           },
           "error": {
             "type": "object",
-            "required": ["code", "message"],
+            "required": [
+              "code",
+              "message"
+            ],
             "properties": {
               "code": {
                 "type": "string",
@@ -478,7 +494,11 @@
       },
       "TokenPair": {
         "type": "object",
-        "required": ["accessToken", "refreshToken", "expiresIn"],
+        "required": [
+          "accessToken",
+          "refreshToken",
+          "expiresIn"
+        ],
         "properties": {
           "accessToken": {
             "type": "string"
@@ -498,7 +518,12 @@
       },
       "RegisterRequest": {
         "type": "object",
-        "required": ["tenantName", "email", "displayName", "password"],
+        "required": [
+          "tenantName",
+          "email",
+          "displayName",
+          "password"
+        ],
         "properties": {
           "tenantName": {
             "type": "string",
@@ -535,7 +560,10 @@
       },
       "LoginRequest": {
         "type": "object",
-        "required": ["email", "password"],
+        "required": [
+          "email",
+          "password"
+        ],
         "properties": {
           "email": {
             "type": "string",
@@ -556,7 +584,9 @@
       },
       "RefreshRequest": {
         "type": "object",
-        "required": ["refreshToken"],
+        "required": [
+          "refreshToken"
+        ],
         "properties": {
           "refreshToken": {
             "type": "string"
@@ -565,7 +595,9 @@
       },
       "SwitchTenantRequest": {
         "type": "object",
-        "required": ["tenantId"],
+        "required": [
+          "tenantId"
+        ],
         "properties": {
           "tenantId": {
             "type": "string",
@@ -606,7 +638,10 @@
       },
       "MembershipRequest": {
         "type": "object",
-        "required": ["userId", "role"],
+        "required": [
+          "userId",
+          "role"
+        ],
         "properties": {
           "userId": {
             "type": "string",
@@ -614,18 +649,31 @@
           },
           "role": {
             "type": "string",
-            "enum": ["owner", "admin", "manager", "cashier", "inventory_staff", "viewer"]
+            "enum": [
+              "owner",
+              "admin",
+              "manager",
+              "cashier",
+              "inventory_staff",
+              "viewer"
+            ]
           },
           "status": {
             "type": "string",
-            "enum": ["active", "invited"],
+            "enum": [
+              "active",
+              "invited"
+            ],
             "default": "invited"
           }
         }
       },
       "BranchRequest": {
         "type": "object",
-        "required": ["name", "code"],
+        "required": [
+          "name",
+          "code"
+        ],
         "properties": {
           "name": {
             "type": "string",
@@ -659,7 +707,11 @@
       },
       "UnitRequest": {
         "type": "object",
-        "required": ["name", "symbol", "dimension"],
+        "required": [
+          "name",
+          "symbol",
+          "dimension"
+        ],
         "properties": {
           "name": {
             "type": "string",
@@ -673,7 +725,13 @@
           },
           "dimension": {
             "type": "string",
-            "enum": ["mass", "volume", "count", "length", "other"]
+            "enum": [
+              "mass",
+              "volume",
+              "count",
+              "length",
+              "other"
+            ]
           },
           "isBase": {
             "type": "boolean",
@@ -683,7 +741,11 @@
       },
       "UnitConversionRequest": {
         "type": "object",
-        "required": ["fromUnitId", "toUnitId", "factor"],
+        "required": [
+          "fromUnitId",
+          "toUnitId",
+          "factor"
+        ],
         "properties": {
           "fromUnitId": {
             "type": "string",
@@ -704,7 +766,9 @@
       },
       "CategoryRequest": {
         "type": "object",
-        "required": ["name"],
+        "required": [
+          "name"
+        ],
         "properties": {
           "name": {
             "type": "string",
@@ -720,7 +784,13 @@
       },
       "ProductRequest": {
         "type": "object",
-        "required": ["sku", "name", "categoryId", "costPrice", "salePrice"],
+        "required": [
+          "sku",
+          "name",
+          "categoryId",
+          "costPrice",
+          "salePrice"
+        ],
         "properties": {
           "sku": {
             "type": "string",
@@ -763,7 +833,10 @@
       },
       "IngredientRequest": {
         "type": "object",
-        "required": ["name", "baseUnitId"],
+        "required": [
+          "name",
+          "baseUnitId"
+        ],
         "properties": {
           "name": {
             "type": "string",
@@ -804,7 +877,11 @@
       },
       "RecipeRequest": {
         "type": "object",
-        "required": ["productId", "ingredientId", "quantity"],
+        "required": [
+          "productId",
+          "ingredientId",
+          "quantity"
+        ],
         "properties": {
           "productId": {
             "type": "string",
@@ -838,7 +915,10 @@
       },
       "LocationRequest": {
         "type": "object",
-        "required": ["branchId", "name"],
+        "required": [
+          "branchId",
+          "name"
+        ],
         "properties": {
           "branchId": {
             "type": "string",
@@ -857,7 +937,9 @@
       },
       "SupplierRequest": {
         "type": "object",
-        "required": ["name"],
+        "required": [
+          "name"
+        ],
         "properties": {
           "name": {
             "type": "string",
@@ -896,7 +978,11 @@
       },
       "SaleRequest": {
         "type": "object",
-        "required": ["branchId", "receiptNumber", "lines"],
+        "required": [
+          "branchId",
+          "receiptNumber",
+          "lines"
+        ],
         "properties": {
           "branchId": {
             "type": "string",
@@ -909,12 +995,20 @@
           },
           "status": {
             "type": "string",
-            "enum": ["draft", "completed"],
+            "enum": [
+              "draft",
+              "completed"
+            ],
             "default": "completed"
           },
           "channel": {
             "type": "string",
-            "enum": ["in_store", "online", "manual", "other"],
+            "enum": [
+              "in_store",
+              "online",
+              "manual",
+              "other"
+            ],
             "default": "in_store"
           },
           "soldAt": {
@@ -941,7 +1035,11 @@
             "minItems": 1,
             "items": {
               "type": "object",
-              "required": ["productId", "quantity", "unitPrice"],
+              "required": [
+                "productId",
+                "quantity",
+                "unitPrice"
+              ],
               "properties": {
                 "productId": {
                   "type": "string",
@@ -977,6 +1075,18 @@
                   "pattern": "^\\d+(\\.\\d{1,8})?$",
                   "example": "9000.00",
                   "description": "Override COGS dari recipe."
+                },
+                "calculationMethod": {
+                  "type": "string",
+                  "enum": [
+                    "remaining",
+                    "sold"
+                  ],
+                  "description": "Metode perhitungan stok: remaining = sisa stok, sold = jumlah terjual",
+                  "enumLabels": {
+                    "remaining": "Sisa stok",
+                    "sold": "Terjual"
+                  }
                 }
               }
             }
@@ -985,11 +1095,20 @@
             "type": "array",
             "items": {
               "type": "object",
-              "required": ["method", "amount"],
+              "required": [
+                "method",
+                "amount"
+              ],
               "properties": {
                 "method": {
                   "type": "string",
-                  "enum": ["cash", "bank_transfer", "card", "e_wallet", "other"]
+                  "enum": [
+                    "cash",
+                    "bank_transfer",
+                    "card",
+                    "e_wallet",
+                    "other"
+                  ]
                 },
                 "amount": {
                   "type": "string",
@@ -998,7 +1117,12 @@
                 },
                 "status": {
                   "type": "string",
-                  "enum": ["pending", "settled", "failed", "refunded"],
+                  "enum": [
+                    "pending",
+                    "settled",
+                    "failed",
+                    "refunded"
+                  ],
                   "default": "settled"
                 },
                 "reference": {
@@ -1017,7 +1141,10 @@
       },
       "PurchaseOrderRequest": {
         "type": "object",
-        "required": ["branchId", "orderNumber"],
+        "required": [
+          "branchId",
+          "orderNumber"
+        ],
         "properties": {
           "branchId": {
             "type": "string",
@@ -1034,7 +1161,10 @@
           },
           "status": {
             "type": "string",
-            "enum": ["draft", "ordered"],
+            "enum": [
+              "draft",
+              "ordered"
+            ],
             "default": "draft"
           },
           "orderedAt": {
@@ -1054,7 +1184,12 @@
             "type": "array",
             "items": {
               "type": "object",
-              "required": ["ingredientId", "orderedQuantity", "unitId", "unitCost"],
+              "required": [
+                "ingredientId",
+                "orderedQuantity",
+                "unitId",
+                "unitCost"
+              ],
               "properties": {
                 "ingredientId": {
                   "type": "string",
@@ -1081,17 +1216,30 @@
       },
       "PurchaseOrderStatusRequest": {
         "type": "object",
-        "required": ["status"],
+        "required": [
+          "status"
+        ],
         "properties": {
           "status": {
             "type": "string",
-            "enum": ["draft", "ordered", "partially_received", "received", "cancelled"]
+            "enum": [
+              "draft",
+              "ordered",
+              "partially_received",
+              "received",
+              "cancelled"
+            ]
           }
         }
       },
       "GoodsReceiptRequest": {
         "type": "object",
-        "required": ["branchId", "locationId", "receiptNumber", "lines"],
+        "required": [
+          "branchId",
+          "locationId",
+          "receiptNumber",
+          "lines"
+        ],
         "properties": {
           "purchaseOrderId": {
             "type": "string",
@@ -1112,7 +1260,10 @@
           },
           "status": {
             "type": "string",
-            "enum": ["draft", "posted"],
+            "enum": [
+              "draft",
+              "posted"
+            ],
             "default": "posted"
           },
           "receivedAt": {
@@ -1129,7 +1280,12 @@
             "minItems": 1,
             "items": {
               "type": "object",
-              "required": ["ingredientId", "receivedQuantity", "unitId", "unitCost"],
+              "required": [
+                "ingredientId",
+                "receivedQuantity",
+                "unitId",
+                "unitCost"
+              ],
               "properties": {
                 "purchaseOrderLineId": {
                   "type": "string",
@@ -1164,7 +1320,9 @@
       },
       "ExpenseCategoryRequest": {
         "type": "object",
-        "required": ["name"],
+        "required": [
+          "name"
+        ],
         "properties": {
           "name": {
             "type": "string",
@@ -1175,7 +1333,12 @@
       },
       "ExpenseRequest": {
         "type": "object",
-        "required": ["branchId", "expenseNumber", "description", "amount"],
+        "required": [
+          "branchId",
+          "expenseNumber",
+          "description",
+          "amount"
+        ],
         "properties": {
           "branchId": {
             "type": "string",
@@ -1207,11 +1370,20 @@
           },
           "paymentMethod": {
             "type": "string",
-            "enum": ["cash", "bank_transfer", "card", "e_wallet", "other"]
+            "enum": [
+              "cash",
+              "bank_transfer",
+              "card",
+              "e_wallet",
+              "other"
+            ]
           },
           "status": {
             "type": "string",
-            "enum": ["draft", "posted"],
+            "enum": [
+              "draft",
+              "posted"
+            ],
             "default": "posted"
           },
           "vendorName": {
@@ -1228,7 +1400,12 @@
       },
       "WasteEventRequest": {
         "type": "object",
-        "required": ["branchId", "eventNumber", "reason", "lines"],
+        "required": [
+          "branchId",
+          "eventNumber",
+          "reason",
+          "lines"
+        ],
         "properties": {
           "branchId": {
             "type": "string",
@@ -1249,7 +1426,14 @@
           },
           "reason": {
             "type": "string",
-            "enum": ["expired", "overproduction", "spoilage", "damage", "quality_issue", "other"]
+            "enum": [
+              "expired",
+              "overproduction",
+              "spoilage",
+              "damage",
+              "quality_issue",
+              "other"
+            ]
           },
           "notes": {
             "type": "string",
@@ -1258,7 +1442,10 @@
           },
           "status": {
             "type": "string",
-            "enum": ["draft", "posted"],
+            "enum": [
+              "draft",
+              "posted"
+            ],
             "default": "posted"
           },
           "lines": {
@@ -1266,7 +1453,12 @@
             "minItems": 1,
             "items": {
               "type": "object",
-              "required": ["ingredientId", "quantity", "unitId", "estimatedUnitCost"],
+              "required": [
+                "ingredientId",
+                "quantity",
+                "unitId",
+                "estimatedUnitCost"
+              ],
               "properties": {
                 "ingredientId": {
                   "type": "string",
@@ -1293,7 +1485,13 @@
       },
       "InventoryAdjustmentRequest": {
         "type": "object",
-        "required": ["branchId", "locationId", "ingredientId", "movementType", "quantity"],
+        "required": [
+          "branchId",
+          "locationId",
+          "ingredientId",
+          "movementType",
+          "quantity"
+        ],
         "properties": {
           "branchId": {
             "type": "string",
@@ -1355,7 +1553,10 @@
       },
       "ForecastRequest": {
         "type": "object",
-        "required": ["branchId", "productIds"],
+        "required": [
+          "branchId",
+          "productIds"
+        ],
         "properties": {
           "branchId": {
             "type": "string",
@@ -1387,7 +1588,13 @@
           },
           "method": {
             "type": "string",
-            "enum": ["moving_average", "weighted_average", "seasonal", "manual", "other"],
+            "enum": [
+              "moving_average",
+              "weighted_average",
+              "seasonal",
+              "manual",
+              "other"
+            ],
             "default": "moving_average"
           },
           "modelName": {
@@ -1399,7 +1606,9 @@
       },
       "RecommendationGenerateRequest": {
         "type": "object",
-        "required": ["branchId"],
+        "required": [
+          "branchId"
+        ],
         "properties": {
           "branchId": {
             "type": "string",
@@ -1420,7 +1629,13 @@
         "properties": {
           "status": {
             "type": "string",
-            "enum": ["new", "accepted", "dismissed", "completed", "expired"]
+            "enum": [
+              "new",
+              "accepted",
+              "dismissed",
+              "completed",
+              "expired"
+            ]
           },
           "feedback": {
             "type": "string",
@@ -1431,7 +1646,10 @@
       },
       "CertificationRequest": {
         "type": "object",
-        "required": ["supplierId", "certificationName"],
+        "required": [
+          "supplierId",
+          "certificationName"
+        ],
         "properties": {
           "supplierId": {
             "type": "string",
@@ -1467,7 +1685,13 @@
           },
           "verificationStatus": {
             "type": "string",
-            "enum": ["unverified", "pending", "verified", "rejected", "expired"],
+            "enum": [
+              "unverified",
+              "pending",
+              "verified",
+              "rejected",
+              "expired"
+            ],
             "default": "unverified"
           },
           "verificationNotes": {
@@ -1479,7 +1703,13 @@
       },
       "BatchRequest": {
         "type": "object",
-        "required": ["branchId", "productId", "batchCode", "producedAt", "quantity"],
+        "required": [
+          "branchId",
+          "productId",
+          "batchCode",
+          "producedAt",
+          "quantity"
+        ],
         "properties": {
           "branchId": {
             "type": "string",
@@ -1509,14 +1739,23 @@
           },
           "status": {
             "type": "string",
-            "enum": ["draft", "released", "recalled", "expired"],
+            "enum": [
+              "draft",
+              "released",
+              "recalled",
+              "expired"
+            ],
             "default": "draft"
           }
         }
       },
       "BatchIngredientRequest": {
         "type": "object",
-        "required": ["batchId", "ingredientId", "quantityUsed"],
+        "required": [
+          "batchId",
+          "ingredientId",
+          "quantityUsed"
+        ],
         "properties": {
           "batchId": {
             "type": "string",
@@ -1540,7 +1779,9 @@
       },
       "QrTokenRequest": {
         "type": "object",
-        "required": ["batchId"],
+        "required": [
+          "batchId"
+        ],
         "properties": {
           "batchId": {
             "type": "string",
@@ -1574,7 +1815,12 @@
           },
           "batchStatus": {
             "type": "string",
-            "enum": ["draft", "released", "recalled", "expired"]
+            "enum": [
+              "draft",
+              "released",
+              "recalled",
+              "expired"
+            ]
           },
           "verifiedCertifications": {
             "type": "array",
@@ -1608,7 +1854,9 @@
   "paths": {
     "/health": {
       "get": {
-        "tags": ["System"],
+        "tags": [
+          "System"
+        ],
         "summary": "Health check",
         "operationId": "health",
         "security": [],
@@ -1648,7 +1896,9 @@
     },
     "/ready": {
       "get": {
-        "tags": ["System"],
+        "tags": [
+          "System"
+        ],
         "summary": "Readiness check (database)",
         "operationId": "ready",
         "security": [],
@@ -1693,7 +1943,9 @@
         }
       ],
       "get": {
-        "tags": ["Public"],
+        "tags": [
+          "Public"
+        ],
         "summary": "Verifikasi QR batch publik",
         "description": "Hanya mengembalikan data terverifikasi; token dicabut akan menghasilkan 404.",
         "operationId": "verifyPublicQr",
@@ -1726,7 +1978,9 @@
     },
     "/auth/register": {
       "post": {
-        "tags": ["Auth"],
+        "tags": [
+          "Auth"
+        ],
         "summary": "Daftar tenant, owner, dan branch awal",
         "operationId": "register",
         "requestBody": {
@@ -1770,7 +2024,9 @@
     },
     "/auth/login": {
       "post": {
-        "tags": ["Auth"],
+        "tags": [
+          "Auth"
+        ],
         "summary": "Login dan pilih tenant aktif",
         "operationId": "login",
         "requestBody": {
@@ -1814,7 +2070,9 @@
     },
     "/auth/refresh": {
       "post": {
-        "tags": ["Auth"],
+        "tags": [
+          "Auth"
+        ],
         "summary": "Putar refresh token",
         "operationId": "refresh",
         "requestBody": {
@@ -1858,7 +2116,9 @@
     },
     "/auth/me": {
       "get": {
-        "tags": ["Auth"],
+        "tags": [
+          "Auth"
+        ],
         "summary": "User saat ini pada tenant aktif",
         "operationId": "me",
         "responses": {
@@ -1891,7 +2151,9 @@
     },
     "/auth/switch-tenant": {
       "post": {
-        "tags": ["Auth"],
+        "tags": [
+          "Auth"
+        ],
         "summary": "Terbitkan token untuk membership lain",
         "operationId": "switchTenant",
         "requestBody": {
@@ -1934,7 +2196,9 @@
     },
     "/auth/logout": {
       "post": {
-        "tags": ["Auth"],
+        "tags": [
+          "Auth"
+        ],
         "summary": "Cabut refresh token",
         "operationId": "logout",
         "requestBody": {
@@ -1977,7 +2241,9 @@
     },
     "/tenants/me": {
       "get": {
-        "tags": ["Tenants"],
+        "tags": [
+          "Tenants"
+        ],
         "summary": "Ambil tenant aktif",
         "operationId": "getCurrentTenant",
         "responses": {
@@ -2008,7 +2274,9 @@
         }
       },
       "patch": {
-        "tags": ["Tenants"],
+        "tags": [
+          "Tenants"
+        ],
         "summary": "Perbarui tenant aktif",
         "operationId": "updateCurrentTenant",
         "parameters": [
@@ -2056,7 +2324,9 @@
     },
     "/tenants/members": {
       "get": {
-        "tags": ["Tenants"],
+        "tags": [
+          "Tenants"
+        ],
         "summary": "Daftar anggota tenant",
         "operationId": "listTenantMembers",
         "responses": {
@@ -2089,7 +2359,9 @@
     },
     "/memberships": {
       "get": {
-        "tags": ["Tenants"],
+        "tags": [
+          "Tenants"
+        ],
         "summary": "List Membership",
         "operationId": "list_membership",
         "parameters": [
@@ -2140,7 +2412,9 @@
         }
       },
       "post": {
-        "tags": ["Tenants"],
+        "tags": [
+          "Tenants"
+        ],
         "summary": "Create Membership",
         "operationId": "create_membership",
         "parameters": [
@@ -2193,7 +2467,9 @@
         }
       ],
       "get": {
-        "tags": ["Tenants"],
+        "tags": [
+          "Tenants"
+        ],
         "summary": "Get Membership",
         "operationId": "get_membership",
         "responses": {
@@ -2224,7 +2500,9 @@
         }
       },
       "patch": {
-        "tags": ["Tenants"],
+        "tags": [
+          "Tenants"
+        ],
         "summary": "Update Membership",
         "operationId": "update_membership",
         "parameters": [
@@ -2270,7 +2548,9 @@
         }
       },
       "delete": {
-        "tags": ["Tenants"],
+        "tags": [
+          "Tenants"
+        ],
         "summary": "Deactivate or delete Membership",
         "operationId": "delete_membership",
         "parameters": [
@@ -2308,7 +2588,9 @@
     },
     "/branches": {
       "get": {
-        "tags": ["Master Data"],
+        "tags": [
+          "Master Data"
+        ],
         "summary": "List Branch",
         "operationId": "list_branch",
         "parameters": [
@@ -2356,7 +2638,9 @@
         }
       },
       "post": {
-        "tags": ["Master Data"],
+        "tags": [
+          "Master Data"
+        ],
         "summary": "Create Branch",
         "operationId": "create_branch",
         "parameters": [
@@ -2409,7 +2693,9 @@
         }
       ],
       "get": {
-        "tags": ["Master Data"],
+        "tags": [
+          "Master Data"
+        ],
         "summary": "Get Branch",
         "operationId": "get_branch",
         "responses": {
@@ -2440,7 +2726,9 @@
         }
       },
       "patch": {
-        "tags": ["Master Data"],
+        "tags": [
+          "Master Data"
+        ],
         "summary": "Update Branch",
         "operationId": "update_branch",
         "parameters": [
@@ -2486,7 +2774,9 @@
         }
       },
       "delete": {
-        "tags": ["Master Data"],
+        "tags": [
+          "Master Data"
+        ],
         "summary": "Deactivate or delete Branch",
         "operationId": "delete_branch",
         "parameters": [
@@ -2524,7 +2814,9 @@
     },
     "/units": {
       "get": {
-        "tags": ["Master Data"],
+        "tags": [
+          "Master Data"
+        ],
         "summary": "List Unit",
         "operationId": "list_unit",
         "parameters": [
@@ -2572,7 +2864,9 @@
         }
       },
       "post": {
-        "tags": ["Master Data"],
+        "tags": [
+          "Master Data"
+        ],
         "summary": "Create Unit",
         "operationId": "create_unit",
         "parameters": [
@@ -2625,7 +2919,9 @@
         }
       ],
       "get": {
-        "tags": ["Master Data"],
+        "tags": [
+          "Master Data"
+        ],
         "summary": "Get Unit",
         "operationId": "get_unit",
         "responses": {
@@ -2656,7 +2952,9 @@
         }
       },
       "patch": {
-        "tags": ["Master Data"],
+        "tags": [
+          "Master Data"
+        ],
         "summary": "Update Unit",
         "operationId": "update_unit",
         "parameters": [
@@ -2702,7 +3000,9 @@
         }
       },
       "delete": {
-        "tags": ["Master Data"],
+        "tags": [
+          "Master Data"
+        ],
         "summary": "Deactivate or delete Unit",
         "operationId": "delete_unit",
         "parameters": [
@@ -2740,7 +3040,9 @@
     },
     "/unit-conversions": {
       "get": {
-        "tags": ["Master Data"],
+        "tags": [
+          "Master Data"
+        ],
         "summary": "List UnitConversion",
         "operationId": "list_unitconversion",
         "parameters": [
@@ -2791,7 +3093,9 @@
         }
       },
       "post": {
-        "tags": ["Master Data"],
+        "tags": [
+          "Master Data"
+        ],
         "summary": "Create UnitConversion",
         "operationId": "create_unitconversion",
         "parameters": [
@@ -2844,7 +3148,9 @@
         }
       ],
       "get": {
-        "tags": ["Master Data"],
+        "tags": [
+          "Master Data"
+        ],
         "summary": "Get UnitConversion",
         "operationId": "get_unitconversion",
         "responses": {
@@ -2875,7 +3181,9 @@
         }
       },
       "patch": {
-        "tags": ["Master Data"],
+        "tags": [
+          "Master Data"
+        ],
         "summary": "Update UnitConversion",
         "operationId": "update_unitconversion",
         "parameters": [
@@ -2921,7 +3229,9 @@
         }
       },
       "delete": {
-        "tags": ["Master Data"],
+        "tags": [
+          "Master Data"
+        ],
         "summary": "Deactivate or delete UnitConversion",
         "operationId": "delete_unitconversion",
         "parameters": [
@@ -2959,7 +3269,9 @@
     },
     "/categories": {
       "get": {
-        "tags": ["Master Data"],
+        "tags": [
+          "Master Data"
+        ],
         "summary": "List Category",
         "operationId": "list_category",
         "parameters": [
@@ -3007,7 +3319,9 @@
         }
       },
       "post": {
-        "tags": ["Master Data"],
+        "tags": [
+          "Master Data"
+        ],
         "summary": "Create Category",
         "operationId": "create_category",
         "parameters": [
@@ -3060,7 +3374,9 @@
         }
       ],
       "get": {
-        "tags": ["Master Data"],
+        "tags": [
+          "Master Data"
+        ],
         "summary": "Get Category",
         "operationId": "get_category",
         "responses": {
@@ -3091,7 +3407,9 @@
         }
       },
       "patch": {
-        "tags": ["Master Data"],
+        "tags": [
+          "Master Data"
+        ],
         "summary": "Update Category",
         "operationId": "update_category",
         "parameters": [
@@ -3137,7 +3455,9 @@
         }
       },
       "delete": {
-        "tags": ["Master Data"],
+        "tags": [
+          "Master Data"
+        ],
         "summary": "Deactivate or delete Category",
         "operationId": "delete_category",
         "parameters": [
@@ -3175,7 +3495,9 @@
     },
     "/products": {
       "get": {
-        "tags": ["Master Data"],
+        "tags": [
+          "Master Data"
+        ],
         "summary": "List Product",
         "operationId": "list_product",
         "parameters": [
@@ -3223,7 +3545,9 @@
         }
       },
       "post": {
-        "tags": ["Master Data"],
+        "tags": [
+          "Master Data"
+        ],
         "summary": "Create Product",
         "operationId": "create_product",
         "parameters": [
@@ -3276,7 +3600,9 @@
         }
       ],
       "get": {
-        "tags": ["Master Data"],
+        "tags": [
+          "Master Data"
+        ],
         "summary": "Get Product",
         "operationId": "get_product",
         "responses": {
@@ -3307,7 +3633,9 @@
         }
       },
       "patch": {
-        "tags": ["Master Data"],
+        "tags": [
+          "Master Data"
+        ],
         "summary": "Update Product",
         "operationId": "update_product",
         "parameters": [
@@ -3353,7 +3681,9 @@
         }
       },
       "delete": {
-        "tags": ["Master Data"],
+        "tags": [
+          "Master Data"
+        ],
         "summary": "Deactivate or delete Product",
         "operationId": "delete_product",
         "parameters": [
@@ -3391,7 +3721,9 @@
     },
     "/ingredients": {
       "get": {
-        "tags": ["Master Data"],
+        "tags": [
+          "Master Data"
+        ],
         "summary": "List Ingredient",
         "operationId": "list_ingredient",
         "parameters": [
@@ -3439,7 +3771,9 @@
         }
       },
       "post": {
-        "tags": ["Master Data"],
+        "tags": [
+          "Master Data"
+        ],
         "summary": "Create Ingredient",
         "operationId": "create_ingredient",
         "parameters": [
@@ -3492,7 +3826,9 @@
         }
       ],
       "get": {
-        "tags": ["Master Data"],
+        "tags": [
+          "Master Data"
+        ],
         "summary": "Get Ingredient",
         "operationId": "get_ingredient",
         "responses": {
@@ -3523,7 +3859,9 @@
         }
       },
       "patch": {
-        "tags": ["Master Data"],
+        "tags": [
+          "Master Data"
+        ],
         "summary": "Update Ingredient",
         "operationId": "update_ingredient",
         "parameters": [
@@ -3569,7 +3907,9 @@
         }
       },
       "delete": {
-        "tags": ["Master Data"],
+        "tags": [
+          "Master Data"
+        ],
         "summary": "Deactivate or delete Ingredient",
         "operationId": "delete_ingredient",
         "parameters": [
@@ -3607,7 +3947,9 @@
     },
     "/recipes": {
       "get": {
-        "tags": ["Master Data"],
+        "tags": [
+          "Master Data"
+        ],
         "summary": "List Recipe",
         "operationId": "list_recipe",
         "parameters": [
@@ -3661,7 +4003,9 @@
         }
       },
       "post": {
-        "tags": ["Master Data"],
+        "tags": [
+          "Master Data"
+        ],
         "summary": "Create Recipe",
         "operationId": "create_recipe",
         "parameters": [
@@ -3714,7 +4058,9 @@
         }
       ],
       "get": {
-        "tags": ["Master Data"],
+        "tags": [
+          "Master Data"
+        ],
         "summary": "Get Recipe",
         "operationId": "get_recipe",
         "responses": {
@@ -3745,7 +4091,9 @@
         }
       },
       "patch": {
-        "tags": ["Master Data"],
+        "tags": [
+          "Master Data"
+        ],
         "summary": "Update Recipe",
         "operationId": "update_recipe",
         "parameters": [
@@ -3791,7 +4139,9 @@
         }
       },
       "delete": {
-        "tags": ["Master Data"],
+        "tags": [
+          "Master Data"
+        ],
         "summary": "Deactivate or delete Recipe",
         "operationId": "delete_recipe",
         "parameters": [
@@ -3829,7 +4179,9 @@
     },
     "/locations": {
       "get": {
-        "tags": ["Master Data"],
+        "tags": [
+          "Master Data"
+        ],
         "summary": "List Location",
         "operationId": "list_location",
         "parameters": [
@@ -3880,7 +4232,9 @@
         }
       },
       "post": {
-        "tags": ["Master Data"],
+        "tags": [
+          "Master Data"
+        ],
         "summary": "Create Location",
         "operationId": "create_location",
         "parameters": [
@@ -3933,7 +4287,9 @@
         }
       ],
       "get": {
-        "tags": ["Master Data"],
+        "tags": [
+          "Master Data"
+        ],
         "summary": "Get Location",
         "operationId": "get_location",
         "responses": {
@@ -3964,7 +4320,9 @@
         }
       },
       "patch": {
-        "tags": ["Master Data"],
+        "tags": [
+          "Master Data"
+        ],
         "summary": "Update Location",
         "operationId": "update_location",
         "parameters": [
@@ -4010,7 +4368,9 @@
         }
       },
       "delete": {
-        "tags": ["Master Data"],
+        "tags": [
+          "Master Data"
+        ],
         "summary": "Deactivate or delete Location",
         "operationId": "delete_location",
         "parameters": [
@@ -4048,7 +4408,9 @@
     },
     "/suppliers": {
       "get": {
-        "tags": ["Master Data"],
+        "tags": [
+          "Master Data"
+        ],
         "summary": "List Supplier",
         "operationId": "list_supplier",
         "parameters": [
@@ -4096,7 +4458,9 @@
         }
       },
       "post": {
-        "tags": ["Master Data"],
+        "tags": [
+          "Master Data"
+        ],
         "summary": "Create Supplier",
         "operationId": "create_supplier",
         "parameters": [
@@ -4149,7 +4513,9 @@
         }
       ],
       "get": {
-        "tags": ["Master Data"],
+        "tags": [
+          "Master Data"
+        ],
         "summary": "Get Supplier",
         "operationId": "get_supplier",
         "responses": {
@@ -4180,7 +4546,9 @@
         }
       },
       "patch": {
-        "tags": ["Master Data"],
+        "tags": [
+          "Master Data"
+        ],
         "summary": "Update Supplier",
         "operationId": "update_supplier",
         "parameters": [
@@ -4226,7 +4594,9 @@
         }
       },
       "delete": {
-        "tags": ["Master Data"],
+        "tags": [
+          "Master Data"
+        ],
         "summary": "Deactivate or delete Supplier",
         "operationId": "delete_supplier",
         "parameters": [
@@ -4264,7 +4634,9 @@
     },
     "/expense-categories": {
       "get": {
-        "tags": ["Finance"],
+        "tags": [
+          "Finance"
+        ],
         "summary": "List ExpenseCategory",
         "operationId": "list_expensecategory",
         "parameters": [
@@ -4312,7 +4684,9 @@
         }
       },
       "post": {
-        "tags": ["Finance"],
+        "tags": [
+          "Finance"
+        ],
         "summary": "Create ExpenseCategory",
         "operationId": "create_expensecategory",
         "parameters": [
@@ -4365,7 +4739,9 @@
         }
       ],
       "get": {
-        "tags": ["Finance"],
+        "tags": [
+          "Finance"
+        ],
         "summary": "Get ExpenseCategory",
         "operationId": "get_expensecategory",
         "responses": {
@@ -4396,7 +4772,9 @@
         }
       },
       "patch": {
-        "tags": ["Finance"],
+        "tags": [
+          "Finance"
+        ],
         "summary": "Update ExpenseCategory",
         "operationId": "update_expensecategory",
         "parameters": [
@@ -4442,7 +4820,9 @@
         }
       },
       "delete": {
-        "tags": ["Finance"],
+        "tags": [
+          "Finance"
+        ],
         "summary": "Deactivate or delete ExpenseCategory",
         "operationId": "delete_expensecategory",
         "parameters": [
@@ -4480,7 +4860,9 @@
     },
     "/expenses": {
       "get": {
-        "tags": ["Finance"],
+        "tags": [
+          "Finance"
+        ],
         "summary": "List Expense",
         "operationId": "list_expense",
         "parameters": [
@@ -4534,7 +4916,9 @@
         }
       },
       "post": {
-        "tags": ["Finance"],
+        "tags": [
+          "Finance"
+        ],
         "summary": "Create Expense",
         "operationId": "create_expense",
         "parameters": [
@@ -4587,7 +4971,9 @@
         }
       ],
       "get": {
-        "tags": ["Finance"],
+        "tags": [
+          "Finance"
+        ],
         "summary": "Get Expense",
         "operationId": "get_expense",
         "responses": {
@@ -4618,7 +5004,9 @@
         }
       },
       "patch": {
-        "tags": ["Finance"],
+        "tags": [
+          "Finance"
+        ],
         "summary": "Update Expense",
         "operationId": "update_expense",
         "parameters": [
@@ -4664,7 +5052,9 @@
         }
       },
       "delete": {
-        "tags": ["Finance"],
+        "tags": [
+          "Finance"
+        ],
         "summary": "Deactivate or delete Expense",
         "operationId": "delete_expense",
         "parameters": [
@@ -4702,7 +5092,9 @@
     },
     "/purchase-orders": {
       "get": {
-        "tags": ["Purchasing"],
+        "tags": [
+          "Purchasing"
+        ],
         "summary": "Daftar purchase order",
         "operationId": "listPurchaseOrders",
         "parameters": [
@@ -4759,7 +5151,9 @@
         }
       },
       "post": {
-        "tags": ["Purchasing"],
+        "tags": [
+          "Purchasing"
+        ],
         "summary": "Buat purchase order beserta line",
         "operationId": "createPurchaseOrder",
         "parameters": [
@@ -4812,7 +5206,9 @@
         }
       ],
       "get": {
-        "tags": ["Purchasing"],
+        "tags": [
+          "Purchasing"
+        ],
         "summary": "Ambil purchase order",
         "operationId": "getPurchaseOrder",
         "responses": {
@@ -4850,7 +5246,9 @@
         }
       ],
       "patch": {
-        "tags": ["Purchasing"],
+        "tags": [
+          "Purchasing"
+        ],
         "summary": "Perbarui status purchase order",
         "operationId": "updatePurchaseOrderStatus",
         "parameters": [
@@ -4898,7 +5296,9 @@
     },
     "/goods-receipts": {
       "get": {
-        "tags": ["Purchasing"],
+        "tags": [
+          "Purchasing"
+        ],
         "summary": "Daftar goods receipt",
         "operationId": "listGoodsReceipts",
         "parameters": [
@@ -4952,7 +5352,9 @@
         }
       },
       "post": {
-        "tags": ["Purchasing"],
+        "tags": [
+          "Purchasing"
+        ],
         "summary": "Terima barang dan posting pergerakan stok",
         "operationId": "receiveGoods",
         "parameters": [
@@ -5005,7 +5407,9 @@
         }
       ],
       "get": {
-        "tags": ["Purchasing"],
+        "tags": [
+          "Purchasing"
+        ],
         "summary": "Ambil goods receipt",
         "operationId": "getGoodsReceipt",
         "responses": {
@@ -5038,7 +5442,9 @@
     },
     "/sales": {
       "get": {
-        "tags": ["Sales"],
+        "tags": [
+          "Sales"
+        ],
         "summary": "Daftar penjualan",
         "operationId": "listSales",
         "parameters": [
@@ -5068,7 +5474,12 @@
             "in": "query",
             "schema": {
               "type": "string",
-              "enum": ["in_store", "online", "manual", "other"]
+              "enum": [
+                "in_store",
+                "online",
+                "manual",
+                "other"
+              ]
             }
           },
           {
@@ -5106,7 +5517,9 @@
         }
       },
       "post": {
-        "tags": ["Sales"],
+        "tags": [
+          "Sales"
+        ],
         "summary": "Buat penjualan, line, payment, dan konsumsi stok secara atomik",
         "operationId": "createSale",
         "parameters": [
@@ -5159,7 +5572,9 @@
         }
       ],
       "get": {
-        "tags": ["Sales"],
+        "tags": [
+          "Sales"
+        ],
         "summary": "Ambil penjualan beserta line dan payment",
         "operationId": "getSale",
         "responses": {
@@ -5197,7 +5612,9 @@
         }
       ],
       "post": {
-        "tags": ["Sales"],
+        "tags": [
+          "Sales"
+        ],
         "summary": "Batalkan penjualan dengan movement kompensasi",
         "operationId": "voidSale",
         "parameters": [
@@ -5235,7 +5652,9 @@
     },
     "/waste-events": {
       "get": {
-        "tags": ["Finance"],
+        "tags": [
+          "Finance"
+        ],
         "summary": "Daftar waste event",
         "operationId": "listWasteEvents",
         "parameters": [
@@ -5305,7 +5724,9 @@
         }
       },
       "post": {
-        "tags": ["Finance"],
+        "tags": [
+          "Finance"
+        ],
         "summary": "Buat waste event dan kurangi stok",
         "operationId": "createWasteEvent",
         "parameters": [
@@ -5358,7 +5779,9 @@
         }
       ],
       "get": {
-        "tags": ["Finance"],
+        "tags": [
+          "Finance"
+        ],
         "summary": "Ambil waste event",
         "operationId": "getWasteEvent",
         "responses": {
@@ -5396,7 +5819,9 @@
         }
       ],
       "post": {
-        "tags": ["Finance"],
+        "tags": [
+          "Finance"
+        ],
         "summary": "Batalkan waste event",
         "operationId": "voidWasteEvent",
         "parameters": [
@@ -5434,7 +5859,9 @@
     },
     "/inventory/movements": {
       "get": {
-        "tags": ["Inventory"],
+        "tags": [
+          "Inventory"
+        ],
         "summary": "Daftar stock movement (append-only)",
         "operationId": "listStockMovements",
         "parameters": [
@@ -5505,7 +5932,9 @@
     },
     "/inventory/balances": {
       "get": {
-        "tags": ["Inventory"],
+        "tags": [
+          "Inventory"
+        ],
         "summary": "Daftar saldo stok saat ini",
         "operationId": "listInventoryBalances",
         "parameters": [
@@ -5564,7 +5993,9 @@
     },
     "/inventory/adjustments": {
       "post": {
-        "tags": ["Inventory"],
+        "tags": [
+          "Inventory"
+        ],
         "summary": "Posting penyesuaian stok manual",
         "operationId": "createStockAdjustment",
         "parameters": [
@@ -5612,7 +6043,9 @@
     },
     "/reports/daily": {
       "get": {
-        "tags": ["Reports"],
+        "tags": [
+          "Reports"
+        ],
         "summary": "Ringkasan penjualan, biaya, dan waste harian",
         "operationId": "dailyReport",
         "parameters": [
@@ -5656,7 +6089,9 @@
     },
     "/reports/product-margin": {
       "get": {
-        "tags": ["Reports"],
+        "tags": [
+          "Reports"
+        ],
         "summary": "Margin produk harian",
         "operationId": "productMarginReport",
         "parameters": [
@@ -5700,7 +6135,9 @@
     },
     "/reports/top-products": {
       "get": {
-        "tags": ["Reports"],
+        "tags": [
+          "Reports"
+        ],
         "summary": "Produk terlaris",
         "operationId": "topProductsReport",
         "parameters": [
@@ -5747,7 +6184,9 @@
     },
     "/reports/inventory-valuation": {
       "get": {
-        "tags": ["Reports"],
+        "tags": [
+          "Reports"
+        ],
         "summary": "Valuasi stok pada average cost",
         "operationId": "inventoryValuationReport",
         "responses": {
@@ -5780,7 +6219,9 @@
     },
     "/reports/low-stock": {
       "get": {
-        "tags": ["Reports"],
+        "tags": [
+          "Reports"
+        ],
         "summary": "Ingredient di bawah reorder point",
         "operationId": "lowStockReport",
         "responses": {
@@ -5813,7 +6254,9 @@
     },
     "/forecasts/generate": {
       "post": {
-        "tags": ["Intelligence"],
+        "tags": [
+          "Intelligence"
+        ],
         "summary": "Generate forecast rata-rata bergerak",
         "operationId": "generateForecast",
         "parameters": [
@@ -5861,7 +6304,9 @@
     },
     "/forecasts/runs": {
       "get": {
-        "tags": ["Intelligence"],
+        "tags": [
+          "Intelligence"
+        ],
         "summary": "Daftar forecast run",
         "operationId": "listForecastRuns",
         "parameters": [
@@ -5922,7 +6367,9 @@
         }
       ],
       "get": {
-        "tags": ["Intelligence"],
+        "tags": [
+          "Intelligence"
+        ],
         "summary": "Ambil forecast run beserta point",
         "operationId": "getForecastRun",
         "responses": {
@@ -5955,7 +6402,9 @@
     },
     "/recommendations": {
       "get": {
-        "tags": ["Intelligence"],
+        "tags": [
+          "Intelligence"
+        ],
         "summary": "Daftar rekomendasi",
         "operationId": "listRecommendations",
         "parameters": [
@@ -6020,7 +6469,9 @@
     },
     "/recommendations/generate": {
       "post": {
-        "tags": ["Intelligence"],
+        "tags": [
+          "Intelligence"
+        ],
         "summary": "Generate rekomendasi stok/produksi",
         "operationId": "generateRecommendations",
         "parameters": [
@@ -6073,7 +6524,9 @@
         }
       ],
       "get": {
-        "tags": ["Intelligence"],
+        "tags": [
+          "Intelligence"
+        ],
         "summary": "Ambil rekomendasi",
         "operationId": "getRecommendation",
         "responses": {
@@ -6104,7 +6557,9 @@
         }
       },
       "patch": {
-        "tags": ["Intelligence"],
+        "tags": [
+          "Intelligence"
+        ],
         "summary": "Perbarui status/feedback rekomendasi",
         "operationId": "updateRecommendation",
         "parameters": [
@@ -6152,7 +6607,9 @@
     },
     "/traceability/certifications": {
       "get": {
-        "tags": ["Traceability"],
+        "tags": [
+          "Traceability"
+        ],
         "summary": "List Certification",
         "operationId": "list_certification",
         "parameters": [
@@ -6210,7 +6667,9 @@
         }
       },
       "post": {
-        "tags": ["Traceability"],
+        "tags": [
+          "Traceability"
+        ],
         "summary": "Create Certification",
         "operationId": "create_certification",
         "parameters": [
@@ -6263,7 +6722,9 @@
         }
       ],
       "get": {
-        "tags": ["Traceability"],
+        "tags": [
+          "Traceability"
+        ],
         "summary": "Get Certification",
         "operationId": "get_certification",
         "responses": {
@@ -6294,7 +6755,9 @@
         }
       },
       "patch": {
-        "tags": ["Traceability"],
+        "tags": [
+          "Traceability"
+        ],
         "summary": "Update Certification",
         "operationId": "update_certification",
         "parameters": [
@@ -6340,7 +6803,9 @@
         }
       },
       "delete": {
-        "tags": ["Traceability"],
+        "tags": [
+          "Traceability"
+        ],
         "summary": "Deactivate or delete Certification",
         "operationId": "delete_certification",
         "parameters": [
@@ -6378,7 +6843,9 @@
     },
     "/traceability/batches": {
       "get": {
-        "tags": ["Traceability"],
+        "tags": [
+          "Traceability"
+        ],
         "summary": "List Batch",
         "operationId": "list_batch",
         "parameters": [
@@ -6435,7 +6902,9 @@
         }
       },
       "post": {
-        "tags": ["Traceability"],
+        "tags": [
+          "Traceability"
+        ],
         "summary": "Create Batch",
         "operationId": "create_batch",
         "parameters": [
@@ -6488,7 +6957,9 @@
         }
       ],
       "get": {
-        "tags": ["Traceability"],
+        "tags": [
+          "Traceability"
+        ],
         "summary": "Get Batch",
         "operationId": "get_batch",
         "responses": {
@@ -6519,7 +6990,9 @@
         }
       },
       "patch": {
-        "tags": ["Traceability"],
+        "tags": [
+          "Traceability"
+        ],
         "summary": "Update Batch",
         "operationId": "update_batch",
         "parameters": [
@@ -6565,7 +7038,9 @@
         }
       },
       "delete": {
-        "tags": ["Traceability"],
+        "tags": [
+          "Traceability"
+        ],
         "summary": "Deactivate or delete Batch",
         "operationId": "delete_batch",
         "parameters": [
@@ -6603,7 +7078,9 @@
     },
     "/traceability/batch-ingredients": {
       "get": {
-        "tags": ["Traceability"],
+        "tags": [
+          "Traceability"
+        ],
         "summary": "List BatchIngredient",
         "operationId": "list_batchingredient",
         "parameters": [
@@ -6657,7 +7134,9 @@
         }
       },
       "post": {
-        "tags": ["Traceability"],
+        "tags": [
+          "Traceability"
+        ],
         "summary": "Create BatchIngredient",
         "operationId": "create_batchingredient",
         "parameters": [
@@ -6710,7 +7189,9 @@
         }
       ],
       "get": {
-        "tags": ["Traceability"],
+        "tags": [
+          "Traceability"
+        ],
         "summary": "Get BatchIngredient",
         "operationId": "get_batchingredient",
         "responses": {
@@ -6741,7 +7222,9 @@
         }
       },
       "patch": {
-        "tags": ["Traceability"],
+        "tags": [
+          "Traceability"
+        ],
         "summary": "Update BatchIngredient",
         "operationId": "update_batchingredient",
         "parameters": [
@@ -6787,7 +7270,9 @@
         }
       },
       "delete": {
-        "tags": ["Traceability"],
+        "tags": [
+          "Traceability"
+        ],
         "summary": "Deactivate or delete BatchIngredient",
         "operationId": "delete_batchingredient",
         "parameters": [
@@ -6825,7 +7310,9 @@
     },
     "/traceability/qr-tokens": {
       "get": {
-        "tags": ["Traceability"],
+        "tags": [
+          "Traceability"
+        ],
         "summary": "Daftar QR token batch",
         "operationId": "listQrTokens",
         "parameters": [
@@ -6876,7 +7363,9 @@
         }
       },
       "post": {
-        "tags": ["Traceability"],
+        "tags": [
+          "Traceability"
+        ],
         "summary": "Terbitkan QR token (token hanya dikembalikan sekali)",
         "operationId": "issueQrToken",
         "parameters": [
@@ -6929,7 +7418,9 @@
         }
       ],
       "post": {
-        "tags": ["Traceability"],
+        "tags": [
+          "Traceability"
+        ],
         "summary": "Cabut QR token",
         "operationId": "revokeQrToken",
         "parameters": [
@@ -6967,7 +7458,9 @@
     },
     "/audit-log": {
       "get": {
-        "tags": ["Audit"],
+        "tags": [
+          "Audit"
+        ],
         "summary": "Query audit log tenant",
         "operationId": "listAuditLog",
         "parameters": [
@@ -7052,7 +7545,9 @@
         }
       ],
       "get": {
-        "tags": ["Audit"],
+        "tags": [
+          "Audit"
+        ],
         "summary": "Ambil satu entri audit log",
         "operationId": "getAuditEntry",
         "responses": {

@@ -320,6 +320,67 @@ const customFields = {
       ],
     },
   ],
+  SaleRequest: [
+    {
+      name: 'lines',
+      label: 'Item penjualan',
+      type: 'json',
+      required: true,
+      jsonType: 'array',
+      sendEmpty: false,
+      minItems: 1,
+      itemFields: [
+        {
+          name: 'productId',
+          label: 'Produk',
+          type: 'relation',
+          required: true,
+          relationPath: '/products',
+        },
+        {
+          name: 'quantity',
+          label: 'Jumlah',
+          type: 'number',
+          required: true,
+        },
+        {
+          name: 'unitPrice',
+          label: 'Harga satuan',
+          type: 'number',
+          required: true,
+        },
+        {
+          name: 'locationId',
+          label: 'Lokasi',
+          type: 'relation',
+          required: false,
+          relationPath: '/locations',
+        },
+        {
+          name: 'discountAmount',
+          label: 'Diskon',
+          type: 'number',
+          required: false,
+        },
+        {
+          name: 'taxAmount',
+          label: 'Pajak',
+          type: 'number',
+          required: false,
+        },
+        {
+          name: 'calculationMethod',
+          label: 'Metode perhitungan',
+          type: 'select',
+          required: false,
+          enum: [
+            { value: 'remaining', label: 'Sisa stok' },
+            { value: 'sold', label: 'Terjual' },
+          ],
+        },
+      ],
+    },
+  ],
 };
 
 const relations = {
@@ -426,6 +487,8 @@ const enumLabels = {
   released: 'Dilepas',
   return_in: 'Retur masuk',
   sale_consumption: 'Pemakaian penjualan',
+  remaining: 'Sisa stok',
+  sold: 'Terjual',
   seasonal: 'Musiman',
   settled: 'Lunas',
   spoilage: 'Rusak',

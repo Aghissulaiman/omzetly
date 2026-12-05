@@ -1454,6 +1454,22 @@ export const resources: ResourceConfig[] = [
             "label": "Nilai modal",
             "type": "number",
             "required": false
+          },
+          {
+            "name": "calculationMethod",
+            "label": "Calculation Method",
+            "type": "select",
+            "options": [
+              {
+                "value": "remaining",
+                "label": "Sisa stok"
+              },
+              {
+                "value": "sold",
+                "label": "Terjual"
+              }
+            ],
+            "required": false
           }
         ],
         "minItems": 1

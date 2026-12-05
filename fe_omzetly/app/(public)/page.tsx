@@ -22,8 +22,8 @@ export default function LandingPage() {
         <LandingHowItWorks />
         <LandingTestimonials />
         <LandingPricing />
-        <LandingFaq />
         <LandingCta />
+        <LandingFaq />
       </main>
       <LandingFooter />
     </div>
