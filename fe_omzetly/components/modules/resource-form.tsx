@@ -3,7 +3,10 @@ import type { ResourceField } from "@/lib/modules/types";
 
 export type FormValues = Record<string, string | boolean>;
 
-type Relations = Record<string, Array<{ value: string; label: string }>>;
+type Relations = Record<
+  string,
+  Array<{ value: string; label: string; meta?: { baseUnitId?: string } }>
+>;
 type ItemRow = Record<string, unknown>;
 
 function itemDefault(field: ResourceField): string | boolean {
@@ -155,10 +158,24 @@ function StructuredItems({
 
   function updateItem(index: number, name: string, nextValue: string | boolean) {
     const current = parseItems(value) ?? [];
+    const ingredientField = itemFields.find((item) => item.name === name);
+    const selected = ingredientField?.relationPath
+      ? relations[ingredientField.relationPath]?.find(
+          (option) => option.value === String(nextValue),
+        )
+      : undefined;
+    const baseUnitId = selected?.meta?.baseUnitId;
+    const hasUnitField = itemFields.some((item) => item.name === "unitId");
+
     writeItems(
-      current.map((row, rowIndex) =>
-        rowIndex === index ? { ...row, [name]: nextValue } : row,
-      ),
+      current.map((row, rowIndex) => {
+        if (rowIndex !== index) return row;
+        const nextRow = { ...row, [name]: nextValue };
+        if (name === "ingredientId" && hasUnitField && baseUnitId) {
+          nextRow.unitId = baseUnitId;
+        }
+        return nextRow;
+      }),
     );
   }
 

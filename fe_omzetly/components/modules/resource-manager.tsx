@@ -11,7 +11,10 @@ import { ResourceTable, type Row } from "./resource-table";
 
 const PAGE_SIZE = 20;
 
-type RelationMap = Record<string, Array<{ value: string; label: string }>>;
+type RelationMap = Record<
+  string,
+  Array<{ value: string; label: string; meta?: { baseUnitId?: string } }>
+>;
 type Editing = { mode: "create" } | { mode: "edit"; row: Row } | null;
 
 function camel(key: string) {
@@ -241,14 +244,18 @@ export function ResourceManager({
       [...paths].map(async (path) => {
         try {
           const result = await apiList<Row>(path, { limit: 100 });
-          const options = (result.data ?? [])
-            .map((row) => {
-              const value = row.id ?? row.user_id;
-              return value
-                ? { value: String(value), label: relationLabel(row) }
-                : null;
-            })
-            .filter((option): option is { value: string; label: string } => option !== null);
+          const options = (result.data ?? []).flatMap((row) => {
+            const value = row.id ?? row.user_id;
+            if (!value) return [];
+            const baseUnit = row.base_unit_id ?? row.baseUnitId;
+            return [
+              {
+                value: String(value),
+                label: relationLabel(row),
+                ...(baseUnit ? { meta: { baseUnitId: String(baseUnit) } } : {}),
+              },
+            ];
+          });
           return [path, options] as const;
         } catch {
           return [path, []] as const;
