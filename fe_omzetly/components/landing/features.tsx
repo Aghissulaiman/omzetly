@@ -42,7 +42,7 @@ const features = [
 
 export function LandingFeatures() {
   return (
-    <section id="fitur" className="py-24">
+    <section id="fitur" className="scroll-mt-20 py-24">
       <div className="mx-auto max-w-6xl px-4 sm:px-8">
         {/* Header — kiri, tenang, tanpa dekorasi */}
         <div className="max-w-2xl">

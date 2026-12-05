@@ -18,7 +18,7 @@ const steps = [
 
 export function LandingHowItWorks() {
   return (
-    <section id="cara-kerja" className="py-24">
+    <section id="cara-kerja" className="scroll-mt-20 py-24">
       <div className="mx-auto max-w-6xl px-4 sm:px-8">
         <div className="grid gap-12 lg:grid-cols-[1fr_1.6fr] lg:gap-20">
           {/* Kiri — judul nempel */}

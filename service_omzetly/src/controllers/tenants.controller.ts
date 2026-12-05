@@ -1,5 +1,6 @@
 import { writeAudit } from '../common/audit';
 import { asyncHandler, ok } from '../common/http';
+import { requestContext } from '../database/context';
 import { requireById, updateRecord } from '../database/repository';
 import { table } from '../database/pool';
 
@@ -33,7 +34,7 @@ export const updateCurrent = asyncHandler(async (req, res) => {
 });
 
 export const listMembers = asyncHandler(async (req, res) => {
-  const result = await req.db!.query(
+  const result = await requestContext.db().query(
     `SELECT m.id, m.user_id, m.role, m.status, m.joined_at, u.email, u.display_name
      FROM ${table('tenant_memberships')} m
      JOIN ${table('users')} u ON u.id = m.user_id

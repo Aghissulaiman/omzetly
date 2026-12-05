@@ -5,7 +5,7 @@ export const resources: ResourceConfig[] = [
   {
     "key": "tenants-me",
     "label": "Profil Tenant",
-    "description": "Ambil tenant aktif",
+    "description": "Informasi tenant aktif, tipe bisnis, dan status.",
     "path": "/tenants/me",
     "kind": "view",
     "columns": [
@@ -16,12 +16,12 @@ export const resources: ResourceConfig[] = [
       },
       {
         "key": "legal_name",
-        "label": "Legal name",
+        "label": "Nama legal",
         "format": "text"
       },
       {
         "key": "business_type",
-        "label": "Business type",
+        "label": "Tipe bisnis",
         "format": "text"
       },
       {
@@ -41,13 +41,13 @@ export const resources: ResourceConfig[] = [
   {
     "key": "tenants-members",
     "label": "Anggota Tenant",
-    "description": "Daftar anggota tenant",
+    "description": "Anggota tim yang memiliki akses ke tenant ini.",
     "path": "/tenants/members",
     "kind": "view",
     "columns": [
       {
         "key": "display_name",
-        "label": "Display name",
+        "label": "Nama anggota",
         "format": "text"
       },
       {
@@ -57,7 +57,7 @@ export const resources: ResourceConfig[] = [
       },
       {
         "key": "role",
-        "label": "Role",
+        "label": "Peran",
         "format": "badge"
       },
       {
@@ -77,41 +77,46 @@ export const resources: ResourceConfig[] = [
   {
     "key": "memberships",
     "label": "Keanggotaan",
-    "description": "List Membership",
+    "description": "Atur anggota tim, peran, dan status keanggotaan.",
     "path": "/memberships",
     "kind": "crud",
     "columns": [
       {
-        "key": "id",
-        "label": "Id",
-        "format": "mono"
+        "key": "display_name",
+        "label": "Nama anggota",
+        "format": "text"
       },
       {
-        "key": "userId",
-        "label": "User Id",
+        "key": "email",
+        "label": "Email",
         "format": "text"
       },
       {
         "key": "role",
-        "label": "Role",
+        "label": "Peran",
         "format": "badge"
       },
       {
         "key": "status",
         "label": "Status",
         "format": "badge"
+      },
+      {
+        "key": "joined_at",
+        "label": "Bergabung",
+        "format": "date"
       }
     ],
     "fields": [
       {
         "name": "userId",
-        "label": "User Id",
+        "label": "Anggota",
         "type": "relation",
         "required": true
       },
       {
         "name": "role",
-        "label": "Role",
+        "label": "Peran",
         "type": "select",
         "options": [
           {
@@ -155,7 +160,8 @@ export const resources: ResourceConfig[] = [
             "label": "Invited"
           }
         ],
-        "required": false
+        "required": false,
+        "defaultValue": "invited"
       }
     ],
     "supports": {
@@ -168,7 +174,7 @@ export const resources: ResourceConfig[] = [
   {
     "key": "branches",
     "label": "Cabang",
-    "description": "List Branch",
+    "description": "Cabang usaha, kode, kontak, dan status aktif.",
     "path": "/branches",
     "kind": "crud",
     "columns": [
@@ -181,6 +187,16 @@ export const resources: ResourceConfig[] = [
         "key": "code",
         "label": "Kode",
         "format": "text"
+      },
+      {
+        "key": "phone",
+        "label": "Telepon",
+        "format": "text"
+      },
+      {
+        "key": "is_active",
+        "label": "Aktif",
+        "format": "badge"
       }
     ],
     "fields": [
@@ -198,7 +214,7 @@ export const resources: ResourceConfig[] = [
       },
       {
         "name": "address",
-        "label": "Address",
+        "label": "Alamat",
         "type": "textarea",
         "required": false
       },
@@ -210,15 +226,17 @@ export const resources: ResourceConfig[] = [
       },
       {
         "name": "timezone",
-        "label": "Timezone",
+        "label": "Zona waktu",
         "type": "text",
-        "required": false
+        "required": false,
+        "defaultValue": "Asia/Jakarta"
       },
       {
         "name": "isActive",
         "label": "Aktif",
         "type": "boolean",
-        "required": false
+        "required": false,
+        "defaultValue": true
       }
     ],
     "supports": {
@@ -231,7 +249,7 @@ export const resources: ResourceConfig[] = [
   {
     "key": "units",
     "label": "Satuan",
-    "description": "List Unit",
+    "description": "Satuan ukur untuk bahan dan produk.",
     "path": "/units",
     "kind": "crud",
     "columns": [
@@ -248,6 +266,11 @@ export const resources: ResourceConfig[] = [
       {
         "key": "dimension",
         "label": "Dimensi",
+        "format": "badge"
+      },
+      {
+        "key": "is_base",
+        "label": "Satuan dasar",
         "format": "badge"
       }
     ],
@@ -296,7 +319,8 @@ export const resources: ResourceConfig[] = [
         "name": "isBase",
         "label": "Satuan dasar",
         "type": "boolean",
-        "required": false
+        "required": false,
+        "defaultValue": false
       }
     ],
     "supports": {
@@ -309,28 +333,25 @@ export const resources: ResourceConfig[] = [
   {
     "key": "unit-conversions",
     "label": "Konversi Satuan",
-    "description": "List UnitConversion",
+    "description": "Konversi antar satuan, misalnya gram ke kilogram.",
     "path": "/unit-conversions",
     "kind": "crud",
     "columns": [
       {
-        "key": "id",
-        "label": "Id",
-        "format": "mono"
-      },
-      {
-        "key": "fromUnitId",
+        "key": "from_unit_id",
         "label": "Satuan asal",
-        "format": "text"
+        "format": "text",
+        "relationPath": "/units"
       },
       {
-        "key": "toUnitId",
+        "key": "to_unit_id",
         "label": "Satuan tujuan",
-        "format": "text"
+        "format": "text",
+        "relationPath": "/units"
       },
       {
         "key": "factor",
-        "label": "Factor",
+        "label": "Faktor konversi",
         "format": "text"
       }
     ],
@@ -351,7 +372,7 @@ export const resources: ResourceConfig[] = [
       },
       {
         "name": "factor",
-        "label": "Factor",
+        "label": "Faktor konversi",
         "type": "number",
         "required": true
       }
@@ -366,7 +387,7 @@ export const resources: ResourceConfig[] = [
   {
     "key": "categories",
     "label": "Kategori",
-    "description": "List Category",
+    "description": "Kategori produk untuk mengelompokkan menu.",
     "path": "/categories",
     "kind": "crud",
     "columns": [
@@ -374,6 +395,12 @@ export const resources: ResourceConfig[] = [
         "key": "name",
         "label": "Nama",
         "format": "text"
+      },
+      {
+        "key": "parent_id",
+        "label": "Kategori induk",
+        "format": "text",
+        "relationPath": "/categories"
       }
     ],
     "fields": [
@@ -385,7 +412,7 @@ export const resources: ResourceConfig[] = [
       },
       {
         "name": "parentId",
-        "label": "Parent Id",
+        "label": "Kategori induk",
         "type": "relation",
         "required": false
       }
@@ -400,7 +427,7 @@ export const resources: ResourceConfig[] = [
   {
     "key": "products",
     "label": "Produk",
-    "description": "List Product",
+    "description": "Produk jualan, harga, dan pengaturan stok.",
     "path": "/products",
     "kind": "crud",
     "columns": [
@@ -413,6 +440,16 @@ export const resources: ResourceConfig[] = [
         "key": "sku",
         "label": "SKU",
         "format": "text"
+      },
+      {
+        "key": "sale_price",
+        "label": "Harga jual",
+        "format": "currency"
+      },
+      {
+        "key": "is_active",
+        "label": "Aktif",
+        "format": "badge"
       }
     ],
     "fields": [
@@ -451,13 +488,15 @@ export const resources: ResourceConfig[] = [
         "name": "isActive",
         "label": "Aktif",
         "type": "boolean",
-        "required": false
+        "required": false,
+        "defaultValue": true
       },
       {
         "name": "trackInventory",
         "label": "Lacak stok",
         "type": "boolean",
-        "required": false
+        "required": false,
+        "defaultValue": true
       }
     ],
     "supports": {
@@ -469,8 +508,8 @@ export const resources: ResourceConfig[] = [
   },
   {
     "key": "ingredients",
-    "label": "Ingredient",
-    "description": "List Ingredient",
+    "label": "Bahan Baku",
+    "description": "Bahan baku, satuan dasar, dan batas stok.",
     "path": "/ingredients",
     "kind": "crud",
     "columns": [
@@ -482,6 +521,16 @@ export const resources: ResourceConfig[] = [
       {
         "key": "sku",
         "label": "SKU",
+        "format": "text"
+      },
+      {
+        "key": "reorder_point",
+        "label": "Titik order ulang",
+        "format": "text"
+      },
+      {
+        "key": "target_stock",
+        "label": "Stok target",
         "format": "text"
       }
     ],
@@ -519,13 +568,13 @@ export const resources: ResourceConfig[] = [
       },
       {
         "name": "averageUnitCost",
-        "label": "Average Unit Cost",
+        "label": "Biaya rata-rata",
         "type": "number",
         "required": false
       },
       {
         "name": "shelfLifeDays",
-        "label": "Shelf Life Days",
+        "label": "Masa simpan (hari)",
         "type": "number",
         "required": false
       }
@@ -540,10 +589,38 @@ export const resources: ResourceConfig[] = [
   {
     "key": "recipes",
     "label": "Resep",
-    "description": "List Recipe",
+    "description": "Komposisi bahan untuk setiap produk.",
     "path": "/recipes",
     "kind": "crud",
-    "columns": [],
+    "columns": [
+      {
+        "key": "product_id",
+        "label": "Produk",
+        "format": "text",
+        "relationPath": "/products"
+      },
+      {
+        "key": "ingredient_id",
+        "label": "Bahan",
+        "format": "text",
+        "relationPath": "/ingredients"
+      },
+      {
+        "key": "quantity",
+        "label": "Jumlah",
+        "format": "text"
+      },
+      {
+        "key": "expected_yield",
+        "label": "Hasil yang diharapkan",
+        "format": "text"
+      },
+      {
+        "key": "valid_from",
+        "label": "Berlaku dari",
+        "format": "text"
+      }
+    ],
     "fields": [
       {
         "name": "productId",
@@ -554,7 +631,7 @@ export const resources: ResourceConfig[] = [
       },
       {
         "name": "ingredientId",
-        "label": "Ingredient",
+        "label": "Bahan",
         "type": "relation",
         "required": true,
         "relationPath": "/ingredients"
@@ -567,20 +644,20 @@ export const resources: ResourceConfig[] = [
       },
       {
         "name": "expectedYield",
-        "label": "Expected Yield",
+        "label": "Hasil yang diharapkan",
         "type": "number",
         "required": false
       },
       {
         "name": "validFrom",
-        "label": "Valid From",
-        "type": "datetime",
+        "label": "Berlaku dari",
+        "type": "date",
         "required": false
       },
       {
         "name": "validUntil",
-        "label": "Valid Until",
-        "type": "datetime",
+        "label": "Berlaku sampai",
+        "type": "date",
         "required": false
       }
     ],
@@ -594,7 +671,7 @@ export const resources: ResourceConfig[] = [
   {
     "key": "locations",
     "label": "Lokasi",
-    "description": "List Location",
+    "description": "Lokasi penyimpanan stok di setiap cabang.",
     "path": "/locations",
     "kind": "crud",
     "columns": [
@@ -602,6 +679,17 @@ export const resources: ResourceConfig[] = [
         "key": "name",
         "label": "Nama",
         "format": "text"
+      },
+      {
+        "key": "branch_id",
+        "label": "Cabang",
+        "format": "text",
+        "relationPath": "/branches"
+      },
+      {
+        "key": "is_active",
+        "label": "Aktif",
+        "format": "badge"
       }
     ],
     "fields": [
@@ -622,7 +710,8 @@ export const resources: ResourceConfig[] = [
         "name": "isActive",
         "label": "Aktif",
         "type": "boolean",
-        "required": false
+        "required": false,
+        "defaultValue": true
       }
     ],
     "supports": {
@@ -634,8 +723,8 @@ export const resources: ResourceConfig[] = [
   },
   {
     "key": "suppliers",
-    "label": "Supplier",
-    "description": "List Supplier",
+    "label": "Pemasok",
+    "description": "Pemasok bahan baku dan kontak mereka.",
     "path": "/suppliers",
     "kind": "crud",
     "columns": [
@@ -648,6 +737,16 @@ export const resources: ResourceConfig[] = [
         "key": "phone",
         "label": "Telepon",
         "format": "text"
+      },
+      {
+        "key": "email",
+        "label": "Email",
+        "format": "text"
+      },
+      {
+        "key": "is_active",
+        "label": "Aktif",
+        "format": "badge"
       }
     ],
     "fields": [
@@ -677,7 +776,7 @@ export const resources: ResourceConfig[] = [
       },
       {
         "name": "address",
-        "label": "Address",
+        "label": "Alamat",
         "type": "textarea",
         "required": false
       },
@@ -691,7 +790,8 @@ export const resources: ResourceConfig[] = [
         "name": "isActive",
         "label": "Aktif",
         "type": "boolean",
-        "required": false
+        "required": false,
+        "defaultValue": true
       }
     ],
     "supports": {
@@ -704,15 +804,10 @@ export const resources: ResourceConfig[] = [
   {
     "key": "expense-categories",
     "label": "Kategori Biaya",
-    "description": "List ExpenseCategory",
+    "description": "Kategori untuk mengelompokkan biaya operasional.",
     "path": "/expense-categories",
     "kind": "crud",
     "columns": [
-      {
-        "key": "id",
-        "label": "Id",
-        "format": "mono"
-      },
       {
         "key": "name",
         "label": "Nama",
@@ -737,10 +832,15 @@ export const resources: ResourceConfig[] = [
   {
     "key": "expenses",
     "label": "Biaya",
-    "description": "List Expense",
+    "description": "Catat biaya operasional dan status pembayarannya.",
     "path": "/expenses",
     "kind": "crud",
     "columns": [
+      {
+        "key": "expense_number",
+        "label": "Nomor biaya",
+        "format": "currency"
+      },
       {
         "key": "description",
         "label": "Deskripsi",
@@ -752,9 +852,14 @@ export const resources: ResourceConfig[] = [
         "format": "currency"
       },
       {
-        "key": "expense_date",
-        "label": "Expense date",
-        "format": "currency"
+        "key": "spent_at",
+        "label": "Waktu biaya",
+        "format": "date"
+      },
+      {
+        "key": "status",
+        "label": "Status",
+        "format": "badge"
       }
     ],
     "fields": [
@@ -774,7 +879,7 @@ export const resources: ResourceConfig[] = [
       },
       {
         "name": "expenseNumber",
-        "label": "Expense Number",
+        "label": "Nomor biaya",
         "type": "text",
         "required": true
       },
@@ -792,7 +897,7 @@ export const resources: ResourceConfig[] = [
       },
       {
         "name": "spentAt",
-        "label": "Spent At",
+        "label": "Waktu biaya",
         "type": "datetime",
         "required": false
       },
@@ -838,7 +943,8 @@ export const resources: ResourceConfig[] = [
             "label": "Posted"
           }
         ],
-        "required": false
+        "required": false,
+        "defaultValue": "posted"
       },
       {
         "name": "vendorName",
@@ -862,15 +968,30 @@ export const resources: ResourceConfig[] = [
   },
   {
     "key": "purchase-orders",
-    "label": "Purchase Order",
-    "description": "Daftar purchase order",
+    "label": "Pesanan Pembelian",
+    "description": "Buat dan pantau pesanan pembelian bahan.",
     "path": "/purchase-orders",
     "kind": "crud",
     "columns": [
       {
+        "key": "order_number",
+        "label": "Nomor PO",
+        "format": "text"
+      },
+      {
         "key": "status",
         "label": "Status",
         "format": "badge"
+      },
+      {
+        "key": "ordered_at",
+        "label": "Waktu pesan",
+        "format": "date"
+      },
+      {
+        "key": "expected_at",
+        "label": "Perkiraan tiba",
+        "format": "date"
       }
     ],
     "fields": [
@@ -890,7 +1011,7 @@ export const resources: ResourceConfig[] = [
       },
       {
         "name": "orderNumber",
-        "label": "Order Number",
+        "label": "Nomor PO",
         "type": "text",
         "required": true
       },
@@ -908,17 +1029,18 @@ export const resources: ResourceConfig[] = [
             "label": "Ordered"
           }
         ],
-        "required": false
+        "required": false,
+        "defaultValue": "draft"
       },
       {
         "name": "orderedAt",
-        "label": "Ordered At",
+        "label": "Waktu pesan",
         "type": "datetime",
         "required": false
       },
       {
         "name": "expectedAt",
-        "label": "Expected At",
+        "label": "Perkiraan tiba",
         "type": "datetime",
         "required": false
       },
@@ -930,10 +1052,38 @@ export const resources: ResourceConfig[] = [
       },
       {
         "name": "lines",
-        "label": "Item penjualan",
+        "label": "Item pembelian",
         "type": "json",
         "required": false,
-        "jsonType": "array"
+        "jsonType": "array",
+        "itemFields": [
+          {
+            "name": "ingredientId",
+            "label": "Bahan",
+            "type": "relation",
+            "required": true,
+            "relationPath": "/ingredients"
+          },
+          {
+            "name": "orderedQuantity",
+            "label": "Jumlah dipesan",
+            "type": "number",
+            "required": true
+          },
+          {
+            "name": "unitId",
+            "label": "Satuan",
+            "type": "relation",
+            "required": true,
+            "relationPath": "/units"
+          },
+          {
+            "name": "unitCost",
+            "label": "Biaya satuan",
+            "type": "number",
+            "required": true
+          }
+        ]
       }
     ],
     "supports": {
@@ -946,19 +1096,30 @@ export const resources: ResourceConfig[] = [
   {
     "key": "goods-receipts",
     "label": "Penerimaan Barang",
-    "description": "Daftar goods receipt",
+    "description": "Catat barang datang dan tambah stok.",
     "path": "/goods-receipts",
     "kind": "crud",
     "columns": [
       {
+        "key": "receipt_number",
+        "label": "Nomor transaksi",
+        "format": "text"
+      },
+      {
         "key": "received_at",
-        "label": "Received at",
+        "label": "Waktu terima",
         "format": "date"
       },
       {
         "key": "status",
         "label": "Status",
         "format": "badge"
+      },
+      {
+        "key": "location_id",
+        "label": "Lokasi",
+        "format": "text",
+        "relationPath": "/locations"
       }
     ],
     "fields": [
@@ -985,7 +1146,7 @@ export const resources: ResourceConfig[] = [
       },
       {
         "name": "receiptNumber",
-        "label": "Receipt Number",
+        "label": "Nomor transaksi",
         "type": "text",
         "required": true
       },
@@ -1003,11 +1164,12 @@ export const resources: ResourceConfig[] = [
             "label": "Posted"
           }
         ],
-        "required": false
+        "required": false,
+        "defaultValue": "posted"
       },
       {
         "name": "receivedAt",
-        "label": "Received At",
+        "label": "Waktu terima",
         "type": "datetime",
         "required": false
       },
@@ -1019,10 +1181,51 @@ export const resources: ResourceConfig[] = [
       },
       {
         "name": "lines",
-        "label": "Item penjualan",
+        "label": "Item penerimaan",
         "type": "json",
         "required": true,
-        "jsonType": "array"
+        "jsonType": "array",
+        "itemFields": [
+          {
+            "name": "purchaseOrderLineId",
+            "label": "Baris purchase order",
+            "type": "relation",
+            "required": false
+          },
+          {
+            "name": "ingredientId",
+            "label": "Bahan",
+            "type": "relation",
+            "required": true,
+            "relationPath": "/ingredients"
+          },
+          {
+            "name": "ingredientLotId",
+            "label": "Lot bahan",
+            "type": "relation",
+            "required": false
+          },
+          {
+            "name": "receivedQuantity",
+            "label": "Jumlah diterima",
+            "type": "number",
+            "required": true
+          },
+          {
+            "name": "unitId",
+            "label": "Satuan",
+            "type": "relation",
+            "required": true,
+            "relationPath": "/units"
+          },
+          {
+            "name": "unitCost",
+            "label": "Biaya satuan",
+            "type": "number",
+            "required": true
+          }
+        ],
+        "minItems": 1
       }
     ],
     "supports": {
@@ -1035,10 +1238,15 @@ export const resources: ResourceConfig[] = [
   {
     "key": "sales",
     "label": "Penjualan",
-    "description": "Daftar penjualan",
+    "description": "Catat transaksi penjualan beserta item dan pembayaran.",
     "path": "/sales",
     "kind": "crud",
     "columns": [
+      {
+        "key": "receipt_number",
+        "label": "Nomor transaksi",
+        "format": "text"
+      },
       {
         "key": "status",
         "label": "Status",
@@ -1046,8 +1254,18 @@ export const resources: ResourceConfig[] = [
       },
       {
         "key": "channel",
-        "label": "Channel",
+        "label": "Saluran",
         "format": "badge"
+      },
+      {
+        "key": "sold_at",
+        "label": "Waktu jual",
+        "format": "date"
+      },
+      {
+        "key": "total_amount",
+        "label": "Total",
+        "format": "currency"
       }
     ],
     "fields": [
@@ -1060,7 +1278,7 @@ export const resources: ResourceConfig[] = [
       },
       {
         "name": "receiptNumber",
-        "label": "Receipt Number",
+        "label": "Nomor transaksi",
         "type": "text",
         "required": true
       },
@@ -1078,11 +1296,12 @@ export const resources: ResourceConfig[] = [
             "label": "Completed"
           }
         ],
-        "required": false
+        "required": false,
+        "defaultValue": "completed"
       },
       {
         "name": "channel",
-        "label": "Channel",
+        "label": "Saluran",
         "type": "select",
         "options": [
           {
@@ -1102,7 +1321,8 @@ export const resources: ResourceConfig[] = [
             "label": "Other"
           }
         ],
-        "required": false
+        "required": false,
+        "defaultValue": "in_store"
       },
       {
         "name": "soldAt",
@@ -1133,14 +1353,134 @@ export const resources: ResourceConfig[] = [
         "label": "Item penjualan",
         "type": "json",
         "required": true,
-        "jsonType": "array"
+        "jsonType": "array",
+        "itemFields": [
+          {
+            "name": "productId",
+            "label": "Produk",
+            "type": "relation",
+            "required": true,
+            "relationPath": "/products"
+          },
+          {
+            "name": "locationId",
+            "label": "Lokasi",
+            "type": "relation",
+            "required": false,
+            "relationPath": "/locations"
+          },
+          {
+            "name": "quantity",
+            "label": "Jumlah",
+            "type": "number",
+            "required": true
+          },
+          {
+            "name": "unitPrice",
+            "label": "Harga satuan",
+            "type": "number",
+            "required": true
+          },
+          {
+            "name": "discountAmount",
+            "label": "Diskon",
+            "type": "number",
+            "required": false
+          },
+          {
+            "name": "taxAmount",
+            "label": "Pajak",
+            "type": "number",
+            "required": false
+          },
+          {
+            "name": "costAmount",
+            "label": "Nilai modal",
+            "type": "number",
+            "required": false
+          }
+        ],
+        "minItems": 1
       },
       {
         "name": "payments",
         "label": "Pembayaran",
         "type": "json",
         "required": false,
-        "jsonType": "array"
+        "jsonType": "array",
+        "itemFields": [
+          {
+            "name": "method",
+            "label": "Metode",
+            "type": "select",
+            "options": [
+              {
+                "value": "cash",
+                "label": "Cash"
+              },
+              {
+                "value": "bank_transfer",
+                "label": "Bank transfer"
+              },
+              {
+                "value": "card",
+                "label": "Card"
+              },
+              {
+                "value": "e_wallet",
+                "label": "E wallet"
+              },
+              {
+                "value": "other",
+                "label": "Other"
+              }
+            ],
+            "required": true
+          },
+          {
+            "name": "amount",
+            "label": "Jumlah",
+            "type": "number",
+            "required": true
+          },
+          {
+            "name": "status",
+            "label": "Status",
+            "type": "select",
+            "options": [
+              {
+                "value": "pending",
+                "label": "Pending"
+              },
+              {
+                "value": "settled",
+                "label": "Settled"
+              },
+              {
+                "value": "failed",
+                "label": "Failed"
+              },
+              {
+                "value": "refunded",
+                "label": "Refunded"
+              }
+            ],
+            "required": false,
+            "defaultValue": "settled"
+          },
+          {
+            "name": "reference",
+            "label": "Referensi",
+            "type": "text",
+            "required": false
+          },
+          {
+            "name": "paidAt",
+            "label": "Waktu bayar",
+            "type": "datetime",
+            "required": false
+          }
+        ]
       }
     ],
     "supports": {
@@ -1152,19 +1492,29 @@ export const resources: ResourceConfig[] = [
   },
   {
     "key": "waste-events",
-    "label": "Waste",
-    "description": "Daftar waste event",
+    "label": "Limbah",
+    "description": "Catat bahan terbuang, rusak, atau kedaluwarsa.",
     "path": "/waste-events",
     "kind": "crud",
     "columns": [
       {
-        "key": "waste_date",
-        "label": "Waste date",
-        "format": "date"
+        "key": "event_number",
+        "label": "Nomor limbah",
+        "format": "text"
       },
       {
         "key": "reason",
-        "label": "Reason",
+        "label": "Alasan",
+        "format": "badge"
+      },
+      {
+        "key": "occurred_at",
+        "label": "Waktu kejadian",
+        "format": "date"
+      },
+      {
+        "key": "status",
+        "label": "Status",
         "format": "badge"
       }
     ],
@@ -1185,19 +1535,19 @@ export const resources: ResourceConfig[] = [
       },
       {
         "name": "eventNumber",
-        "label": "Event Number",
+        "label": "Nomor limbah",
         "type": "text",
         "required": true
       },
       {
         "name": "occurredAt",
-        "label": "Occurred At",
+        "label": "Waktu kejadian",
         "type": "datetime",
         "required": false
       },
       {
         "name": "reason",
-        "label": "Reason",
+        "label": "Alasan",
         "type": "select",
         "options": [
           {
@@ -1247,14 +1597,44 @@ export const resources: ResourceConfig[] = [
             "label": "Posted"
           }
         ],
-        "required": false
+        "required": false,
+        "defaultValue": "posted"
       },
       {
         "name": "lines",
-        "label": "Item penjualan",
+        "label": "Item limbah",
         "type": "json",
         "required": true,
-        "jsonType": "array"
+        "jsonType": "array",
+        "itemFields": [
+          {
+            "name": "ingredientId",
+            "label": "Bahan",
+            "type": "relation",
+            "required": true,
+            "relationPath": "/ingredients"
+          },
+          {
+            "name": "quantity",
+            "label": "Jumlah",
+            "type": "number",
+            "required": true
+          },
+          {
+            "name": "unitId",
+            "label": "Satuan",
+            "type": "relation",
+            "required": true,
+            "relationPath": "/units"
+          },
+          {
+            "name": "estimatedUnitCost",
+            "label": "Estimasi biaya satuan",
+            "type": "number",
+            "required": true
+          }
+        ],
+        "minItems": 1
       }
     ],
     "supports": {
@@ -1267,29 +1647,30 @@ export const resources: ResourceConfig[] = [
   {
     "key": "inventory-movements",
     "label": "Mutasi Stok",
-    "description": "Daftar stock movement (append-only)",
+    "description": "Riwayat perubahan stok dari transaksi dan penyesuaian.",
     "path": "/inventory/movements",
     "kind": "view",
     "columns": [
       {
-        "key": "created_at",
-        "label": "Created at",
+        "key": "occurred_at",
+        "label": "Waktu kejadian",
         "format": "date"
       },
       {
         "key": "movement_type",
-        "label": "Movement type",
+        "label": "Jenis mutasi",
         "format": "text"
       },
       {
-        "key": "quantity",
-        "label": "Jumlah",
+        "key": "quantity_delta",
+        "label": "Perubahan stok",
         "format": "text"
       },
       {
-        "key": "product_id",
-        "label": "Product id",
-        "format": "text"
+        "key": "ingredient_id",
+        "label": "Bahan",
+        "format": "text",
+        "relationPath": "/ingredients"
       }
     ],
     "fields": [],
@@ -1303,29 +1684,31 @@ export const resources: ResourceConfig[] = [
   {
     "key": "inventory-balances",
     "label": "Saldo Stok",
-    "description": "Daftar saldo stok saat ini",
+    "description": "Posisi stok terkini per bahan dan lokasi.",
     "path": "/inventory/balances",
     "kind": "view",
     "columns": [
       {
-        "key": "product_name_snapshot",
-        "label": "Product name snapshot",
-        "format": "text"
+        "key": "ingredient_id",
+        "label": "Bahan",
+        "format": "text",
+        "relationPath": "/ingredients"
       },
       {
         "key": "quantity_on_hand",
-        "label": "Quantity on hand",
+        "label": "Stok tersedia",
         "format": "text"
       },
       {
-        "key": "reserved_quantity",
-        "label": "Reserved quantity",
-        "format": "text"
+        "key": "location_id",
+        "label": "Lokasi",
+        "format": "text",
+        "relationPath": "/locations"
       },
       {
-        "key": "available_quantity",
-        "label": "Available quantity",
-        "format": "text"
+        "key": "updated_at",
+        "label": "Diperbarui",
+        "format": "date"
       }
     ],
     "fields": [],
@@ -1339,28 +1722,28 @@ export const resources: ResourceConfig[] = [
   {
     "key": "reports-daily",
     "label": "Laporan Harian",
-    "description": "Ringkasan penjualan, biaya, dan waste harian",
+    "description": "Ringkasan penjualan, biaya, dan limbah per hari.",
     "path": "/reports/daily",
     "kind": "view",
     "columns": [
       {
         "key": "business_date",
-        "label": "Business date",
+        "label": "Tanggal",
         "format": "date"
       },
       {
         "key": "transaction_count",
-        "label": "Transaction count",
+        "label": "Jumlah transaksi",
         "format": "text"
       },
       {
         "key": "net_sales",
-        "label": "Net sales",
+        "label": "Penjualan bersih",
         "format": "currency"
       },
       {
         "key": "estimated_waste_loss",
-        "label": "Estimated waste loss",
+        "label": "Estimasi kerugian waste",
         "format": "text"
       }
     ],
@@ -1375,28 +1758,28 @@ export const resources: ResourceConfig[] = [
   {
     "key": "reports-product-margin",
     "label": "Margin Produk",
-    "description": "Margin produk harian",
+    "description": "Margin dan profitabilitas setiap produk.",
     "path": "/reports/product-margin",
     "kind": "view",
     "columns": [
       {
         "key": "product_name_snapshot",
-        "label": "Product name snapshot",
+        "label": "Nama produk",
         "format": "text"
       },
       {
         "key": "net_sales",
-        "label": "Net sales",
+        "label": "Penjualan bersih",
         "format": "currency"
       },
       {
         "key": "cost_of_goods_sold",
-        "label": "Cost of goods sold",
+        "label": "Harga pokok penjualan",
         "format": "currency"
       },
       {
         "key": "gross_profit",
-        "label": "Gross profit",
+        "label": "Laba kotor",
         "format": "currency"
       }
     ],
@@ -1411,28 +1794,28 @@ export const resources: ResourceConfig[] = [
   {
     "key": "reports-top-products",
     "label": "Produk Terlaris",
-    "description": "Produk terlaris",
+    "description": "Produk dengan penjualan terbaik.",
     "path": "/reports/top-products",
     "kind": "view",
     "columns": [
       {
         "key": "product_name_snapshot",
-        "label": "Product name snapshot",
+        "label": "Nama produk",
         "format": "text"
       },
       {
         "key": "units_sold",
-        "label": "Units sold",
+        "label": "Unit terjual",
         "format": "text"
       },
       {
         "key": "net_sales",
-        "label": "Net sales",
+        "label": "Penjualan bersih",
         "format": "currency"
       },
       {
         "key": "gross_profit",
-        "label": "Gross profit",
+        "label": "Laba kotor",
         "format": "currency"
       }
     ],
@@ -1447,29 +1830,29 @@ export const resources: ResourceConfig[] = [
   {
     "key": "reports-inventory-valuation",
     "label": "Valuasi Stok",
-    "description": "Valuasi stok pada average cost",
+    "description": "Nilai persediaan berdasarkan biaya rata-rata.",
     "path": "/reports/inventory-valuation",
     "kind": "view",
     "columns": [
       {
-        "key": "product_name_snapshot",
-        "label": "Product name snapshot",
+        "key": "ingredient_name",
+        "label": "Nama bahan",
         "format": "text"
       },
       {
         "key": "quantity_on_hand",
-        "label": "Quantity on hand",
+        "label": "Stok tersedia",
         "format": "text"
       },
       {
-        "key": "average_cost",
-        "label": "Average cost",
+        "key": "average_unit_cost",
+        "label": "Biaya rata-rata",
         "format": "currency"
       },
       {
-        "key": "total_value",
-        "label": "Total value",
-        "format": "currency"
+        "key": "estimated_value",
+        "label": "Estimasi nilai",
+        "format": "text"
       }
     ],
     "fields": [],
@@ -1483,7 +1866,7 @@ export const resources: ResourceConfig[] = [
   {
     "key": "reports-low-stock",
     "label": "Stok Menipis",
-    "description": "Ingredient di bawah reorder point",
+    "description": "Bahan yang sudah menyentuh batas stok minimum.",
     "path": "/reports/low-stock",
     "kind": "view",
     "columns": [
@@ -1494,17 +1877,17 @@ export const resources: ResourceConfig[] = [
       },
       {
         "key": "quantity_on_hand",
-        "label": "Quantity on hand",
+        "label": "Stok tersedia",
         "format": "text"
       },
       {
         "key": "reorder_point",
-        "label": "Reorder point",
+        "label": "Titik order ulang",
         "format": "text"
       },
       {
         "key": "target_stock",
-        "label": "Target stock",
+        "label": "Stok target",
         "format": "text"
       }
     ],
@@ -1518,14 +1901,14 @@ export const resources: ResourceConfig[] = [
   },
   {
     "key": "forecasts-runs",
-    "label": "Riwayat Forecast",
-    "description": "Daftar forecast run",
+    "label": "Riwayat Peramalan",
+    "description": "Riwayat perhitungan peramalan permintaan.",
     "path": "/forecasts/runs",
     "kind": "view",
     "columns": [
       {
-        "key": "created_at",
-        "label": "Created at",
+        "key": "generated_at",
+        "label": "Waktu dibuat",
         "format": "date"
       },
       {
@@ -1534,8 +1917,13 @@ export const resources: ResourceConfig[] = [
         "format": "badge"
       },
       {
-        "key": "horizon_days",
-        "label": "Horizon days",
+        "key": "method",
+        "label": "Metode",
+        "format": "text"
+      },
+      {
+        "key": "model_name",
+        "label": "Nama model",
         "format": "text"
       }
     ],
@@ -1550,29 +1938,29 @@ export const resources: ResourceConfig[] = [
   {
     "key": "recommendations",
     "label": "Rekomendasi",
-    "description": "Daftar rekomendasi",
+    "description": "Saran restock dan tindakan berdasarkan peramalan.",
     "path": "/recommendations",
     "kind": "view",
     "columns": [
       {
-        "key": "title",
-        "label": "Title",
-        "format": "text"
-      },
-      {
         "key": "recommendation_type",
-        "label": "Recommendation type",
-        "format": "text"
-      },
-      {
-        "key": "priority",
-        "label": "Priority",
+        "label": "Jenis rekomendasi",
         "format": "text"
       },
       {
         "key": "status",
         "label": "Status",
         "format": "badge"
+      },
+      {
+        "key": "confidence",
+        "label": "Kepercayaan",
+        "format": "text"
+      },
+      {
+        "key": "explanation",
+        "label": "Penjelasan",
+        "format": "text"
       }
     ],
     "fields": [],
@@ -1586,34 +1974,35 @@ export const resources: ResourceConfig[] = [
   {
     "key": "traceability-certifications",
     "label": "Sertifikasi",
-    "description": "List Certification",
+    "description": "Sertifikasi dan dokumen pemasok.",
     "path": "/traceability/certifications",
     "kind": "crud",
     "columns": [
       {
-        "key": "id",
-        "label": "Id",
-        "format": "mono"
-      },
-      {
-        "key": "supplierId",
+        "key": "supplier_id",
         "label": "Supplier",
+        "format": "text",
+        "relationPath": "/suppliers"
+      },
+      {
+        "key": "certification_name",
+        "label": "Nama sertifikasi",
         "format": "text"
       },
       {
-        "key": "certificationName",
-        "label": "Certification Name",
+        "key": "certificate_number",
+        "label": "Nomor sertifikat",
         "format": "text"
       },
       {
-        "key": "certificateNumber",
-        "label": "Certificate Number",
-        "format": "text"
+        "key": "verification_status",
+        "label": "Status verifikasi",
+        "format": "badge"
       },
       {
-        "key": "issuer",
-        "label": "Issuer",
-        "format": "text"
+        "key": "expires_at",
+        "label": "Kedaluwarsa",
+        "format": "date"
       }
     ],
     "fields": [
@@ -1626,43 +2015,43 @@ export const resources: ResourceConfig[] = [
       },
       {
         "name": "certificationName",
-        "label": "Certification Name",
+        "label": "Nama sertifikasi",
         "type": "textarea",
         "required": true
       },
       {
         "name": "certificateNumber",
-        "label": "Certificate Number",
+        "label": "Nomor sertifikat",
         "type": "text",
         "required": false
       },
       {
         "name": "issuer",
-        "label": "Issuer",
+        "label": "Penerbit",
         "type": "textarea",
         "required": false
       },
       {
         "name": "issuedAt",
-        "label": "Issued At",
-        "type": "datetime",
+        "label": "Tanggal terbit",
+        "type": "date",
         "required": false
       },
       {
         "name": "expiresAt",
-        "label": "Expires At",
-        "type": "datetime",
+        "label": "Kedaluwarsa",
+        "type": "date",
         "required": false
       },
       {
         "name": "documentUri",
-        "label": "Document Uri",
+        "label": "URL dokumen",
         "type": "textarea",
         "required": false
       },
       {
         "name": "verificationStatus",
-        "label": "Verification Status",
+        "label": "Status verifikasi",
         "type": "select",
         "options": [
           {
@@ -1686,11 +2075,12 @@ export const resources: ResourceConfig[] = [
             "label": "Expired"
           }
         ],
-        "required": false
+        "required": false,
+        "defaultValue": "unverified"
       },
       {
         "name": "verificationNotes",
-        "label": "Verification Notes",
+        "label": "Catatan verifikasi",
         "type": "textarea",
         "required": false
       }
@@ -1704,35 +2094,36 @@ export const resources: ResourceConfig[] = [
   },
   {
     "key": "traceability-batches",
-    "label": "Batch",
-    "description": "List Batch",
+    "label": "Batch Produksi",
+    "description": "Batch produksi dan masa simpannya.",
     "path": "/traceability/batches",
     "kind": "crud",
     "columns": [
       {
-        "key": "id",
-        "label": "Id",
-        "format": "mono"
-      },
-      {
-        "key": "branchId",
-        "label": "Cabang",
+        "key": "batch_code",
+        "label": "Kode batch",
         "format": "text"
       },
       {
-        "key": "productId",
+        "key": "product_id",
         "label": "Produk",
-        "format": "text"
+        "format": "text",
+        "relationPath": "/products"
       },
       {
-        "key": "batchCode",
-        "label": "Batch Code",
-        "format": "text"
-      },
-      {
-        "key": "producedAt",
-        "label": "Produced At",
+        "key": "produced_at",
+        "label": "Waktu produksi",
         "format": "date"
+      },
+      {
+        "key": "quantity",
+        "label": "Jumlah",
+        "format": "text"
+      },
+      {
+        "key": "status",
+        "label": "Status",
+        "format": "badge"
       }
     ],
     "fields": [
@@ -1752,20 +2143,20 @@ export const resources: ResourceConfig[] = [
       },
       {
         "name": "batchCode",
-        "label": "Batch Code",
+        "label": "Kode batch",
         "type": "text",
         "required": true
       },
       {
         "name": "producedAt",
-        "label": "Produced At",
+        "label": "Waktu produksi",
         "type": "datetime",
         "required": true
       },
       {
         "name": "expiresAt",
-        "label": "Expires At",
-        "type": "datetime",
+        "label": "Kedaluwarsa",
+        "type": "date",
         "required": false
       },
       {
@@ -1796,7 +2187,8 @@ export const resources: ResourceConfig[] = [
             "label": "Expired"
           }
         ],
-        "required": false
+        "required": false,
+        "defaultValue": "draft"
       }
     ],
     "supports": {
@@ -1809,33 +2201,30 @@ export const resources: ResourceConfig[] = [
   {
     "key": "traceability-batch-ingredients",
     "label": "Komposisi Batch",
-    "description": "List BatchIngredient",
+    "description": "Bahan dan lot yang dipakai dalam batch.",
     "path": "/traceability/batch-ingredients",
     "kind": "crud",
     "columns": [
       {
-        "key": "id",
-        "label": "Id",
-        "format": "mono"
-      },
-      {
-        "key": "batchId",
+        "key": "batch_id",
         "label": "Batch",
+        "format": "text",
+        "relationPath": "/traceability/batches"
+      },
+      {
+        "key": "ingredient_id",
+        "label": "Bahan",
+        "format": "text",
+        "relationPath": "/ingredients"
+      },
+      {
+        "key": "ingredient_lot_id",
+        "label": "Lot bahan",
         "format": "text"
       },
       {
-        "key": "ingredientId",
-        "label": "Ingredient",
-        "format": "text"
-      },
-      {
-        "key": "ingredientLotId",
-        "label": "Ingredient Lot Id",
-        "format": "text"
-      },
-      {
-        "key": "quantityUsed",
-        "label": "Quantity Used",
+        "key": "quantity_used",
+        "label": "Jumlah dipakai",
         "format": "text"
       }
     ],
@@ -1849,20 +2238,20 @@ export const resources: ResourceConfig[] = [
       },
       {
         "name": "ingredientId",
-        "label": "Ingredient",
+        "label": "Bahan",
         "type": "relation",
         "required": true,
         "relationPath": "/ingredients"
       },
       {
         "name": "ingredientLotId",
-        "label": "Ingredient Lot Id",
+        "label": "Lot bahan",
         "type": "relation",
         "required": false
       },
       {
         "name": "quantityUsed",
-        "label": "Quantity Used",
+        "label": "Jumlah dipakai",
         "type": "number",
         "required": true
       }
@@ -1876,20 +2265,26 @@ export const resources: ResourceConfig[] = [
   },
   {
     "key": "traceability-qr-tokens",
-    "label": "QR Token",
-    "description": "Daftar QR token batch",
+    "label": "Token QR",
+    "description": "Token QR untuk melacak batch produk.",
     "path": "/traceability/qr-tokens",
     "kind": "crud",
     "columns": [
       {
-        "key": "id",
-        "label": "Id",
-        "format": "mono"
+        "key": "batch_id",
+        "label": "Batch",
+        "format": "text",
+        "relationPath": "/traceability/batches"
       },
       {
-        "key": "batchId",
-        "label": "Batch",
-        "format": "text"
+        "key": "is_active",
+        "label": "Aktif",
+        "format": "badge"
+      },
+      {
+        "key": "created_at",
+        "label": "Dibuat",
+        "format": "date"
       }
     ],
     "fields": [
@@ -1910,29 +2305,29 @@ export const resources: ResourceConfig[] = [
   },
   {
     "key": "audit-log",
-    "label": "Audit Log",
-    "description": "Query audit log tenant",
+    "label": "Log Audit",
+    "description": "Jejak aktivitas perubahan data di tenant.",
     "path": "/audit-log",
     "kind": "view",
     "columns": [
       {
-        "key": "created_at",
-        "label": "Created at",
+        "key": "occurred_at",
+        "label": "Waktu kejadian",
         "format": "date"
       },
       {
         "key": "action",
-        "label": "Action",
+        "label": "Aksi",
         "format": "text"
       },
       {
-        "key": "entity",
-        "label": "Entity",
+        "key": "entity_table",
+        "label": "Tabel entitas",
         "format": "text"
       },
       {
         "key": "entity_id",
-        "label": "Entity id",
+        "label": "ID entitas",
         "format": "text"
       }
     ],

@@ -1,17 +1,28 @@
-import type { ReactNode } from "react";
-import { Sidebar } from "./sidebar";
-import { Topbar } from "./topbar";
+import { Suspense, type ReactNode } from "react";
+import { Skeleton } from "@/components/ui";
+import { AppShellFrame } from "./app-shell-frame";
+import { SessionMenu } from "./session-menu";
+
+function SessionMenuFallback() {
+  return (
+    <div className="flex items-center gap-3">
+      <Skeleton className="hidden h-9 w-28 sm:block" />
+      <Skeleton className="h-9 w-9 rounded-full" />
+      <Skeleton className="hidden h-6 w-16 rounded-full sm:block" />
+    </div>
+  );
+}
 
 export function AppShell({ children }: { children: ReactNode }) {
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-950">
-      <div className="flex min-h-screen">
-        <Sidebar />
-        <div className="flex min-w-0 flex-1 flex-col">
-          <Topbar />
-          <main className="flex-1 px-4 py-8 sm:px-8 lg:px-10">{children}</main>
-        </div>
-      </div>
-    </div>
+    <AppShellFrame
+      sessionMenu={
+        <Suspense fallback={<SessionMenuFallback />}>
+          <SessionMenu />
+        </Suspense>
+      }
+    >
+      {children}
+    </AppShellFrame>
   );
 }

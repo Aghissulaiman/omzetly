@@ -2,7 +2,7 @@ import { ArrowRightIcon, ButtonLink } from "@/components/ui";
 
 export function LandingCta() {
   return (
-    <section id="tentang" className="relative overflow-hidden border-t border-slate-200 py-28">
+    <section id="tentang" className="relative scroll-mt-20 overflow-hidden border-t border-slate-200 py-28">
       {/* Aksen halus di belakang — bukan kotak, cuma cahaya */}
       <div className="pointer-events-none absolute left-1/2 top-0 h-72 w-[40rem] -translate-x-1/2 rounded-full bg-brand-100/50 blur-3xl" />
 

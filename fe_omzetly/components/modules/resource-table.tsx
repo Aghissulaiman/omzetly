@@ -8,35 +8,58 @@ function camel(key: string) {
   return key.replace(/_([a-z])/g, (_, char: string) => char.toUpperCase());
 }
 
-function valueAt(row: Row, key: string): unknown {
-  return row[key] ?? row[camel(key)];
+function snake(key: string) {
+  return key
+    .replace(/([a-z0-9])([A-Z])/g, "$1_$2")
+    .replace(/[-\s]+/g, "_")
+    .toLowerCase();
 }
 
-function Cell({ row, column }: { row: Row; column: ResourceColumn }) {
+function valueAt(row: Row, key: string): unknown {
+  return row[key] ?? row[camel(key)] ?? row[snake(key)];
+}
+
+type RelationOptions = Record<string, Array<{ value: string; label: string }>>;
+
+function Cell({
+  row,
+  column,
+  relations,
+}: {
+  row: Row;
+  column: ResourceColumn;
+  relations: RelationOptions;
+}) {
   const raw = valueAt(row, column.key);
   if (raw === null || raw === undefined || raw === "") {
     return <span className="text-slate-400">—</span>;
   }
 
+  const relationLabel = column.relationPath
+    ? relations[column.relationPath]?.find((option) => option.value === String(raw))?.label
+    : undefined;
+  const display = relationLabel ?? String(raw);
+
   switch (column.format) {
     case "currency":
-      return <span className="font-medium tabular-nums">{formatCurrency(String(raw))}</span>;
+      return <span className="font-medium tabular-nums">{formatCurrency(display)}</span>;
     case "date":
-      return <span className="tabular-nums">{formatDateTime(String(raw))}</span>;
+      return <span className="tabular-nums">{formatDateTime(display)}</span>;
     case "badge":
-      return <Badge tone="neutral">{String(raw)}</Badge>;
+      return <Badge tone="neutral">{display}</Badge>;
     case "mono":
       return (
-        <span className="font-mono text-xs text-slate-500">{String(raw)}</span>
+        <span className="font-mono text-xs text-slate-500">{display}</span>
       );
     default:
-      return <span>{String(raw)}</span>;
+      return <span>{display}</span>;
   }
 }
 
 export function ResourceTable({
   rows,
   columns,
+  relations = {},
   onEdit,
   onDelete,
   canEdit,
@@ -44,6 +67,7 @@ export function ResourceTable({
 }: {
   rows: Row[];
   columns: ResourceColumn[];
+  relations?: RelationOptions;
   onEdit?: (row: Row) => void;
   onDelete?: (row: Row) => void;
   canEdit?: boolean;
@@ -81,7 +105,7 @@ export function ResourceTable({
             <tr key={String(row.id ?? index)} className="hover:bg-slate-50/60">
               {columns.map((column) => (
                 <td key={column.key} className="max-w-xs truncate px-3 py-3 first:pl-0">
-                  <Cell row={row} column={column} />
+                  <Cell row={row} column={column} relations={relations} />
                 </td>
               ))}
               {showActions ? (

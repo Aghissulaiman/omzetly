@@ -1,4 +1,4 @@
-import { ArrowRightIcon, Badge, ButtonLink, CheckIcon, SparklesIcon } from "@/components/ui";
+import { ArrowRightIcon, ButtonLink, CheckIcon } from "@/components/ui";
 import { cn } from "@/lib/cn";
 
 const HIGHLIGHTS = [

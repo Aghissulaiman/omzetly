@@ -50,7 +50,7 @@ const plans = [
 
 export function LandingPricing() {
   return (
-    <section id="harga" className="py-24">
+    <section id="harga" className="scroll-mt-20 py-24">
       <div className="mx-auto max-w-6xl px-4 sm:px-8">
         <div className="max-w-2xl">
           <p className="text-sm font-medium text-brand-600">Harga</p>

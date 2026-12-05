@@ -162,14 +162,16 @@ textarea::placeholder {
    LINKS
 ========================================= */
 
-a {
-  color: var(--brand-600);
-  text-decoration: none;
-  transition: color 150ms ease;
-}
+@layer base {
+  a {
+    color: var(--brand-600);
+    text-decoration: none;
+    transition: color 150ms ease;
+  }
 
-a:hover {
-  color: var(--brand-700);
+  a:hover {
+    color: var(--brand-700);
+  }
 }
 
 /* =========================================

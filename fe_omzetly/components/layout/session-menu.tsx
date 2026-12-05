@@ -29,7 +29,9 @@ export async function SessionMenu() {
       <span className="flex h-9 w-9 items-center justify-center rounded-full bg-brand-100 text-xs font-bold text-brand-700">
         {initials(session.user.displayName)}
       </span>
-      <Badge tone="success">{roleLabel(session.user.role)}</Badge>
+      <Badge tone="success" className="hidden sm:inline-flex">
+        {roleLabel(session.user.role)}
+      </Badge>
       <form action="/api/auth/logout" method="post">
         <Button type="submit" variant="ghost" size="sm">
           Keluar

@@ -29,6 +29,9 @@ export interface CrudOptions {
   onBeforeUpdate?: (
     data: Record<string, unknown>,
   ) => Record<string, unknown> | Promise<Record<string, unknown>>;
+  enrich?: (
+    rows: Record<string, unknown>[],
+  ) => Record<string, unknown>[] | Promise<Record<string, unknown>[]>;
 }
 
 export interface CrudController {
@@ -77,13 +80,15 @@ export function createCrudController(options: CrudOptions): CrudController {
         defaultSort: options.defaultSort,
         tenantScoped,
       });
-      ok(res, rows, paginationMeta(total, query.page, query.limit));
+      const enriched = options.enrich ? await options.enrich(rows) : rows;
+      ok(res, enriched, paginationMeta(total, query.page, query.limit));
     }),
 
     get: asyncHandler(async (req, res) => {
       const { id } = req.validated.params as { id: string };
-      const row = await requireById(options.table, id, options.columns ?? [], tenantScoped);
-      ok(res, row);
+      const base = await requireById(options.table, id, options.columns ?? [], tenantScoped);
+      const enriched = options.enrich ? await options.enrich([base]) : [base];
+      ok(res, enriched[0] ?? base);
     }),
 
     create: asyncHandler(async (req, res) => {

@@ -24,6 +24,22 @@ export const membershipsRouter = crudRouter({
     ...(data.role !== undefined ? { role: data.role } : {}),
     ...(data.status !== undefined ? { status: data.status } : {}),
   }),
+  enrich: async (rows) => {
+    if (rows.length === 0) return rows;
+    const userIds = [...new Set(rows.map((row) => String(row.user_id)))];
+    const result = await requestContext.db().query<{
+      id: string;
+      display_name: string;
+      email: string;
+    }>('SELECT id, display_name, email FROM app.users WHERE id = ANY($1::uuid[])', [userIds]);
+    const users = new Map(result.rows.map((row) => [row.id, row]));
+    return rows.map((row) => {
+      const user = users.get(String(row.user_id));
+      return user
+        ? { ...row, display_name: user.display_name, email: user.email }
+        : row;
+    });
+  },
   filters: {
     role: createSchema.shape.role.optional(),
     status: z.enum(['active', 'invited', 'revoked']).optional(),

@@ -1,5 +1,9 @@
 export { LandingCta } from "./cta";
+export { LandingFaq } from "./faq";
 export { LandingFeatures } from "./features";
 export { LandingFooter } from "./footer";
 export { LandingHeader } from "./header";
 export { LandingHowItWorks } from "./how-it-works";
+export { LandingPricing } from "./LandingPricing";
+export { LandingStats } from "./stats";
+export { LandingTestimonials } from "./testimonials";

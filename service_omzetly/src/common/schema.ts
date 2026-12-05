@@ -1,6 +1,13 @@
 import { z } from 'zod';
 
-export const uuid = z.string().uuid('Must be a valid UUID');
+// PostgreSQL accepts any 128-bit hex UUID, including deterministic demo IDs.
+// Keep the API compatible with those IDs instead of requiring RFC 4122 version bits.
+export const uuid = z
+  .string()
+  .regex(
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i,
+    'Must be a valid UUID',
+  );
 
 /** Money/quantity values travel as strings to preserve NUMERIC precision. */
 export const decimal = z

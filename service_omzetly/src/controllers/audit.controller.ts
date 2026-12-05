@@ -1,5 +1,6 @@
 import { NotFoundError } from '../common/errors';
 import { asyncHandler, ok, paginationMeta } from '../common/http';
+import { requestContext } from '../database/context';
 import { listRecords } from '../database/repository';
 
 interface AuditQuery {
@@ -46,7 +47,7 @@ export const list = asyncHandler(async (req, res) => {
 
 export const getById = asyncHandler(async (req, res) => {
   const { id } = req.validated.params as { id: string };
-  const result = await req.db!.query('SELECT * FROM audit_log WHERE tenant_id = $1 AND id = $2', [
+  const result = await requestContext.db().query('SELECT * FROM audit_log WHERE tenant_id = $1 AND id = $2', [
     req.user!.tenantId,
     id,
   ]);

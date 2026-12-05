@@ -8,7 +8,8 @@ const NAV = [
   { href: "#fitur", label: "Fitur" },
   { href: "#cara-kerja", label: "Cara kerja" },
   { href: "#harga", label: "Harga" },
-  { href: "#tentang", label: "Tentang" },
+  { href: "#testimoni", label: "Testimoni" },
+  { href: "#faq", label: "FAQ" },
 ];
 
 export function LandingHeader() {

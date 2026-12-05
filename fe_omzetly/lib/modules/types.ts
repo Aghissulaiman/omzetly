@@ -1,4 +1,13 @@
-export type FieldType = "text" | "textarea" | "number" | "boolean" | "select" | "datetime" | "relation" | "json";
+export type FieldType =
+  | "text"
+  | "textarea"
+  | "number"
+  | "boolean"
+  | "select"
+  | "date"
+  | "datetime"
+  | "relation"
+  | "json";
 
 export type ResourceField = {
   name: string;
@@ -9,12 +18,16 @@ export type ResourceField = {
   relationPath?: string;
   jsonType?: "array" | "object";
   example?: unknown;
+  minItems?: number;
+  itemFields?: ResourceField[];
+  defaultValue?: unknown;
 };
 
 export type ResourceColumn = {
   key: string;
   label: string;
   format: "text" | "currency" | "date" | "badge" | "mono";
+  relationPath?: string;
 };
 
 export type ResourceConfig = {

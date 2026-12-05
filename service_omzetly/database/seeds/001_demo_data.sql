@@ -80,7 +80,7 @@ INSERT INTO recipes (id, tenant_id, product_id, ingredient_id, quantity, expecte
    'dddd0001-0000-4000-8000-000000000001', 'eeee0003-0000-4000-8000-000000000003', 15, 1),
   ('ffff0004-0000-4000-8000-000000000004', '11111111-1111-4111-8111-111111111111',
    'dddd0002-0000-4000-8000-000000000002', 'eeee0004-0000-4000-8000-000000000004', 2, 1)
-ON CONFLICT (tenant_id, product_id, ingredient_id, valid_from) DO NOTHING;
+ON CONFLICT DO NOTHING;
 
 INSERT INTO inventory_locations (id, tenant_id, branch_id, name) VALUES
   ('11110001-0000-4000-8000-000000000001', '11111111-1111-4111-8111-111111111111',

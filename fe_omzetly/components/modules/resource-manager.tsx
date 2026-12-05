@@ -18,12 +18,33 @@ function camel(key: string) {
   return key.replace(/_([a-z])/g, (_, char: string) => char.toUpperCase());
 }
 
+function snake(key: string) {
+  return key
+    .replace(/([a-z0-9])([A-Z])/g, "$1_$2")
+    .replace(/[-\s]+/g, "_")
+    .toLowerCase();
+}
+
 function valueAt(row: Row, key: string): unknown {
-  return row[key] ?? row[camel(key)];
+  return row[key] ?? row[camel(key)] ?? row[snake(key)];
 }
 
 function relationLabel(row: Row): string {
-  const candidates = ["name", "displayName", "code", "symbol", "receiptNumber", "sku", "id"];
+  const candidates = [
+    "name",
+    "display_name",
+    "displayName",
+    "code",
+    "symbol",
+    "receipt_number",
+    "receiptNumber",
+    "order_number",
+    "event_number",
+    "batch_code",
+    "sku",
+    "email",
+    "id",
+  ];
   for (const key of candidates) {
     const value = valueAt(row, key);
     if (value !== undefined && value !== null && value !== "") return String(value);
@@ -31,29 +52,60 @@ function relationLabel(row: Row): string {
   return String(row.id ?? "");
 }
 
+function pad(value: number): string {
+  return String(value).padStart(2, "0");
+}
+
+function toDateInput(value: unknown): string {
+  if (value === undefined || value === null || value === "") return "";
+  const text = String(value);
+  const match = /^\d{4}-\d{2}-\d{2}/.exec(text);
+  if (match) return match[0];
+  const date = new Date(text);
+  if (Number.isNaN(date.getTime())) return "";
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
+function toDateTimeInput(value: unknown): string {
+  if (value === undefined || value === null || value === "") return "";
+  const date = new Date(String(value));
+  if (Number.isNaN(date.getTime())) return "";
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
+function defaultFieldValue(field: ResourceField, row?: Row): string | boolean {
+  if (field.type === "boolean") {
+    if (row) return Boolean(valueAt(row, field.name));
+    return field.defaultValue === undefined ? false : Boolean(field.defaultValue);
+  }
+
+  if (row) {
+    const value = valueAt(row, field.name);
+    if (value === undefined || value === null) return "";
+    if (field.type === "date") return toDateInput(value);
+    if (field.type === "datetime") return toDateTimeInput(value);
+    if (field.type === "json") return JSON.stringify(value, null, 2);
+    return String(value);
+  }
+
+  if (field.type === "json") {
+    return field.example
+      ? JSON.stringify(field.example, null, 2)
+      : field.jsonType === "object"
+        ? "{}"
+        : "[]";
+  }
+  if (field.defaultValue !== undefined) return String(field.defaultValue);
+  if (field.type === "select" && field.options?.length && field.required) {
+    return field.options[0].value;
+  }
+  return "";
+}
+
 function defaultValues(fields: ResourceField[], row?: Row): FormValues {
   const values: FormValues = {};
   for (const field of fields) {
-    if (field.type === "boolean") {
-      values[field.name] = row ? Boolean(valueAt(row, field.name)) : false;
-      continue;
-    }
-    if (row) {
-      const value = valueAt(row, field.name);
-      values[field.name] = value === undefined || value === null ? "" : String(value);
-      continue;
-    }
-    if (field.type === "json") {
-      values[field.name] = field.example
-        ? JSON.stringify(field.example, null, 2)
-        : field.jsonType === "object"
-          ? "{}"
-          : "[]";
-    } else if (field.type === "select" && field.options?.length && field.required) {
-      values[field.name] = field.options[0].value;
-    } else {
-      values[field.name] = "";
-    }
+    values[field.name] = defaultFieldValue(field, row);
   }
   return values;
 }
@@ -63,19 +115,54 @@ function buildPayload(fields: ResourceField[], values: FormValues): Record<strin
   for (const field of fields) {
     const raw = values[field.name];
     if (raw === undefined || raw === "") {
-      if (field.required) payload[field.name] = "";
+      if (field.required) throw new Error(`${field.label} wajib diisi.`);
       continue;
     }
     if (field.type === "boolean") {
       payload[field.name] = Boolean(raw);
     } else if (field.type === "json") {
+      let parsed: unknown;
       try {
-        payload[field.name] = JSON.parse(String(raw));
+        parsed = JSON.parse(String(raw));
       } catch {
         throw new Error(`JSON ${field.label} tidak valid.`);
       }
+      if (Array.isArray(parsed)) {
+        if (field.required && parsed.length === 0) {
+          throw new Error(`${field.label} minimal berisi satu item.`);
+        }
+        if (!field.required && parsed.length === 0) continue;
+        if (field.itemFields?.length) {
+          parsed = parsed.map((item, index) => {
+            if (item === null || typeof item !== "object" || Array.isArray(item)) {
+              throw new Error(`${field.label} item ${index + 1} tidak valid.`);
+            }
+            const row = { ...(item as Record<string, unknown>) };
+            for (const itemField of field.itemFields ?? []) {
+              const itemValue = row[itemField.name];
+              if (
+                itemField.required &&
+                (itemValue === undefined || itemValue === null || itemValue === "")
+              ) {
+                throw new Error(
+                  `${field.label} item ${index + 1}: ${itemField.label} wajib diisi.`,
+                );
+              }
+              if (!itemField.required && (itemValue === undefined || itemValue === "")) {
+                delete row[itemField.name];
+              }
+            }
+            return row;
+          });
+        }
+      }
+      payload[field.name] = parsed;
+    } else if (field.type === "date") {
+      payload[field.name] = String(raw).slice(0, 10);
     } else if (field.type === "datetime") {
-      payload[field.name] = new Date(String(raw)).toISOString();
+      const date = new Date(String(raw));
+      if (Number.isNaN(date.getTime())) throw new Error(`${field.label} tidak valid.`);
+      payload[field.name] = date.toISOString();
     } else {
       payload[field.name] = raw;
     }
@@ -137,22 +224,32 @@ export function ResourceManager({
   );
 
   useEffect(() => {
-    if (!editing) return;
-    const paths = [
-      ...new Set(
-        config.fields
-          .filter((field) => field.type === "relation" && field.relationPath)
-          .map((field) => field.relationPath as string),
-      ),
-    ];
-    if (paths.length === 0) return;
+    const paths = new Set<string>();
+    for (const field of config.fields) {
+      if (field.type === "relation" && field.relationPath) paths.add(field.relationPath);
+      for (const item of field.itemFields ?? []) {
+        if (item.type === "relation" && item.relationPath) paths.add(item.relationPath);
+      }
+    }
+    for (const column of config.columns) {
+      if (column.relationPath) paths.add(column.relationPath);
+    }
+    if (paths.size === 0) return;
 
     let active = true;
     void Promise.all(
-      paths.map(async (path) => {
+      [...paths].map(async (path) => {
         try {
           const result = await apiList<Row>(path, { limit: 100 });
-          return [path, (result.data ?? []).map((row) => ({ value: String(row.id), label: relationLabel(row) }))] as const;
+          const options = (result.data ?? [])
+            .map((row) => {
+              const value = row.id ?? row.user_id;
+              return value
+                ? { value: String(value), label: relationLabel(row) }
+                : null;
+            })
+            .filter((option): option is { value: string; label: string } => option !== null);
+          return [path, options] as const;
         } catch {
           return [path, []] as const;
         }
@@ -164,7 +261,7 @@ export function ResourceManager({
     return () => {
       active = false;
     };
-  }, [editing, config.fields]);
+  }, [config.fields, config.columns]);
 
   function openCreate() {
     setValues(defaultValues(config.fields));
@@ -219,6 +316,9 @@ export function ResourceManager({
   }
 
   const totalPages = meta?.totalPages ?? 1;
+  const itemSection = config.fields.find(
+    (field) => field.type === "json" && field.itemFields?.length,
+  );
 
   return (
     <div className="space-y-6">
@@ -289,6 +389,7 @@ export function ResourceManager({
             <ResourceTable
               rows={rows}
               columns={config.columns}
+              relations={relations}
               canEdit={config.supports.edit}
               canDelete={config.supports.remove}
               onEdit={openEdit}
@@ -337,7 +438,9 @@ export function ResourceManager({
                     {editing.mode === "create" ? "Tambah" : "Ubah"} {config.label}
                   </h2>
                   <p className="text-xs text-slate-500">
-                    Field bertanda * wajib diisi.
+                    {itemSection
+                      ? `Lengkapi data utama, lalu tambahkan ${itemSection.label.toLowerCase()}.`
+                      : "Field bertanda * wajib diisi."}
                   </p>
                 </div>
                 <button
