@@ -23,8 +23,7 @@ export const navGroups: NavGroup[] = [
     title: "Cek data",
     items: [
       { href: "/products", label: "Produk" },
-      { href: "/stock", label: "Stok" },
-      { href: "/ingredients", label: "Bahan" },
+      { href: "/stock", label: "Bahan & stok" },
     ],
   },
 ];

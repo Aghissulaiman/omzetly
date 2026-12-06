@@ -28,12 +28,11 @@ export function AppShellFrame({
   sessionMenu: ReactNode;
 }) {
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [collapsed, setCollapsed] = useState(false);
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-950">
       <div className="flex min-h-screen">
-        <Sidebar collapsed={collapsed} onToggleCollapse={() => setCollapsed((v) => !v)} />
+        <Sidebar />
         <MobileSidebar open={mobileOpen} onClose={() => setMobileOpen(false)} />
 
         <div className="flex min-w-0 flex-1 flex-col">

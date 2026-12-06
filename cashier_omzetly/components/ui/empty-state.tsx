@@ -5,11 +5,13 @@ export function EmptyState({
   title,
   description,
   icon,
+  action,
   className,
 }: {
   title: string;
   description?: string;
   icon?: ReactNode;
+  action?: ReactNode;
   className?: string;
 }) {
   return (
@@ -26,6 +28,7 @@ export function EmptyState({
           {description}
         </p>
       ) : null}
+      {action ? <div className="mt-2">{action}</div> : null}
     </div>
   );
 }

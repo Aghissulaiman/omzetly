@@ -196,6 +196,72 @@ img {
 }
 
 /* =========================================
+   THERMAL RECEIPT PRINT (58mm)
+======================================== */
+
+/* Printed copy is mounted at <body> level; keep it out of the screen UI. */
+.receipt-print-root {
+  display: none;
+}
+
+@media print {
+  @page {
+    size: 58mm auto;
+    margin: 0;
+  }
+
+  html,
+  body {
+    display: block !important;
+    width: 58mm !important;
+    height: auto !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #ffffff !important;
+  }
+
+  /* Remove the app from the print layout entirely so no blank pages feed. */
+  body > *:not(.receipt-print-root) {
+    display: none !important;
+  }
+
+  .receipt-screen-preview,
+  .receipt-screen-only {
+    display: none !important;
+  }
+
+  .receipt-print-root {
+    display: block !important;
+    width: 58mm !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  .receipt-print-area {
+    width: 58mm !important;
+    max-width: 58mm !important;
+    margin: 0 !important;
+    padding: 2mm 2mm 4mm !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    background: #ffffff !important;
+    color: #000000 !important;
+    box-shadow: none !important;
+    font-family:
+      ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas,
+      "Liberation Mono", "Courier New", monospace !important;
+    font-size: 9pt !important;
+    line-height: 1.35 !important;
+  }
+
+  .receipt-print-area * {
+    color: #000000 !important;
+    text-shadow: none !important;
+  }
+}
+
+/* =========================================
    REDUCED MOTION
 ========================================= */
 

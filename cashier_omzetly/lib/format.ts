@@ -25,6 +25,20 @@ const dateTimeFormatter = new Intl.DateTimeFormat("id-ID", {
   minute: "2-digit",
 });
 
+const receiptDateTimeFormatter = new Intl.DateTimeFormat("id-ID", {
+  day: "2-digit",
+  month: "short",
+  year: "numeric",
+  hour: "2-digit",
+  minute: "2-digit",
+});
+
+const receiptCurrencyFormatter = new Intl.NumberFormat("id-ID", {
+  style: "currency",
+  currency: "IDR",
+  maximumFractionDigits: 0,
+});
+
 export function formatCurrency(value: string | number | null | undefined): string {
   return currencyFormatter.format(Number(value ?? 0));
 }
@@ -47,6 +61,26 @@ export function formatShortDate(value: string | Date): string {
 
 export function formatDateTime(value: string | Date): string {
   return dateTimeFormatter.format(new Date(value));
+}
+
+export function formatReceiptDateTime(value: string | Date): string {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "-";
+
+  const parts = receiptDateTimeFormatter.formatToParts(date);
+  const get = (type: Intl.DateTimeFormatPartTypes) =>
+    parts.find((part) => part.type === type)?.value ?? "";
+
+  return `${get("day")} ${get("month")} ${get("year")}, ${get("hour")}.${get("minute")}`;
+}
+
+export function formatReceiptCurrency(
+  value: string | number | null | undefined,
+): string {
+  // Thermal paper is narrow; remove the non-breaking space after "Rp".
+  return receiptCurrencyFormatter
+    .format(Number(value ?? 0))
+    .replace(/\u00a0/g, "");
 }
 
 export function initials(name: string): string {

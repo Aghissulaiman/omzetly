@@ -1,90 +1,128 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { Badge, Button, Card, CardContent, CardHeader, CardTitle } from "@/components/ui";
-import { apiGet } from "@/lib/api/browser";
-import { formatDecimal } from "@/lib/format";
-
-type BalanceRow = {
-  id?: string;
-  ingredient_id?: string;
-  quantity_on_hand?: string | number;
-  quantity?: string | number;
-  updated_at?: string;
-  ingredient?: { name?: string; sku?: string | null; symbol?: string; reorder_point?: string | number } | null;
-};
+import { useMemo, useState } from "react";
+import { Boxes, PackageSearch } from "lucide-react";
+import { Button, EmptyState, ErrorState } from "@/components/ui";
+import { StockFilters } from "@/features/stock/components/stock-filters";
+import { StockSummaryCards } from "@/features/stock/components/stock-summary";
+import {
+  StockTable,
+  StockTableSkeleton,
+} from "@/features/stock/components/stock-table";
+import { useStockOverview } from "@/features/stock/use-stock";
+import {
+  EMPTY_STOCK_FILTERS,
+  type StockFilterState,
+} from "@/features/stock/types";
 
 export default function StockPage() {
-  const [rows, setRows] = useState<BalanceRow[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const { items, summary, loading, error, refresh } = useStockOverview();
+  const [filters, setFilters] = useState<StockFilterState>(EMPTY_STOCK_FILTERS);
 
-  async function load() {
-    setLoading(true);
-    setError(null);
-    try {
-      const res = await apiGet<BalanceRow[]>("/inventory/balances?limit=100&sort=updated_at&order=desc");
-      setRows(Array.isArray(res.data) ? res.data : []);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Gagal memuat stok.");
-    } finally {
-      setLoading(false);
-    }
-  }
+  const filtered = useMemo(() => {
+    const query = filters.query.trim().toLowerCase();
 
-  useEffect(() => { void load(); }, []);
+    return items.filter((item) => {
+      if (filters.status && item.status !== filters.status) return false;
+      if (!query) return true;
+      return `${item.name} ${item.sku ?? ""}`.toLowerCase().includes(query);
+    });
+  }, [filters, items]);
+
+  const showInitialSkeleton = loading && items.length === 0;
+  const showHardError = Boolean(error) && items.length === 0;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-brand-600">Data</p>
-          <h1 className="mt-1 text-2xl font-bold tracking-tight text-slate-900">Stok</h1>
-          <p className="mt-2 text-sm text-slate-600">Saldo stok bahan/ingredient saat ini.</p>
+          <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-brand-600">
+            Inventori
+          </p>
+          <h1 className="mt-1 text-2xl font-bold tracking-tight text-slate-900">
+            Bahan & stok
+          </h1>
+          <p className="mt-2 max-w-2xl text-sm text-slate-600">
+            Pantau sisa bahan, batas aman, dan lokasi penyimpanan. Fokuskan
+            perhatian pada bahan yang menipis atau habis.
+          </p>
         </div>
-        <Button variant="secondary" onClick={() => void load()} disabled={loading}>Refresh</Button>
       </div>
 
-      {error ? <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">{error}</div> : null}
+      <StockSummaryCards
+        summary={summary}
+        activeStatus={filters.status}
+        onSelect={(status) => setFilters((current) => ({ ...current, status }))}
+      />
 
-      <Card>
-        <CardHeader><CardTitle>Saldo stok</CardTitle></CardHeader>
-        <CardContent>
-          {loading ? <p className="text-sm text-slate-500">Memuat...</p> : rows.length === 0 ? <p className="text-sm text-slate-500">Belum ada data stok.</p> : (
-            <div className="overflow-auto">
-              <table className="min-w-full text-sm">
-                <thead className="text-left text-xs text-slate-500">
-                  <tr className="border-b border-slate-200">
-                    <th className="px-3 py-2 font-medium">Bahan</th>
-                    <th className="px-3 py-2 font-medium">SKU</th>
-                    <th className="px-3 py-2 font-medium text-right">Stok</th>
-                    <th className="px-3 py-2 font-medium text-right">Reorder point</th>
-                    <th className="px-3 py-2 font-medium">Status</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {rows.map((row, i) => {
-                    const qty = Number(row.quantity_on_hand ?? row.quantity ?? 0);
-                    const reorder = Number(row.ingredient?.reorder_point ?? 0);
-                    const low = reorder > 0 && qty <= reorder;
-                    return (
-                      <tr key={row.id ?? row.ingredient_id ?? i} className="hover:bg-slate-50/60">
-                        <td className="px-3 py-2 font-medium text-slate-900">{row.ingredient?.name ?? row.ingredient_id ?? "-"}</td>
-                        <td className="px-3 py-2 text-slate-600">{row.ingredient?.sku ?? "-"}</td>
-                        <td className="px-3 py-2 text-right text-slate-900">{formatDecimal(qty)} {row.ingredient?.symbol ?? ""}</td>
-                        <td className="px-3 py-2 text-right text-slate-600">{formatDecimal(reorder)} {row.ingredient?.symbol ?? ""}</td>
-                        <td className="px-3 py-2">
-                          {low ? <Badge tone="warning">Menipis</Badge> : <Badge tone="success">Aman</Badge>}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </CardContent>
-      </Card>
+      <StockFilters
+        filters={filters}
+        totalCount={items.length}
+        filteredCount={filtered.length}
+        onChange={setFilters}
+        onReset={() => setFilters(EMPTY_STOCK_FILTERS)}
+        onRefresh={refresh}
+        refreshing={loading && items.length > 0}
+      />
+
+      {error && items.length > 0 ? (
+        <div
+          role="alert"
+          className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700"
+        >
+          {error} Data yang tampil mungkin belum terbaru.
+        </div>
+      ) : null}
+
+      {showHardError ? (
+        <ErrorState
+          title="Data stok gagal dimuat"
+          description={error ?? undefined}
+          onRetry={refresh}
+        />
+      ) : showInitialSkeleton ? (
+        <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+          <StockTableSkeleton />
+        </div>
+      ) : items.length === 0 ? (
+        <EmptyState
+          icon={<Boxes className="h-6 w-6" />}
+          title="Belum ada bahan"
+          description="Tambahkan bahan dan atur batas aman stok agar pemantauan stok bisa dimulai."
+          action={
+            <Button variant="secondary" size="sm" onClick={refresh}>
+              Muat ulang
+            </Button>
+          }
+        />
+      ) : filtered.length === 0 ? (
+        <EmptyState
+          icon={<PackageSearch className="h-6 w-6" />}
+          title="Bahan tidak ditemukan"
+          description="Tidak ada bahan yang cocok dengan pencarian atau filter status saat ini."
+          action={
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => setFilters(EMPTY_STOCK_FILTERS)}
+            >
+              Reset filter
+            </Button>
+          }
+        />
+      ) : (
+        <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+          <div className="mb-3 flex items-center justify-between gap-3">
+            <h2 className="text-sm font-semibold text-slate-900">
+              Daftar bahan
+            </h2>
+            <span className="text-xs text-slate-500">
+              {filtered.length} bahan ditampilkan
+            </span>
+          </div>
+          <StockTable items={filtered} />
+        </div>
+      )}
     </div>
   );
 }
