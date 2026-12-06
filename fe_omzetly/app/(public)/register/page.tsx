@@ -1,26 +1,11 @@
-import type { Metadata } from "next";
-import Link from "next/link";
 import { AuthShell, RegisterForm } from "@/components/auth";
+import { getCopyrightYear } from "@/lib/copyright";
 
-export const metadata: Metadata = {
-  title: "Daftar",
-};
+export default async function RegisterPage() {
+  const year = await getCopyrightYear();
 
-export default function RegisterPage() {
   return (
-    <AuthShell
-      badge="Mulai sekarang"
-      title="Buat akun usaha"
-      description="Workspace dan cabang utama akan otomatis dibuat."
-      footer={
-        <>
-          Sudah punya akun?{" "}
-          <Link href="/login" className="font-semibold text-brand-600 hover:underline">
-            Masuk
-          </Link>
-        </>
-      }
-    >
+    <AuthShell mode="register" year={year}>
       <RegisterForm />
     </AuthShell>
   );

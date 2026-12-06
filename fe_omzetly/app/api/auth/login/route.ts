@@ -30,7 +30,7 @@ type BeLoginPayload = {
 export async function POST(request: Request) {
   try {
     const body = (await request.json().catch(() => null)) as
-      | { email?: string; password?: string }
+      | { email?: string; password?: string; rememberMe?: boolean }
       | null;
 
     if (!body?.email || !body?.password) {
@@ -102,7 +102,7 @@ export async function POST(request: Request) {
       tenants,
     } as Parameters<typeof toSession>[0]);
 
-    await saveSession(session);
+    await saveSession(session, body.rememberMe !== false);
 
     return Response.json({
       success: true,

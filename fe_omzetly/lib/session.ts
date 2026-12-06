@@ -39,7 +39,7 @@ export async function readSession(): Promise<Session | null> {
   }
 }
 
-export async function saveSession(session: Session): Promise<void> {
+export async function saveSession(session: Session, remember = true): Promise<void> {
   const requestHeaders = await headers();
   const forwardedProto = requestHeaders.get("x-forwarded-proto")?.split(",")[0]?.trim();
   (await cookies()).set(SESSION_COOKIE, JSON.stringify(session), {
@@ -47,7 +47,8 @@ export async function saveSession(session: Session): Promise<void> {
     sameSite: "lax",
     secure: (forwardedProto ?? "http") === "https",
     path: "/",
-    maxAge: SESSION_MAX_AGE,
+    // Tanpa maxAge, cookie menjadi session cookie yang hilang saat browser ditutup.
+    maxAge: remember ? SESSION_MAX_AGE : undefined,
   });
 }
 

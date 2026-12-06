@@ -7,10 +7,12 @@
     "build": "next build",
     "start": "next start -p 3001",
     "lint": "eslint",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "next typegen && tsc --noEmit",
     "generate:modules": "node scripts/generate-resources.mjs"
   },
   "dependencies": {
+    "framer-motion": "^15.0.1",
+    "lucide-react": "^1.88.0",
     "next": "16.4.6",
     "react": "19.3.0",
     "react-dom": "19.3.0"

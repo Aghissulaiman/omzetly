@@ -1,26 +1,11 @@
-import type { Metadata } from "next";
-import Link from "next/link";
 import { AuthShell, LoginForm } from "@/components/auth";
+import { getCopyrightYear } from "@/lib/copyright";
 
-export const metadata: Metadata = {
-  title: "Masuk",
-};
+export default async function LoginPage() {
+  const year = await getCopyrightYear();
 
-export default function LoginPage() {
   return (
-    <AuthShell
-      badge="Selamat datang kembali"
-      title="Masuk ke Omzetly"
-      description="Kelola penjualan, stok, dan laporan usaha Anda."
-      footer={
-        <>
-          Belum punya akun?{" "}
-          <Link href="/register" className="font-semibold text-brand-600 hover:underline">
-            Daftar gratis
-          </Link>
-        </>
-      }
-    >
+    <AuthShell mode="login" year={year}>
       <LoginForm />
     </AuthShell>
   );
