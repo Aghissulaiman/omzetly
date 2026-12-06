@@ -91,10 +91,7 @@ export function RegisterForm() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
-  function updateField(
-    field: keyof typeof initialValues,
-    value: string,
-  ) {
+  function updateField(field: keyof typeof initialValues, value: string) {
     setValues((current) => ({
       ...current,
       [field]: value,
@@ -158,10 +155,7 @@ export function RegisterForm() {
 
       if (!response.ok) {
         throw new Error(
-          readApiErrorMessage(
-            data,
-            "Pendaftaran gagal. Silakan coba lagi.",
-          ),
+          readApiErrorMessage(data, "Pendaftaran gagal. Silakan coba lagi."),
         );
       }
 
@@ -186,14 +180,187 @@ export function RegisterForm() {
       className="space-y-5"
     >
       <form onSubmit={handleSubmit} className="space-y-4">
-        {/* Package selection */}
+        {/* Nama usaha (full width) */}
+        <div>
+          <label
+            htmlFor="tenantName"
+            className="mb-1.5 block text-xs font-medium text-slate-700"
+          >
+            Nama usaha / workspace
+          </label>
+          <div className="relative">
+            <Store
+              size={15}
+              className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
+            />
+            <input
+              id="tenantName"
+              type="text"
+              required
+              value={values.tenantName}
+              onChange={(event) =>
+                updateField("tenantName", event.target.value)
+              }
+              placeholder="Contoh: Kedai Kopi Senja"
+              className="h-10 w-full rounded-lg border border-slate-200 bg-white pl-10 pr-3 text-xs text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-blue-400 focus:ring-2 focus:ring-blue-100"
+            />
+          </div>
+        </div>
+
+        {/* Nama lengkap & Jenis usaha */}
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div>
+            <label
+              htmlFor="displayName"
+              className="mb-1.5 block text-xs font-medium text-slate-700"
+            >
+              Nama lengkap
+            </label>
+            <div className="relative">
+              <UserRound
+                size={15}
+                className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
+              />
+              <input
+                id="displayName"
+                type="text"
+                autoComplete="name"
+                required
+                value={values.displayName}
+                onChange={(event) =>
+                  updateField("displayName", event.target.value)
+                }
+                placeholder="Nama pemilik usaha"
+                className="h-10 w-full rounded-lg border border-slate-200 bg-white pl-9 pr-3 text-xs text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-blue-400 focus:ring-2 focus:ring-blue-100"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label
+              htmlFor="businessType"
+              className="mb-1.5 block text-xs font-medium text-slate-700"
+            >
+              Jenis usaha
+            </label>
+            <select
+              id="businessType"
+              required
+              value={values.businessType}
+              onChange={(event) =>
+                updateField("businessType", event.target.value)
+              }
+              className="h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-700 outline-none transition focus:border-blue-400 focus:ring-2 focus:ring-blue-100"
+            >
+              <option value="">Pilih jenis usaha</option>
+              <option value="retail">Retail / Toko</option>
+              <option value="food_beverage">Food & Beverage / Kuliner</option>
+              <option value="fashion">Fashion</option>
+              <option value="service">Jasa</option>
+              <option value="beauty">Kecantikan</option>
+              <option value="other">Lainnya</option>
+            </select>
+          </div>
+        </div>
+
+        {/* Email (full width) */}
+        <div>
+          <label
+            htmlFor="register-email"
+            className="mb-1.5 block text-xs font-medium text-slate-700"
+          >
+            Email address
+          </label>
+          <div className="relative">
+            <Mail
+              size={15}
+              className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
+            />
+            <input
+              id="register-email"
+              type="email"
+              autoComplete="email"
+              required
+              value={values.email}
+              onChange={(event) => updateField("email", event.target.value)}
+              placeholder="nama@email.com"
+              className="h-10 w-full rounded-lg border border-slate-200 bg-white pl-10 pr-3 text-xs text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-blue-400 focus:ring-2 focus:ring-blue-100"
+            />
+          </div>
+        </div>
+
+        {/* Password & Nama legal usaha */}
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div>
+            <label
+              htmlFor="register-password"
+              className="mb-1.5 block text-xs font-medium text-slate-700"
+            >
+              Password
+            </label>
+            <div className="relative">
+              <LockKeyhole
+                size={15}
+                className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
+              />
+              <input
+                id="register-password"
+                type={showPassword ? "text" : "password"}
+                autoComplete="new-password"
+                minLength={8}
+                required
+                value={values.password}
+                onChange={(event) =>
+                  updateField("password", event.target.value)
+                }
+                placeholder="Minimal 8 karakter"
+                className="h-10 w-full rounded-lg border border-slate-200 bg-white pl-9 pr-9 text-xs text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-blue-400 focus:ring-2 focus:ring-blue-100"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword((value) => !value)}
+                aria-label={
+                  showPassword ? "Sembunyikan password" : "Tampilkan password"
+                }
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700"
+              >
+                {showPassword ? <EyeOff size={15} /> : <Eye size={15} />}
+              </button>
+            </div>
+            <p className="mt-1 text-[10px] text-slate-400">
+              Minimal 8 karakter.
+            </p>
+          </div>
+
+          <div>
+            <label
+              htmlFor="legalName"
+              className="mb-1.5 block text-xs font-medium text-slate-700"
+            >
+              Nama legal usaha{" "}
+              <span className="font-normal text-slate-400">(Opsional)</span>
+            </label>
+            <input
+              id="legalName"
+              type="text"
+              value={values.legalName}
+              onChange={(event) => updateField("legalName", event.target.value)}
+              placeholder="Nama sesuai dokumen usaha"
+              className="h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-blue-400 focus:ring-2 focus:ring-blue-100"
+            />
+          </div>
+        </div>
+
+        <div className="h-px bg-slate-100" />
+
+        {/* Package selection di bagian bawah */}
         <section>
-          <div className="mb-3 flex items-center justify-between gap-3">
+          <div className="mb-2 flex items-center justify-between gap-3">
             <div>
               <h3 className="text-xs font-semibold text-slate-800">
                 Pilih paket usaha
               </h3>
-              <p className="mt-1 text-[10px] text-slate-500">
+              <p className="mt-0.5 text-[10px] text-slate-500">
                 Geser untuk melihat paket lainnya.
               </p>
             </div>
@@ -218,9 +385,10 @@ export function RegisterForm() {
             </div>
           </div>
 
+          {/* pt-3 agar badge di -top-2.5 tidak terpotong oleh overflow-x-auto */}
           <div
             ref={carouselRef}
-            className="flex snap-x snap-mandatory gap-3 overflow-x-auto pb-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            className="flex snap-x snap-mandatory gap-3 overflow-x-auto pb-2.5 pt-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
           >
             {plans.map((plan) => {
               const selected = selectedPlan === plan.id;
@@ -231,14 +399,14 @@ export function RegisterForm() {
                   key={plan.id}
                   onClick={() => setSelectedPlan(plan.id)}
                   aria-pressed={selected}
-                  className={`relative w-[245px] shrink-0 snap-start rounded-xl border p-4 text-left transition ${
+                  className={`relative z-0 w-[245px] shrink-0 snap-start rounded-xl border p-4 text-left transition ${
                     selected
-                      ? "border-blue-500 bg-blue-50/60 ring-2 ring-blue-100"
+                      ? "z-10 border-blue-500 bg-blue-50/60 ring-2 ring-blue-100"
                       : "border-slate-200 bg-white hover:border-blue-200"
                   }`}
                 >
                   {plan.highlighted && (
-                    <span className="absolute -top-2.5 right-3 rounded-full bg-blue-500 px-2.5 py-1 text-[9px] font-semibold text-white">
+                    <span className="absolute -top-2.5 right-3 z-20 rounded-full bg-blue-500 px-2.5 py-0.5 text-[9px] font-semibold text-white shadow-xs">
                       Paling dipilih
                     </span>
                   )}
@@ -304,182 +472,13 @@ export function RegisterForm() {
             })}
           </div>
 
-          <p className="text-[10px] text-slate-400">
+          <p className="mt-1 text-[10px] text-slate-400">
             Paket terpilih:{" "}
             <span className="font-semibold text-blue-600">
               {plans.find((plan) => plan.id === selectedPlan)?.name}
             </span>
           </p>
         </section>
-
-        <div className="h-px bg-slate-100" />
-
-        {/* Tenant name */}
-        <div>
-          <label
-            htmlFor="tenantName"
-            className="mb-1.5 block text-xs font-medium text-slate-700"
-          >
-            Nama usaha / workspace
-          </label>
-          <div className="relative">
-            <Store
-              size={15}
-              className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
-            />
-            <input
-              id="tenantName"
-              type="text"
-              required
-              value={values.tenantName}
-              onChange={(event) =>
-                updateField("tenantName", event.target.value)
-              }
-              placeholder="Contoh: Kedai Kopi Senja"
-              className="h-10 w-full rounded-lg border border-slate-200 bg-white pl-10 pr-3 text-xs text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-blue-400 focus:ring-2 focus:ring-blue-100"
-            />
-          </div>
-        </div>
-
-        {/* Display name */}
-        <div>
-          <label
-            htmlFor="displayName"
-            className="mb-1.5 block text-xs font-medium text-slate-700"
-          >
-            Nama lengkap
-          </label>
-          <div className="relative">
-            <UserRound
-              size={15}
-              className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
-            />
-            <input
-              id="displayName"
-              type="text"
-              autoComplete="name"
-              required
-              value={values.displayName}
-              onChange={(event) =>
-                updateField("displayName", event.target.value)
-              }
-              placeholder="Nama pemilik usaha"
-              className="h-10 w-full rounded-lg border border-slate-200 bg-white pl-10 pr-3 text-xs text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-blue-400 focus:ring-2 focus:ring-blue-100"
-            />
-          </div>
-        </div>
-
-        {/* Email */}
-        <div>
-          <label
-            htmlFor="register-email"
-            className="mb-1.5 block text-xs font-medium text-slate-700"
-          >
-            Email address
-          </label>
-          <div className="relative">
-            <Mail
-              size={15}
-              className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
-            />
-            <input
-              id="register-email"
-              type="email"
-              autoComplete="email"
-              required
-              value={values.email}
-              onChange={(event) => updateField("email", event.target.value)}
-              placeholder="nama@email.com"
-              className="h-10 w-full rounded-lg border border-slate-200 bg-white pl-10 pr-3 text-xs text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-blue-400 focus:ring-2 focus:ring-blue-100"
-            />
-          </div>
-        </div>
-
-        {/* Password */}
-        <div>
-          <label
-            htmlFor="register-password"
-            className="mb-1.5 block text-xs font-medium text-slate-700"
-          >
-            Password
-          </label>
-          <div className="relative">
-            <LockKeyhole
-              size={15}
-              className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
-            />
-            <input
-              id="register-password"
-              type={showPassword ? "text" : "password"}
-              autoComplete="new-password"
-              minLength={8}
-              required
-              value={values.password}
-              onChange={(event) =>
-                updateField("password", event.target.value)
-              }
-              placeholder="Minimal 8 karakter"
-              className="h-10 w-full rounded-lg border border-slate-200 bg-white pl-10 pr-11 text-xs text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-blue-400 focus:ring-2 focus:ring-blue-100"
-            />
-            <button
-              type="button"
-              onClick={() => setShowPassword((value) => !value)}
-              aria-label={showPassword ? "Sembunyikan password" : "Tampilkan password"}
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700"
-            >
-              {showPassword ? <EyeOff size={15} /> : <Eye size={15} />}
-            </button>
-          </div>
-          <p className="mt-1.5 text-[10px] text-slate-400">
-            Must be at least 8 characters.
-          </p>
-        </div>
-
-        {/* Business type */}
-        <div>
-          <label
-            htmlFor="businessType"
-            className="mb-1.5 block text-xs font-medium text-slate-700"
-          >
-            Jenis usaha
-          </label>
-          <select
-            id="businessType"
-            required
-            value={values.businessType}
-            onChange={(event) =>
-              updateField("businessType", event.target.value)
-            }
-            className="h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-700 outline-none transition focus:border-blue-400 focus:ring-2 focus:ring-blue-100"
-          >
-            <option value="">Pilih jenis usaha</option>
-            <option value="retail">Retail / Toko</option>
-            <option value="food_beverage">Food & Beverage / Kuliner</option>
-            <option value="fashion">Fashion</option>
-            <option value="service">Jasa</option>
-            <option value="beauty">Kecantikan</option>
-            <option value="other">Lainnya</option>
-          </select>
-        </div>
-
-        {/* Legal name */}
-        <div>
-          <label
-            htmlFor="legalName"
-            className="mb-1.5 block text-xs font-medium text-slate-700"
-          >
-            Nama legal usaha{" "}
-            <span className="font-normal text-slate-400">(Opsional)</span>
-          </label>
-          <input
-            id="legalName"
-            type="text"
-            value={values.legalName}
-            onChange={(event) => updateField("legalName", event.target.value)}
-            placeholder="Nama sesuai dokumen usaha"
-            className="h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-blue-400 focus:ring-2 focus:ring-blue-100"
-          />
-        </div>
 
         {/* Terms */}
         <label className="flex cursor-pointer items-start gap-2 text-[10px] leading-5 text-slate-500">

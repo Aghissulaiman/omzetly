@@ -1,4 +1,4 @@
-import { Hero } from "@/components/homepage/hero";
+import { Hero } from "@/components/landing/hero";
 import {
   LandingCta,
   LandingFaq,

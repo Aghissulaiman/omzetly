@@ -322,39 +322,11 @@ export function AuthShell({ children, mode, year }: AuthShellProps) {
               </p>
             </div>
 
-            {/* Auth tabs */}
-            <div className="mb-7 grid grid-cols-2 rounded-lg bg-slate-50 p-1">
-              <Link
-                href="/login"
-                className={`rounded-md px-3 py-2.5 text-center text-xs font-medium transition ${
-                  mode === "login"
-                    ? "bg-white text-slate-900 shadow-sm ring-1 ring-slate-200"
-                    : "text-slate-500 hover:text-slate-800"
-                }`}
-              >
-                Sign In
-              </Link>
-              <Link
-                href="/register"
-                className={`rounded-md px-3 py-2.5 text-center text-xs font-medium transition ${
-                  mode === "register"
-                    ? "bg-white text-slate-900 shadow-sm ring-1 ring-slate-200"
-                    : "text-slate-500 hover:text-slate-800"
-                }`}
-              >
-                Sign Up
-              </Link>
-            </div>
-
             {/* Form area */}
-            <div className="flex-1 pb-6">
-              {children}
-            </div>
+            <div className="flex-1 pb-6">{children}</div>
 
             <footer className="mt-6 flex items-center justify-between border-t border-slate-100 pt-5 text-[10px] text-slate-400">
-              <span>
-                © {year} Omzetly. All rights reserved.
-              </span>
+              <span>© {year} Omzetly. All rights reserved.</span>
               <Link href="/" className="transition hover:text-blue-600">
                 Get help
               </Link>

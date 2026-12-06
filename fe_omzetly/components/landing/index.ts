@@ -7,3 +7,4 @@ export { LandingHowItWorks } from "./how-it-works";
 export { LandingPricing } from "./LandingPricing";
 export { LandingStats } from "./stats";
 export { LandingTestimonials } from "./testimonials";
+export { Hero } from "./hero";
