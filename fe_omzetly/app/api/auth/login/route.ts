@@ -5,23 +5,29 @@ import { BACKEND_API_URL } from "@/lib/env";
 type BeLoginPayload = {
   success?: boolean;
   data?: {
-    success?: boolean;
-    data?: {
+    id?: string;
+    email?: string;
+    displayName?: string;
+    role?: string;
+    tenantId?: string;
+    tenantName?: string;
+    scope?: "tenant" | "platform";
+    accessToken?: string;
+    refreshToken?: string;
+    expiresIn?: string;
+    tenants?: Array<{
+      tenantId: string;
+      tenantName: string;
+      role: string;
+      status?: string;
+    }>;
+    user?: {
       id?: string;
       email?: string;
       displayName?: string;
       role?: string;
       tenantId?: string;
       tenantName?: string;
-      accessToken?: string;
-      refreshToken?: string;
-      expiresIn?: string;
-      tenants?: Array<{
-        tenantId: string;
-        tenantName: string;
-        role: string;
-        status?: string;
-      }>;
     };
   };
   error?: { message?: string; code?: string };
@@ -42,7 +48,7 @@ export async function POST(request: Request) {
 
     let beRes: Response;
     try {
-      beRes = await fetch(`${BACKEND_API_URL}/auth/login`, {
+      beRes = await fetch(`${BACKEND_API_URL}/platform/auth/login`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -65,21 +71,24 @@ export async function POST(request: Request) {
 
     if (!beRes.ok || !beLogin?.success) {
       const message =
-        beLogin.error?.message ||
-        (beRes.status === 401 ? "Email atau password salah." : "Login gagal.");
+        beRes.status === 401
+          ? "Email atau password salah, atau akun ini bukan admin platform. Gunakan akun admin yang terdaftar."
+          : beLogin.error?.message || "Login gagal.";
       return Response.json({ error: { message } }, { status: beRes.status || 500 });
     }
 
-    // Backend wraps response as { success, data: { success, data: { ...user, tokens, tenants } } }
-    const rawData = beLogin.data?.data;
-    const user = rawData
+    // Backend wraps response as { success, data: { user: {...}, tokens, tenants } }
+    const rawData = beLogin.data;
+    const userObj = rawData?.user ?? {};
+    const user = rawData?.user?.id
       ? {
-          id: rawData.id,
-          email: rawData.email ?? "",
-          displayName: rawData.displayName ?? "",
-          role: rawData.role ?? "",
-          tenantId: rawData.tenantId ?? "",
-          tenantName: rawData.tenantName ?? "",
+          id: userObj.id,
+          email: userObj.email ?? "",
+          displayName: userObj.displayName ?? "",
+          role: userObj.role ?? "",
+          tenantId: userObj.tenantId ?? "",
+          tenantName: userObj.tenantName ?? "",
+          scope: rawData.scope ?? undefined,
         }
       : null;
     const accessToken = rawData?.accessToken ?? "";

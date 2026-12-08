@@ -2,6 +2,7 @@ import { connection } from "next/server";
 import type { ResourceConfig } from "@/lib/modules/types";
 import { backendEnvelope } from "./client";
 import type { ApiEnvelope } from "./types";
+import { normalizeListResponse } from "../modules/normalize";
 
 function toDateOnly(date: Date) {
   const year = date.getFullYear();
@@ -35,5 +36,5 @@ export async function fetchResourceList(
   if (config.path.startsWith("/reports/")) Object.assign(query, reportRange());
 
   const envelope = await backendEnvelope<Record<string, unknown>[]>(config.path, { token, query });
-  return { rows: envelope.data ?? [], meta: envelope.meta };
+  return { rows: normalizeListResponse(envelope.data), meta: envelope.meta };
 }

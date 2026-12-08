@@ -8,6 +8,8 @@ export interface AuthenticatedUser {
   tenantId: string;
   role: Role | (string & {});
   tokenId: string;
+  scope?: 'tenant' | 'platform';
+  platformRole?: string;
 }
 
 declare global {

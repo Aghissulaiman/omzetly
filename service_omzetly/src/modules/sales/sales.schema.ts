@@ -33,6 +33,11 @@ export const createSaleSchema = z.object({
   payments: z.array(paymentSchema).default([]),
 });
 
+export const completeSaleSchema = z.object({
+  soldAt: timestamp.optional(),
+  payments: z.array(paymentSchema).default([]),
+});
+
 export const listSalesSchema = z.object({
   branch_id: uuid.optional(),
   status: z.enum(['draft', 'completed', 'voided', 'refunded']).optional(),

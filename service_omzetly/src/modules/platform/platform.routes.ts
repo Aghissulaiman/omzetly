@@ -1,0 +1,30 @@
+import { Router } from 'express';
+import { asyncHandler, ok } from '../../common/http';
+import { authenticatePlatform } from '../../middleware/authenticate';
+import { accountsRouter } from './accounts.routes';
+import { announcementsRouter } from './announcements.routes';
+import { auditRouter } from './audit.routes';
+import { billingRouter } from './billing.routes';
+import { overviewRouter } from './overview.routes';
+import { ticketsRouter } from './tickets.routes';
+
+export const platformRouter = Router();
+
+platformRouter.use(authenticatePlatform);
+
+platformRouter.get(
+  '/',
+  asyncHandler(async (req, res) => {
+    ok(res, {
+      admin: req.user,
+      sections: ['overview', 'tickets', 'accounts', 'billing', 'announcements', 'audit'],
+    });
+  }),
+);
+
+platformRouter.use('/overview', overviewRouter);
+platformRouter.use('/tickets', ticketsRouter);
+platformRouter.use('/accounts', accountsRouter);
+platformRouter.use('/billing', billingRouter);
+platformRouter.use('/announcements', announcementsRouter);
+platformRouter.use('/audit', auditRouter);

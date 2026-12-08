@@ -1,10 +1,8 @@
 "use client";
 
-import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import {
-  BarChart3,
   Boxes,
   ChevronDown,
   ChevronLeft,
@@ -12,10 +10,8 @@ import {
   HelpCircle,
   Home,
   Layers,
-  ListChecks,
   Settings,
   ShieldCheck,
-  TrendingUp,
   X,
 } from "lucide-react";
 import { cn } from "@/lib/cn";
@@ -33,16 +29,22 @@ function GroupIcon({ id, className }: { id: string; className?: string }) {
 
   switch (id) {
     case "utama":
+    case "overview":
       return <Home {...iconProps} />;
     case "penjualan":
-      return <TrendingUp {...iconProps} />;
+    case "tickets":
+      return <HelpCircle {...iconProps} />;
     case "master-data":
-      return <Boxes {...iconProps} />;
+    case "accounts":
+      return <ShieldCheck {...iconProps} />;
     case "operasional":
-      return <ListChecks {...iconProps} />;
+    case "billing":
+      return <Boxes {...iconProps} />;
     case "laporan":
-      return <BarChart3 {...iconProps} />;
+    case "broadcast":
+      return <HelpCircle {...iconProps} />;
     case "traceability":
+    case "security":
       return <ShieldCheck {...iconProps} />;
     case "pengaturan":
       return <Settings {...iconProps} />;
@@ -158,12 +160,11 @@ function NavGroupItem({
 
             <div className="space-y-0.5">
               {group.items.map((item) => {
-                const itemActive = isItemActive(item.href, pathname);
+                const itemActive = isItemActive(item, pathname);
                 return (
-                  <Link
+                  <a
                     key={item.href}
-                    href={item.href as never}
-                    role="menuitem"
+                    href={item.href}
                     onClick={() => {
                       onHoverChange(false);
                       onNavigate?.();
@@ -183,7 +184,7 @@ function NavGroupItem({
                       )}
                     />
                     <span className="truncate">{item.label}</span>
-                  </Link>
+                  </a>
                 );
               })}
             </div>
@@ -232,11 +233,11 @@ function NavGroupItem({
           className="mt-1 space-y-0.5 pl-11 pr-1"
         >
           {group.items.map((item) => {
-            const itemActive = isItemActive(item.href, pathname);
+            const itemActive = isItemActive(item, pathname);
             return (
-              <Link
+              <a
                 key={item.href}
-                href={item.href as never}
+                href={item.href}
                 onClick={onNavigate}
                 className={cn(
                   "flex items-center gap-2 rounded-lg px-3 py-2 text-sm transition-colors",
@@ -253,7 +254,7 @@ function NavGroupItem({
                   )}
                 />
                 <span className="truncate">{item.label}</span>
-              </Link>
+              </a>
             );
           })}
         </div>
@@ -275,10 +276,6 @@ function SidebarNav({
     utama: true,
     penjualan: true,
   }));
-
-  useEffect(() => {
-    setHoveredGroupId(null);
-  }, [pathname, collapsed]);
 
   function toggle(id: string, current: boolean) {
     setOpenGroups((prev) => ({ ...prev, [id]: !current }));

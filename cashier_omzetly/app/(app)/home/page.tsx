@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Badge, Button, Card, CardContent, CardHeader, CardTitle, Input } from "@/components/ui";
-import { apiGet } from "@/lib/api/browser";
+import { apiGet, apiSend } from "@/lib/api/browser";
 import { PENDING_ORDER_STORAGE_KEY, type PendingOrder } from "@/lib/checkout";
 import { formatCurrency, formatNumber } from "@/lib/format";
 
@@ -59,7 +59,9 @@ export default function PosPage() {
   const [tenantName, setTenantName] = useState("");
   const [cashierName, setCashierName] = useState("");
   const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const restoreHandled = useRef(false);
   const quickAddHandled = useRef(false);
 
@@ -207,8 +209,39 @@ export default function PosPage() {
     }
   }
 
+  async function saveOrder() {
+    setError(null);
+    setNotice(null);
+    if (!branchId) { setError("Pilih cabang dulu."); return; }
+    if (cart.length === 0) { setError("Keranjang masih kosong."); return; }
+
+    setSaving(true);
+    try {
+      await apiSend("/sales", "POST", {
+        branchId,
+        receiptNumber: newReceiptNumber(),
+        status: "draft",
+        channel: "in_store",
+        notes: [customerName.trim(), orderType].filter(Boolean).join(" · ") || undefined,
+        lines: cart.map((item) => ({
+          productId: item.productId,
+          quantity: item.qty,
+          unitPrice: String(item.price),
+        })),
+        payments: [],
+      });
+      clearCart();
+      setNotice("Pesanan disimpan. Buka menu Pesanan untuk melanjutkan pembayaran.");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Gagal menyimpan pesanan.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
   function goToCheckout() {
     setError(null);
+    setNotice(null);
     if (!branchId) { setError("Pilih cabang dulu."); return; }
     if (cart.length === 0) { setError("Keranjang masih kosong."); return; }
 
@@ -281,6 +314,7 @@ export default function PosPage() {
       </div>
 
       {error ? <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">{error}</div> : null}
+      {notice ? <div role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{notice}</div> : null}
 
       <div className="grid gap-4 xl:grid-cols-[1.4fr_0.9fr]">
         <Card className="min-w-0">
@@ -434,11 +468,20 @@ export default function PosPage() {
                 </div>
               ) : null}
 
-              <div className="flex gap-2 pt-1">
-                <Button type="button" variant="secondary" className="flex-1" onClick={clearCart} disabled={cart.length === 0}>
+              <div className="flex flex-wrap gap-2 pt-1">
+                <Button type="button" variant="secondary" onClick={clearCart} disabled={cart.length === 0 || saving}>
                   Reset
                 </Button>
-                <Button type="button" className="flex-1" onClick={goToCheckout} disabled={cart.length === 0 || !branchId}>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  className="flex-1"
+                  onClick={() => void saveOrder()}
+                  disabled={cart.length === 0 || !branchId || saving}
+                >
+                  {saving ? "Menyimpan..." : "Simpan pesanan"}
+                </Button>
+                <Button type="button" className="flex-1" onClick={goToCheckout} disabled={cart.length === 0 || !branchId || saving}>
                   Bayar
                 </Button>
               </div>

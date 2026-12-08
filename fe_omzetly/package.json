@@ -3,9 +3,9 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev -p 3001",
+    "dev": "node scripts/dev.mjs dev 3001",
     "build": "next build",
-    "start": "next start -p 3001",
+    "start": "node scripts/dev.mjs start 3001",
     "lint": "eslint",
     "typecheck": "next typegen && tsc --noEmit",
     "generate:modules": "node scripts/generate-resources.mjs"

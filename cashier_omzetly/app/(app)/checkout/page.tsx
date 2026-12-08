@@ -162,24 +162,34 @@ export default function CheckoutPage() {
 
     let result: { data: SaleResult };
     try {
-      result = await apiSend<SaleResult>("/sales", "POST", {
-        branchId: order.branchId,
-        receiptNumber: order.receiptNumber,
-        status: "completed",
-        channel: "in_store",
-        lines: order.items.map((item) => ({
-          productId: item.productId,
-          quantity: item.qty,
-          unitPrice: String(item.price),
-        })),
-        payments: [
-          {
-            method: order.paymentMethod,
-            amount: String(order.total),
-            status: "settled",
-          },
-        ],
-      });
+      result = order.saleId
+        ? await apiSend<SaleResult>(`/sales/${order.saleId}/complete`, "POST", {
+            payments: [
+              {
+                method: order.paymentMethod,
+                amount: String(order.total),
+                status: "settled",
+              },
+            ],
+          })
+        : await apiSend<SaleResult>("/sales", "POST", {
+            branchId: order.branchId,
+            receiptNumber: order.receiptNumber,
+            status: "completed",
+            channel: "in_store",
+            lines: order.items.map((item) => ({
+              productId: item.productId,
+              quantity: item.qty,
+              unitPrice: String(item.price),
+            })),
+            payments: [
+              {
+                method: order.paymentMethod,
+                amount: String(order.total),
+                status: "settled",
+              },
+            ],
+          });
     } catch (cause) {
       setError(
         cause instanceof Error ? cause.message : "Gagal menyimpan transaksi.",

@@ -1,3 +1,5 @@
+import { normalizeRows } from "@/lib/modules/normalize";
+
 export type ApiErrorShape = { error?: { message?: string; code?: string } };
 
 export function proxyPath(path: string): string {
@@ -43,5 +45,9 @@ export async function apiList<T>(
   path: string,
   params: Record<string, string | number | undefined>,
 ): Promise<ListEnvelope<T>> {
-  return apiRequest<ListEnvelope<T>>(withQuery(proxyPath(path), params));
+  const payload = await apiRequest<ListEnvelope<T>>(withQuery(proxyPath(path), params));
+  return {
+    ...payload,
+    data: normalizeRows<T>((payload as { data?: unknown }).data),
+  };
 }

@@ -10,6 +10,7 @@ export type SessionUser = {
   role: string;
   tenantId: string;
   tenantName: string;
+  scope?: 'tenant' | 'platform';
 };
 
 export type SessionTenant = {
@@ -32,7 +33,11 @@ export async function readSession(): Promise<Session | null> {
 
   try {
     const session = JSON.parse(raw) as Session;
-    if (!session.accessToken || !session.user?.id || !session.user?.tenantId) return null;
+    if (!session.accessToken || !session.user?.id) return null;
+    if (!session.user?.tenantId && session.user?.scope !== 'platform') return null;
+    if (session.user?.scope !== 'platform' && !session.user?.tenantName) {
+      return null;
+    }
     return session;
   } catch {
     return null;

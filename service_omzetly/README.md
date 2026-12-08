@@ -47,6 +47,10 @@ npm run seed                         # opsional, data demo
 npm run dev                          # http://localhost:3000
 ```
 
+Di mode development, jika `PORT` (default `3000`) sudah dipakai, service otomatis mencoba
+port berikutnya yang kosong (`3001`, `3002`, ...) dan port aktualnya dicetak di log.
+Di production service tetap fail fast bila port tidak tersedia.
+
 Produksi:
 
 ```bash

@@ -86,8 +86,8 @@ export function LoginForm() {
   }
 
   function fillDemoAccount() {
-    setEmail("owner@omzetly.demo");
-    setPassword("Password123!");
+    setEmail("admin@omzetly.demo");
+    setPassword("Admin123!");
     setError("");
   }
 
@@ -135,12 +135,12 @@ export function LoginForm() {
             >
               Password
             </label>
-            <Link
-              href="/forgot-password"
+            <a
+              href="/login"
               className="text-[10px] font-medium text-blue-600 hover:text-blue-700"
             >
               Forgot password?
-            </Link>
+            </a>
           </div>
 
           <div className="relative">
@@ -229,10 +229,10 @@ export function LoginForm() {
         <div className="flex items-center justify-between gap-3">
           <div>
             <p className="text-[11px] font-semibold text-slate-800">
-              Coba akun demo
+              Coba akun admin platform
             </p>
             <p className="mt-1 text-[10px] text-slate-500">
-              owner@omzetly.demo
+              admin@omzetly.demo
             </p>
           </div>
           <button

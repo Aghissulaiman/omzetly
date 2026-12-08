@@ -9,6 +9,7 @@ export type PendingOrderItem = {
 };
 
 export type PendingOrder = {
+  saleId?: string;
   branchId: string;
   branchName: string;
   branchAddress?: string;

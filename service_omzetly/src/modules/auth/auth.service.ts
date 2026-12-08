@@ -25,6 +25,26 @@ interface TokenPair {
 
 const hashToken = (token: string): string => createHash('sha256').update(token).digest('hex');
 
+export interface LoginMeta {
+  ip?: string;
+  userAgent?: string;
+}
+
+async function recordLoginEvent(
+  client: PoolClient,
+  userId: string,
+  tenantId: string | null,
+  context: 'tenant' | 'platform',
+  meta: LoginMeta = {},
+): Promise<void> {
+  await client.query(
+    `INSERT INTO ${table('user_login_events')}
+       (user_id, tenant_id, context, ip_address, user_agent)
+     VALUES ($1, $2, $3, $4, $5)`,
+    [userId, tenantId, context, meta.ip ?? null, meta.userAgent ?? null],
+  );
+}
+
 export async function hashPassword(password: string): Promise<string> {
   return bcrypt.hash(password, env.BCRYPT_ROUNDS);
 }
@@ -151,6 +171,7 @@ export async function register(input: RegisterInput) {
         displayName: input.displayName,
       };
       const tokens = await issueTokens(client, identity);
+      await recordLoginEvent(client, userId, tenantId, 'tenant');
 
       return {
         user: { id: userId, email: identity.email, displayName: input.displayName, role: 'owner' },
@@ -163,7 +184,7 @@ export async function register(input: RegisterInput) {
   );
 }
 
-export async function login(input: LoginInput) {
+export async function login(input: LoginInput, meta: LoginMeta = {}) {
   return withTransaction(
     async (client) => {
       const result = await client.query<{
@@ -202,6 +223,7 @@ export async function login(input: LoginInput) {
         email: user.email,
         displayName: user.display_name,
       });
+      await recordLoginEvent(client, user.id, membership.tenantId, 'tenant', meta);
 
       return {
         user: {
@@ -364,5 +386,74 @@ export async function me(userId: string, tenantId: string) {
       };
     },
     { tenantId, userId },
+  );
+}
+
+/**
+ * Issues a short tenant-scoped session for a platform admin acting as a user.
+ * Used by the admin console "Login as user" action.
+ */
+export async function impersonate(targetUserId: string, tenantId?: string) {
+  return withTransaction(
+    async (client) => {
+      const params: unknown[] = [targetUserId];
+      let tenantFilter = '';
+      if (tenantId) {
+        params.push(tenantId);
+        tenantFilter = `AND m.tenant_id = $${params.length}`;
+      }
+
+      const membership = await client.query<{
+        tenant_id: string;
+        tenant_name: string;
+        role: Role;
+        email: string;
+        display_name: string;
+      }>(
+        `SELECT m.tenant_id, t.name AS tenant_name, m.role, u.email, u.display_name
+         FROM ${table('tenant_memberships')} m
+         JOIN ${table('tenants')} t ON t.id = m.tenant_id
+         JOIN ${table('users')} u ON u.id = m.user_id
+         WHERE m.user_id = $1 AND m.status = 'active'
+           AND t.status = 'active' AND u.status = 'active'
+           ${tenantFilter}
+         ORDER BY m.created_at ASC
+         LIMIT 1`,
+        params,
+      );
+      const row = membership.rows[0];
+      if (!row) throw new UnauthorizedError('User has no active tenant membership');
+
+      const tokens = await issueTokens(client, {
+        userId: targetUserId,
+        tenantId: row.tenant_id,
+        role: row.role,
+        email: row.email,
+        displayName: row.display_name,
+      });
+      await recordLoginEvent(client, targetUserId, row.tenant_id, 'tenant', {
+        userAgent: 'platform-admin-impersonation',
+      });
+
+      return {
+        ...tokens,
+        user: {
+          id: targetUserId,
+          email: row.email,
+          displayName: row.display_name,
+          role: row.role,
+          tenantId: row.tenant_id,
+          tenantName: row.tenant_name,
+        },
+        tenants: [
+          {
+            tenantId: row.tenant_id,
+            tenantName: row.tenant_name,
+            role: row.role,
+          },
+        ],
+      };
+    },
+    { tenantId, userId: targetUserId },
   );
 }

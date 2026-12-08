@@ -310,6 +310,72 @@ export async function listSales(pagination: Pagination, filters: Record<string, 
   };
 }
 
+export async function completeSale(
+  id: string,
+  input: { soldAt?: Date; payments?: { method: string; amount: string; status?: string; reference?: string; paidAt?: Date }[] },
+) {
+  const sale = await requireById<{
+    id: string;
+    status: string;
+    branch_id: string;
+  }>('sales', id);
+  if (sale.status !== 'draft') {
+    throw new UnprocessableError('Only draft orders can be completed');
+  }
+
+  const soldAt = input.soldAt ?? new Date();
+  const updated = await updateRecord('sales', id, {
+    status: 'completed',
+    sold_at: soldAt,
+  });
+
+  for (const payment of input.payments ?? []) {
+    await insertRecord('payments', {
+      sale_id: id,
+      method: payment.method,
+      amount: payment.amount,
+      status: payment.status ?? 'settled',
+      reference: payment.reference ?? null,
+      paid_at: payment.paidAt ?? soldAt,
+    });
+  }
+
+  const lines = await requestContext.db().query<{
+    product_id: string;
+    quantity: string;
+    track_inventory: boolean;
+  }>(
+    `SELECT sl.product_id, sl.quantity, p.track_inventory
+     FROM ${table('sale_lines')} sl
+     JOIN ${table('products')} p ON p.tenant_id = sl.tenant_id AND p.id = sl.product_id
+     WHERE sl.tenant_id = $1 AND sl.sale_id = $2`,
+    [requestContext.tenantId(), id],
+  );
+
+  const locationId = await defaultLocationId(sale.branch_id);
+  for (const line of lines.rows) {
+    if (!line.track_inventory) continue;
+    await consumeStock(
+      id,
+      sale.branch_id,
+      locationId,
+      line.product_id,
+      Number(line.quantity),
+      soldAt,
+    );
+  }
+
+  return getSale(id as string).then((detail) => ({ ...updated, ...detail }));
+}
+
+export async function cancelDraftSale(id: string) {
+  const sale = await requireById<{ id: string; status: string }>('sales', id);
+  if (sale.status !== 'draft') {
+    throw new UnprocessableError('Only draft orders can be cancelled');
+  }
+  return updateRecord('sales', id, { status: 'voided' });
+}
+
 export async function voidSale(id: string) {
   const sale = await requireById<{ id: string; status: string; branch_id: string }>('sales', id);
   if (sale.status !== 'completed')

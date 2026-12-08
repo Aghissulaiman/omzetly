@@ -17,6 +17,9 @@ cp .env.example .env.local   # jika belum ada
 npm run dev
 ```
 
+Frontend otomatis memilih port kosong mulai dari `3001`. Jika `3001` sudah dipakai,
+port berikutnya yang tersedia (mis. `3002`) akan dipakai dan URL aktualnya dicetak di terminal.
+
 Buka:
 
 - `http://localhost:3001/` — landing page
