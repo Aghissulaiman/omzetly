@@ -638,12 +638,15 @@ BEGIN
     -- ── Extra member so "Anggota" and "Keanggotaan" have rows ──────────────
     v_staff_email := 'kasir.' || substr(md5(t.id::text), 1, 8) || '@omzetly.demo';
     v_staff := md5(t.id::text || ':user:staff')::uuid;
-    INSERT INTO app.users (id, email, display_name, password_hash, status)
+    INSERT INTO app.users (id, email, display_name, password_hash, status, email_verified_at)
     VALUES
       (v_staff, v_staff_email, 'Kasir Demo',
-       '$2b$10$AWKwWRK5ijCm4PlhSXFtAewWm/rbTBadDWV3jN3Y4PYqZ5/DITlmO', 'active')
+       '$2b$10$AWKwWRK5ijCm4PlhSXFtAewWm/rbTBadDWV3jN3Y4PYqZ5/DITlmO', 'active', now())
     ON CONFLICT DO NOTHING;
     SELECT id INTO v_staff FROM app.users WHERE lower(email) = lower(v_staff_email) LIMIT 1;
+    UPDATE app.users
+    SET email_verified_at = COALESCE(email_verified_at, now())
+    WHERE id = v_staff;
 
     INSERT INTO app.tenant_memberships
       (id, tenant_id, user_id, role, status, invited_by, joined_at)

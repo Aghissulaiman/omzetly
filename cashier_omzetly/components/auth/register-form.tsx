@@ -1,161 +1,83 @@
 "use client";
 
-import { FormEvent, useRef, useState } from "react";
+import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useState, type FormEvent } from "react";
 import { motion } from "framer-motion";
 import { readApiErrorMessage } from "@/lib/api/error";
 import {
   ArrowRight,
-  Check,
-  ChevronLeft,
-  ChevronRight,
   Eye,
   EyeOff,
   LoaderCircle,
   LockKeyhole,
   Mail,
-  Store,
+  Phone,
   UserRound,
 } from "lucide-react";
-import Link from "next/link";
-import type { Route } from "next";
+import { AuthStepIndicator } from "./step-indicator";
 
-type Plan = {
-  id: string;
-  name: string;
-  price: string;
-  period: string;
-  description: string;
-  features: string[];
-  highlighted?: boolean;
-};
+function formatPhone(value: string): string {
+  const digits = value.replace(/\D/g, "");
+  if (!digits) return "";
+  if (digits === "6") return "+6";
+  if (digits === "62") return "+62";
 
-const plans: Plan[] = [
-  {
-    id: "free",
-    name: "Coba Gratis",
-    price: "Rp0",
-    period: "/ 30 hari",
-    description: "Kenali Omzetly dan mulai rapikan operasional usaha.",
-    features: [
-      "Akses fitur paket Tumbuh",
-      "Tanpa kartu kredit",
-      "Bisa upgrade kapan saja",
-    ],
-  },
-  {
-    id: "growth",
-    name: "Tumbuh",
-    price: "Rp149.000",
-    period: "/ bulan",
-    description: "Untuk bisnis yang ingin mengelola operasional lebih rapi.",
-    features: [
-      "Pencatatan transaksi kasir",
-      "Manajemen stok bahan",
-      "Laporan penjualan dasar",
-      "Satu cabang usaha",
-    ],
-  },
-  {
-    id: "business",
-    name: "Bisnis",
-    price: "Rp299.000",
-    period: "/ bulan",
-    description: "Kontrol bisnis lebih luas untuk usaha yang berkembang.",
-    features: [
-      "Semua fitur paket Tumbuh",
-      "Laporan keuangan dan margin",
-      "Analisis penjualan dan stok",
-      "Multi cabang dan hak akses tim",
-    ],
-    highlighted: true,
-  },
-];
+  const local = digits.startsWith("62")
+    ? digits.slice(2)
+    : digits.startsWith("0")
+      ? digits.slice(1)
+      : digits;
 
-const initialValues = {
-  tenantName: "",
-  displayName: "",
-  email: "",
-  password: "",
-  businessType: "",
-  legalName: "",
-};
+  return local ? `+62${local}` : "+62";
+}
 
 export function RegisterForm() {
-  const carouselRef = useRef<HTMLDivElement>(null);
+  const router = useRouter();
+  const params = useSearchParams();
 
-  const [values, setValues] = useState(initialValues);
-  const [selectedPlan, setSelectedPlan] = useState("business");
+  const [displayName, setDisplayName] = useState("");
+  const [email, setEmail] = useState(params.get("email") ?? "");
+  const [phone, setPhone] = useState("");
+  const [password, setPassword] = useState("");
+  const [confirm, setConfirm] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  const [showConfirm, setShowConfirm] = useState(false);
   const [agree, setAgree] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [cancelling, setCancelling] = useState(false);
   const [error, setError] = useState("");
-  const [registered, setRegistered] = useState<{
-    email: string;
-    tenantName: string;
-    plan: string;
-    planName: string;
-  } | null>(null);
-
-  function updateField(field: keyof typeof initialValues, value: string) {
-    setValues((current) => ({
-      ...current,
-      [field]: value,
-    }));
-  }
-
-  function scrollPlans(direction: "left" | "right") {
-    if (!carouselRef.current) return;
-
-    carouselRef.current.scrollBy({
-      left: direction === "right" ? 280 : -280,
-      behavior: "smooth",
-    });
-  }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError("");
 
-    if (
-      !values.tenantName.trim() ||
-      !values.displayName.trim() ||
-      !values.email.trim() ||
-      !values.password ||
-      !values.businessType
-    ) {
-      setError("Mohon lengkapi seluruh field yang wajib diisi.");
-      return;
-    }
-
-    if (values.password.length < 8) {
-      setError("Password minimal terdiri dari 8 karakter.");
-      return;
-    }
-
     if (!agree) {
-      setError("Silakan setujui Syarat dan Ketentuan terlebih dahulu.");
+      setError("Centang persetujuan Syarat & Ketentuan dan Kebijakan Privasi.");
+      return;
+    }
+    if (password.length < 8) {
+      setError("Password minimal 8 karakter.");
+      return;
+    }
+    if (password !== confirm) {
+      setError("Konfirmasi password tidak cocok.");
       return;
     }
 
     try {
       setLoading(true);
-
-      // Pertahankan payload sesuai kontrak API register yang sudah ada.
       const response = await fetch("/api/auth/register", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          tenantName: values.tenantName.trim(),
-          displayName: values.displayName.trim(),
-          email: values.email.trim(),
-          password: values.password,
-          businessType: values.businessType,
-          legalName: values.legalName.trim(),
+          displayName: displayName.trim(),
+          email: email.trim(),
+          phone,
+          password,
+          agreeToTerms: agree,
         }),
       });
-
       const data = await response.json().catch(() => ({}));
 
       if (!response.ok) {
@@ -164,16 +86,9 @@ export function RegisterForm() {
         );
       }
 
-      const createdUser = (
-        data as { user?: { email?: string; tenantName?: string } }
-      ).user;
-      const chosenPlan = plans.find((plan) => plan.id === selectedPlan) ?? plans[0];
-      setRegistered({
-        email: createdUser?.email ?? values.email.trim(),
-        tenantName: createdUser?.tenantName ?? values.tenantName.trim(),
-        plan: chosenPlan.id,
-        planName: chosenPlan.name,
-      });
+      const search = new URLSearchParams({ email: data.email ?? email.trim() });
+      if (data.devCode) search.set("devCode", data.devCode);
+      router.push(`/register/verify?${search.toString()}`);
     } catch (err) {
       setError(
         err instanceof Error
@@ -185,50 +100,28 @@ export function RegisterForm() {
     }
   }
 
-  if (registered) {
-    return (
-      <motion.div
-        initial={{ opacity: 0, y: 12 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.35 }}
-        className="space-y-5"
-      >
-        <div className="rounded-lg border border-emerald-100 bg-emerald-50 px-4 py-3.5">
-          <p className="text-sm font-semibold text-emerald-700">
-            Akun berhasil dibuat!
-          </p>
-          <p className="mt-1 text-xs leading-5 text-emerald-600">
-            Workspace{" "}
-            <span className="font-semibold">{registered.tenantName}</span> dengan
-            email <span className="font-semibold">{registered.email}</span> sudah
-            siap digunakan.
-          </p>
-        </div>
+  async function handleCancel() {
+    if (cancelling) return;
 
-        <p className="text-xs leading-5 text-slate-600">
-          Paket dipilih: <span className="font-semibold text-slate-800">{registered.planName}</span>.
-          Lanjutkan ke halaman pembayaran untuk mengaktifkan paket, atau masuk untuk mulai mencoba.
-        </p>
-
-        <Link
-          href={`/payment?plan=${encodeURIComponent(registered.plan)}&tenant=${encodeURIComponent(registered.tenantName)}&email=${encodeURIComponent(registered.email)}` as Route}
-          className="flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-blue-500 px-4 text-xs font-semibold text-white shadow-sm transition hover:bg-blue-600"
-        >
-          Lanjut ke pembayaran
-          <ArrowRight size={14} />
-        </Link>
-
-        <p className="text-center text-[11px] text-slate-500">
-          Sudah punya akun?{" "}
-          <Link
-            href="/login"
-            className="font-semibold text-blue-600 hover:text-blue-700"
-          >
-            Masuk di sini
-          </Link>
-        </p>
-      </motion.div>
+    const confirmed = window.confirm(
+      "Batalkan pendaftaran? Data akun yang belum diverifikasi akan dihapus.",
     );
+    if (!confirmed) return;
+
+    try {
+      setCancelling(true);
+      if (email.trim()) {
+        await fetch("/api/auth/register/cancel", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ email: email.trim() }),
+        });
+      }
+    } catch {
+      // Abaikan: pengguna tetap diarahkan keluar dari alur pendaftaran.
+    } finally {
+      window.location.assign("/login?register=cancelled");
+    }
   }
 
   return (
@@ -238,91 +131,34 @@ export function RegisterForm() {
       transition={{ duration: 0.35 }}
       className="space-y-5"
     >
+      <AuthStepIndicator step={1} label="Data akun" />
+
       <form onSubmit={handleSubmit} className="space-y-4">
-        {/* Nama usaha (full width) */}
         <div>
           <label
-            htmlFor="tenantName"
+            htmlFor="register-name"
             className="mb-1.5 block text-xs font-medium text-slate-700"
           >
-            Nama usaha / workspace
+            Nama lengkap
           </label>
           <div className="relative">
-            <Store
+            <UserRound
               size={15}
               className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
             />
             <input
-              id="tenantName"
+              id="register-name"
               type="text"
+              autoComplete="name"
               required
-              value={values.tenantName}
-              onChange={(event) =>
-                updateField("tenantName", event.target.value)
-              }
-              placeholder="Contoh: Kedai Kopi Senja"
-              className="h-10 w-full rounded-lg border border-slate-200 bg-white pl-10 pr-3 text-xs text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-blue-400 focus:ring-2 focus:ring-blue-100"
+              value={displayName}
+              onChange={(event) => setDisplayName(event.target.value)}
+              placeholder="Nama lengkap Anda"
+              className="h-11 w-full rounded-lg border border-slate-200 bg-white pl-10 pr-3 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-blue-400 focus:ring-2 focus:ring-blue-100"
             />
           </div>
         </div>
 
-        {/* Nama lengkap & Jenis usaha */}
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <div>
-            <label
-              htmlFor="displayName"
-              className="mb-1.5 block text-xs font-medium text-slate-700"
-            >
-              Nama lengkap
-            </label>
-            <div className="relative">
-              <UserRound
-                size={15}
-                className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
-              />
-              <input
-                id="displayName"
-                type="text"
-                autoComplete="name"
-                required
-                value={values.displayName}
-                onChange={(event) =>
-                  updateField("displayName", event.target.value)
-                }
-                placeholder="Nama pemilik usaha"
-                className="h-10 w-full rounded-lg border border-slate-200 bg-white pl-9 pr-3 text-xs text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-blue-400 focus:ring-2 focus:ring-blue-100"
-              />
-            </div>
-          </div>
-
-          <div>
-            <label
-              htmlFor="businessType"
-              className="mb-1.5 block text-xs font-medium text-slate-700"
-            >
-              Jenis usaha
-            </label>
-            <select
-              id="businessType"
-              required
-              value={values.businessType}
-              onChange={(event) =>
-                updateField("businessType", event.target.value)
-              }
-              className="h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-700 outline-none transition focus:border-blue-400 focus:ring-2 focus:ring-blue-100"
-            >
-              <option value="">Pilih jenis usaha</option>
-              <option value="retail">Retail / Toko</option>
-              <option value="food_beverage">Food & Beverage / Kuliner</option>
-              <option value="fashion">Fashion</option>
-              <option value="service">Jasa</option>
-              <option value="beauty">Kecantikan</option>
-              <option value="other">Lainnya</option>
-            </select>
-          </div>
-        </div>
-
-        {/* Email (full width) */}
         <div>
           <label
             htmlFor="register-email"
@@ -340,15 +176,40 @@ export function RegisterForm() {
               type="email"
               autoComplete="email"
               required
-              value={values.email}
-              onChange={(event) => updateField("email", event.target.value)}
+              value={email}
+              onChange={(event) => setEmail(event.target.value)}
               placeholder="nama@email.com"
-              className="h-10 w-full rounded-lg border border-slate-200 bg-white pl-10 pr-3 text-xs text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-blue-400 focus:ring-2 focus:ring-blue-100"
+              className="h-11 w-full rounded-lg border border-slate-200 bg-white pl-10 pr-3 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-blue-400 focus:ring-2 focus:ring-blue-100"
             />
           </div>
         </div>
 
-        {/* Password & Nama legal usaha */}
+        <div>
+          <label
+            htmlFor="register-phone"
+            className="mb-1.5 block text-xs font-medium text-slate-700"
+          >
+            Nomor telepon / WhatsApp
+          </label>
+          <div className="relative">
+            <Phone
+              size={15}
+              className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
+            />
+            <input
+              id="register-phone"
+              type="tel"
+              inputMode="tel"
+              autoComplete="tel"
+              required
+              value={phone}
+              onChange={(event) => setPhone(formatPhone(event.target.value))}
+              placeholder="+62812xxxxxxx"
+              className="h-11 w-full rounded-lg border border-slate-200 bg-white pl-10 pr-3 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-blue-400 focus:ring-2 focus:ring-blue-100"
+            />
+          </div>
+        </div>
+
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div>
             <label
@@ -368,12 +229,10 @@ export function RegisterForm() {
                 autoComplete="new-password"
                 minLength={8}
                 required
-                value={values.password}
-                onChange={(event) =>
-                  updateField("password", event.target.value)
-                }
-                placeholder="Minimal 8 karakter"
-                className="h-10 w-full rounded-lg border border-slate-200 bg-white pl-9 pr-9 text-xs text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-blue-400 focus:ring-2 focus:ring-blue-100"
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+                placeholder="Min. 8 karakter"
+                className="h-11 w-full rounded-lg border border-slate-200 bg-white pl-10 pr-10 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-blue-400 focus:ring-2 focus:ring-blue-100"
               />
               <button
                 type="button"
@@ -381,166 +240,53 @@ export function RegisterForm() {
                 aria-label={
                   showPassword ? "Sembunyikan password" : "Tampilkan password"
                 }
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700"
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700"
               >
-                {showPassword ? <EyeOff size={15} /> : <Eye size={15} />}
+                {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
               </button>
             </div>
-            <p className="mt-1 text-[10px] text-slate-400">
-              Minimal 8 karakter.
-            </p>
           </div>
 
           <div>
             <label
-              htmlFor="legalName"
+              htmlFor="register-confirm"
               className="mb-1.5 block text-xs font-medium text-slate-700"
             >
-              Nama legal usaha{" "}
-              <span className="font-normal text-slate-400">(Opsional)</span>
+              Konfirmasi password
             </label>
-            <input
-              id="legalName"
-              type="text"
-              value={values.legalName}
-              onChange={(event) => updateField("legalName", event.target.value)}
-              placeholder="Nama sesuai dokumen usaha"
-              className="h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-blue-400 focus:ring-2 focus:ring-blue-100"
-            />
+            <div className="relative">
+              <LockKeyhole
+                size={15}
+                className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
+              />
+              <input
+                id="register-confirm"
+                type={showConfirm ? "text" : "password"}
+                autoComplete="new-password"
+                minLength={8}
+                required
+                value={confirm}
+                onChange={(event) => setConfirm(event.target.value)}
+                placeholder="Ulangi password"
+                className="h-11 w-full rounded-lg border border-slate-200 bg-white pl-10 pr-10 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-blue-400 focus:ring-2 focus:ring-blue-100"
+              />
+              <button
+                type="button"
+                onClick={() => setShowConfirm((value) => !value)}
+                aria-label={
+                  showConfirm
+                    ? "Sembunyikan konfirmasi password"
+                    : "Tampilkan konfirmasi password"
+                }
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700"
+              >
+                {showConfirm ? <EyeOff size={16} /> : <Eye size={16} />}
+              </button>
+            </div>
           </div>
         </div>
 
-        <div className="h-px bg-slate-100" />
-
-        {/* Package selection di bagian bawah */}
-        <section>
-          <div className="mb-2 flex items-center justify-between gap-3">
-            <div>
-              <h3 className="text-xs font-semibold text-slate-800">
-                Pilih paket usaha
-              </h3>
-              <p className="mt-0.5 text-[10px] text-slate-500">
-                Geser untuk melihat paket lainnya.
-              </p>
-            </div>
-
-            <div className="flex gap-1.5">
-              <button
-                type="button"
-                onClick={() => scrollPlans("left")}
-                aria-label="Paket sebelumnya"
-                className="flex h-7 w-7 items-center justify-center rounded-full border border-slate-200 text-slate-500 transition hover:bg-slate-50"
-              >
-                <ChevronLeft size={15} />
-              </button>
-              <button
-                type="button"
-                onClick={() => scrollPlans("right")}
-                aria-label="Paket berikutnya"
-                className="flex h-7 w-7 items-center justify-center rounded-full border border-slate-200 text-slate-500 transition hover:bg-slate-50"
-              >
-                <ChevronRight size={15} />
-              </button>
-            </div>
-          </div>
-
-          {/* pt-3 agar badge di -top-2.5 tidak terpotong oleh overflow-x-auto */}
-          <div
-            ref={carouselRef}
-            className="flex snap-x snap-mandatory gap-3 overflow-x-auto pb-2.5 pt-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-          >
-            {plans.map((plan) => {
-              const selected = selectedPlan === plan.id;
-
-              return (
-                <button
-                  type="button"
-                  key={plan.id}
-                  onClick={() => setSelectedPlan(plan.id)}
-                  aria-pressed={selected}
-                  className={`relative z-0 w-[245px] shrink-0 snap-start rounded-xl border p-4 text-left transition ${
-                    selected
-                      ? "z-10 border-blue-500 bg-blue-50/60 ring-2 ring-blue-100"
-                      : "border-slate-200 bg-white hover:border-blue-200"
-                  }`}
-                >
-                  {plan.highlighted && (
-                    <span className="absolute -top-2.5 right-3 z-20 rounded-full bg-blue-500 px-2.5 py-0.5 text-[9px] font-semibold text-white shadow-xs">
-                      Paling dipilih
-                    </span>
-                  )}
-
-                  <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <p className="text-xs font-semibold text-slate-800">
-                        {plan.name}
-                      </p>
-                      <p className="mt-1 text-[10px] leading-4 text-slate-500">
-                        {plan.description}
-                      </p>
-                    </div>
-
-                    <span
-                      className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border ${
-                        selected
-                          ? "border-blue-500 bg-blue-500 text-white"
-                          : "border-slate-300 text-transparent"
-                      }`}
-                    >
-                      <Check size={12} />
-                    </span>
-                  </div>
-
-                  <div className="mt-3 flex items-baseline gap-1">
-                    <span className="text-lg font-bold tracking-tight text-slate-900">
-                      {plan.price}
-                    </span>
-                    <span className="text-[10px] text-slate-500">
-                      {plan.period}
-                    </span>
-                  </div>
-
-                  <div className="my-3 h-px bg-slate-100" />
-
-                  <ul className="space-y-2">
-                    {plan.features.map((feature) => (
-                      <li
-                        key={feature}
-                        className="flex items-start gap-2 text-[10px] leading-4 text-slate-600"
-                      >
-                        <Check
-                          size={12}
-                          className="mt-0.5 shrink-0 text-blue-600"
-                        />
-                        {feature}
-                      </li>
-                    ))}
-                  </ul>
-
-                  <p
-                    className={`mt-4 rounded-md py-2 text-center text-[10px] font-semibold ${
-                      selected
-                        ? "bg-blue-500 text-white"
-                        : "bg-slate-50 text-slate-600"
-                    }`}
-                  >
-                    {selected ? "Paket dipilih" : "Pilih paket"}
-                  </p>
-                </button>
-              );
-            })}
-          </div>
-
-          <p className="mt-1 text-[10px] text-slate-400">
-            Paket terpilih:{" "}
-            <span className="font-semibold text-blue-600">
-              {plans.find((plan) => plan.id === selectedPlan)?.name}
-            </span>
-          </p>
-        </section>
-
-        {/* Terms */}
-        <label className="flex cursor-pointer items-start gap-2 text-[10px] leading-5 text-slate-500">
+        <label className="flex cursor-pointer items-start gap-2 text-[11px] leading-5 text-slate-500">
           <input
             type="checkbox"
             checked={agree}
@@ -549,24 +295,25 @@ export function RegisterForm() {
           />
           <span>
             Dengan melanjutkan, saya menyetujui{" "}
-            <a
-              href="/login"
+            <Link
+              href="/terms"
+              target="_blank"
               className="font-semibold text-blue-600 hover:underline"
             >
-              Syarat dan Ketentuan
-            </a>{" "}
+              Syarat & Ketentuan
+            </Link>{" "}
             serta{" "}
-            <a
-              href="/login"
+            <Link
+              href="/privacy"
+              target="_blank"
               className="font-semibold text-blue-600 hover:underline"
             >
               Kebijakan Privasi
-            </a>{" "}
+            </Link>{" "}
             Omzetly.
           </span>
         </label>
 
-        {/* Error */}
         {error && (
           <div
             role="alert"
@@ -576,7 +323,6 @@ export function RegisterForm() {
           </div>
         )}
 
-        {/* Submit */}
         <button
           type="submit"
           disabled={loading}
@@ -585,64 +331,36 @@ export function RegisterForm() {
           {loading ? (
             <>
               <LoaderCircle size={15} className="animate-spin" />
-              Creating account...
+              Membuat akun...
             </>
           ) : (
             <>
-              Create Account
+              Daftar
               <ArrowRight size={14} />
             </>
           )}
         </button>
       </form>
 
-      <div className="flex items-center gap-3">
-        <div className="h-px flex-1 bg-slate-100" />
-        <span className="text-[10px] text-slate-400">Or</span>
-        <div className="h-px flex-1 bg-slate-100" />
-      </div>
-
-      <button
-        type="button"
-        onClick={() => setError("Pendaftaran dengan Google belum diaktifkan.")}
-        className="flex h-11 w-full items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-700 transition hover:bg-slate-50"
-      >
-        <GoogleIcon />
-        Sign up with Google
-      </button>
-
-      <p className="text-center text-[11px] text-slate-500">
-        Sudah memiliki akun?{" "}
-        <Link
-          href="/login"
-          className="font-semibold text-blue-600 hover:text-blue-700"
+      <div className="space-y-3 text-center text-[11px] text-slate-500">
+        <p>
+          Sudah punya akun?{" "}
+          <Link
+            href="/login"
+            className="font-semibold text-blue-600 hover:text-blue-700"
+          >
+            Masuk
+          </Link>
+        </p>
+        <button
+          type="button"
+          onClick={() => void handleCancel()}
+          disabled={cancelling}
+          className="mx-auto block text-slate-400 transition hover:text-rose-600 disabled:opacity-60"
         >
-          Sign in
-        </Link>
-      </p>
+          {cancelling ? "Membatalkan pendaftaran..." : "Batalkan pendaftaran"}
+        </button>
+      </div>
     </motion.div>
-  );
-}
-
-function GoogleIcon() {
-  return (
-    <svg viewBox="0 0 48 48" className="h-4 w-4" aria-hidden="true">
-      <path
-        fill="#FFC107"
-        d="M43.6 20.5H42V20H24v8h11.3A12 12 0 1 1 24 12a11.8 11.8 0 0 1 7.9 3l5.7-5.7A20 20 0 1 0 44 24c0-1.2-.1-2.4-.4-3.5Z"
-      />
-      <path
-        fill="#FF3D00"
-        d="m6.3 14.7 6.6 4.8A12 12 0 0 1 24 12a11.8 11.8 0 0 1 7.9 3l5.7-5.7A20 20 0 0 0 6.3 14.7Z"
-      />
-      <path
-        fill="#4CAF50"
-        d="M24 44a19.9 19.9 0 0 0 13.4-5.2l-6.2-5.2A11.9 11.9 0 0 1 12.8 29l-6.5 5A20 20 0 0 0 24 44Z"
-      />
-      <path
-        fill="#1976D2"
-        d="M43.6 20.5H42V20H24v8h11.3a12 12 0 0 1-4.1 5.6l6.2 5.2A20 20 0 0 0 44 24c0-1.2-.1-2.4-.4-3.5Z"
-      />
-    </svg>
   );
 }

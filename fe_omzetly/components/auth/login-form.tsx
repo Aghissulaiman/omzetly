@@ -264,15 +264,6 @@ export function LoginForm() {
         Sign in with Google
       </button>
 
-      <p className="text-center text-[11px] text-slate-500">
-        Belum memiliki akun?{" "}
-        <Link
-          href="/register"
-          className="font-semibold text-blue-600 hover:text-blue-700"
-        >
-          Buat akun
-        </Link>
-      </p>
     </motion.div>
   );
 }

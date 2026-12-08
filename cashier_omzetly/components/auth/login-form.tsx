@@ -1,7 +1,6 @@
 "use client";
 
 import { FormEvent, useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
 import { readApiErrorMessage } from "@/lib/api/error";
 import {
@@ -15,8 +14,6 @@ import {
 import Link from "next/link";
 
 export function LoginForm() {
-  const router = useRouter();
-
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -27,7 +24,10 @@ export function LoginForm() {
 
   useEffect(() => {
     let active = true;
-    void fetch("/api/auth/session", { cache: "no-store", credentials: "include" })
+    void fetch("/api/auth/session", {
+      cache: "no-store",
+      credentials: "include",
+    })
       .then((res) => res.json().catch(() => null))
       .then((data) => {
         if (!active) return;
@@ -47,11 +47,35 @@ export function LoginForm() {
     if (!window.location.search.includes("reset=success")) return;
 
     const timer = window.setTimeout(() => {
-      setNotice("Password berhasil diubah. Silakan masuk dengan password baru.");
+      setNotice(
+        "Password berhasil diubah. Silakan masuk dengan password baru.",
+      );
       const params = new URLSearchParams(window.location.search);
       params.delete("reset");
       const query = params.toString();
-      window.history.replaceState(null, "", query ? `/login?${query}` : "/login");
+      window.history.replaceState(
+        null,
+        "",
+        query ? `/login?${query}` : "/login",
+      );
+    }, 0);
+
+    return () => window.clearTimeout(timer);
+  }, []);
+
+  useEffect(() => {
+    if (!window.location.search.includes("register=cancelled")) return;
+
+    const timer = window.setTimeout(() => {
+      setNotice("Pendaftaran dibatalkan. Anda bisa mendaftar lagi kapan saja.");
+      const params = new URLSearchParams(window.location.search);
+      params.delete("register");
+      const query = params.toString();
+      window.history.replaceState(
+        null,
+        "",
+        query ? `/login?${query}` : "/login",
+      );
     }, 0);
 
     return () => window.clearTimeout(timer);
@@ -86,10 +110,7 @@ export function LoginForm() {
 
       if (!response.ok) {
         throw new Error(
-          readApiErrorMessage(
-            data,
-            "Gagal masuk. Periksa kembali data Anda.",
-          ),
+          readApiErrorMessage(data, "Gagal masuk. Periksa kembali data Anda."),
         );
       }
 
@@ -106,12 +127,6 @@ export function LoginForm() {
     } finally {
       setLoading(false);
     }
-  }
-
-  function fillDemoAccount() {
-    setEmail("owner@omzetly.demo");
-    setPassword("Password123!");
-    setError("");
   }
 
   return (
@@ -247,27 +262,6 @@ export function LoginForm() {
         </button>
       </form>
 
-      {/* Demo account */}
-      <div className="rounded-xl border border-blue-100 bg-blue-50/70 p-3.5">
-        <div className="flex items-center justify-between gap-3">
-          <div>
-            <p className="text-[11px] font-semibold text-slate-800">
-              Coba akun demo
-            </p>
-            <p className="mt-1 text-[10px] text-slate-500">
-              owner@omzetly.demo
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={fillDemoAccount}
-            className="shrink-0 rounded-md bg-white px-3 py-2 text-[10px] font-semibold text-blue-600 shadow-sm ring-1 ring-blue-100 transition hover:bg-blue-100"
-          >
-            Isi otomatis
-          </button>
-        </div>
-      </div>
-
       {/* Divider */}
       <div className="flex items-center gap-3">
         <div className="h-px flex-1 bg-slate-100" />
@@ -307,7 +301,11 @@ function safeNextPath(): string | null {
 
   const next = new URLSearchParams(window.location.search).get("next");
   if (!next || !next.startsWith("/") || next.startsWith("//")) return null;
-  if (next === "/login" || next.startsWith("/login?") || next.startsWith("/login/")) {
+  if (
+    next === "/login" ||
+    next.startsWith("/login?") ||
+    next.startsWith("/login/")
+  ) {
     return null;
   }
 

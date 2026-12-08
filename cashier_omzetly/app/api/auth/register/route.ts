@@ -1,56 +1,63 @@
 import { BackendApiError, backendRequest } from "@/lib/api/client";
-import { toSession } from "@/lib/auth/session-payload";
-import { saveSession } from "@/lib/session";
 
-type RegisterBody = {
-  tenantName?: string;
-  legalName?: string;
-  businessType?: string;
-  email?: string;
+type StartBody = {
   displayName?: string;
+  email?: string;
+  phone?: string;
   password?: string;
+  agreeToTerms?: boolean;
 };
 
 export async function POST(request: Request) {
   try {
-    const body = (await request.json()) as RegisterBody;
-
-    if (!body.tenantName || !body.email || !body.displayName || !body.password) {
+    const body = (await request.json().catch(() => null)) as StartBody | null;
+    if (
+      !body?.displayName ||
+      !body.email ||
+      !body.phone ||
+      !body.password ||
+      body.agreeToTerms !== true
+    ) {
       return Response.json(
-        { error: { message: "Nama usaha, nama, email, dan password wajib diisi." } },
+        {
+          error: {
+            message: "Lengkapi data wajib dan setujui syarat & ketentuan.",
+          },
+        },
         { status: 400 },
       );
     }
-    if (body.password.length < 8) {
-      return Response.json(
-        { error: { message: "Password minimal 8 karakter." } },
-        { status: 400 },
-      );
-    }
 
-    const payload = await backendRequest<Parameters<typeof toSession>[0]>("/auth/register", {
+    const data = await backendRequest<{
+      email: string;
+      userId: string;
+      devCode?: string;
+    }>("/onboarding/register", {
       method: "POST",
       body: {
-        tenantName: body.tenantName,
-        legalName: body.legalName || undefined,
-        businessType: body.businessType || undefined,
-        email: body.email,
         displayName: body.displayName,
+        email: body.email,
+        phone: body.phone,
         password: body.password,
+        agreeToTerms: true,
       },
     });
-    const session = toSession(payload);
-
-    await saveSession(session);
 
     return Response.json({
       success: true,
-      user: session.user,
-      tenants: session.tenants,
+      email: data.email,
+      devCode: data.devCode,
     });
   } catch (error) {
     const status = error instanceof BackendApiError ? error.status : 500;
-    const message = error instanceof Error ? error.message : "Registrasi gagal.";
+    const message =
+      status === 409
+        ? "Email sudah terdaftar. Silakan masuk."
+        : status === 422
+          ? "Data pendaftaran belum valid. Periksa email, nomor telepon, dan password."
+          : error instanceof Error
+            ? error.message
+            : "Registrasi gagal.";
     return Response.json({ error: { message } }, { status });
   }
 }

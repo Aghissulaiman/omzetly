@@ -26,6 +26,8 @@ import { recommendationsRouter } from '../modules/recommendations/recommendation
 import { publicQrRouter, traceabilityRouter } from '../modules/traceability/traceability.routes';
 import { auditRouter } from '../modules/audit/audit.routes';
 import { rolesRouter } from '../modules/roles/roles.routes';
+import { onboardingRouter } from '../modules/onboarding/onboarding.routes';
+import { subscriptionsRouter } from '../modules/subscriptions/subscriptions.routes';
 import { printersRouter } from '../modules/printers/printers.routes';
 import { reservationsRouter } from '../modules/reservations/reservations.routes';
 import { chatRouter } from '../modules/chat/chat.routes';
@@ -49,6 +51,8 @@ apiRouter.use('/platform', platformRouter);
 apiRouter.use('/tenants', tenantsRouter);
 apiRouter.use('/memberships', membershipsRouter);
 apiRouter.use('/roles', rolesRouter);
+apiRouter.use('/onboarding', onboardingRouter);
+apiRouter.use('/subscriptions', subscriptionsRouter);
 apiRouter.use('/printers', printersRouter);
 apiRouter.use('/reservations', reservationsRouter);
 apiRouter.use('/chat', chatRouter);

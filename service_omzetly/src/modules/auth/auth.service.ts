@@ -106,6 +106,7 @@ async function findMemberships(
     tenantName: string;
     role: Role;
     status: string;
+    onboardingCompleted: boolean;
   }>
 > {
   const result = await client.query<{
@@ -113,8 +114,9 @@ async function findMemberships(
     tenant_name: string;
     role: Role;
     status: string;
+    onboarding_completed_at: Date | null;
   }>(
-    `SELECT m.tenant_id, t.name AS tenant_name, m.role, m.status
+    `SELECT m.tenant_id, t.name AS tenant_name, m.role, m.status, t.onboarding_completed_at
      FROM ${table('tenant_memberships')} m
      JOIN ${table('tenants')} t ON t.id = m.tenant_id
      WHERE m.user_id = $1 AND m.status = 'active' AND t.status = 'active'
@@ -126,6 +128,7 @@ async function findMemberships(
     tenantName: row.tenant_name,
     role: row.role,
     status: row.status,
+    onboardingCompleted: row.onboarding_completed_at !== null,
   }));
 }
 
@@ -143,13 +146,13 @@ export async function register(input: RegisterInput) {
       if (existing.rowCount) throw new ConflictError('Email is already registered');
 
       await client.query(
-        `INSERT INTO ${table('tenants')} (id, name, legal_name, business_type)
-       VALUES ($1, $2, $3, $4)`,
+        `INSERT INTO ${table('tenants')} (id, name, legal_name, business_type, onboarding_completed_at)
+       VALUES ($1, $2, $3, $4, now())`,
         [tenantId, input.tenantName, input.legalName ?? null, input.businessType ?? null],
       );
       await client.query(
-        `INSERT INTO ${table('users')} (id, email, display_name, password_hash)
-       VALUES ($1, $2, $3, $4)`,
+        `INSERT INTO ${table('users')} (id, email, display_name, password_hash, email_verified_at)
+       VALUES ($1, $2, $3, $4, now())`,
         [userId, input.email.toLowerCase(), input.displayName, passwordHash],
       );
       await client.query(
@@ -193,8 +196,9 @@ export async function login(input: LoginInput, meta: LoginMeta = {}) {
         display_name: string;
         password_hash: string | null;
         status: string;
+        email_verified_at: string | null;
       }>(
-        `SELECT id, email, display_name, password_hash, status FROM ${table('users')} WHERE lower(email) = lower($1) LIMIT 1`,
+        `SELECT id, email, display_name, password_hash, status, email_verified_at FROM ${table('users')} WHERE lower(email) = lower($1) LIMIT 1`,
         [input.email],
       );
       const user = result.rows[0];
@@ -202,6 +206,11 @@ export async function login(input: LoginInput, meta: LoginMeta = {}) {
         throw new UnauthorizedError('Invalid email or password');
       if (!(await verifyPassword(input.password, user.password_hash))) {
         throw new UnauthorizedError('Invalid email or password');
+      }
+      if (!user.email_verified_at) {
+        throw new UnauthorizedError(
+          'Email belum diverifikasi. Selesaikan verifikasi OTP terlebih dahulu.',
+        );
       }
 
       await client.query("SELECT set_config('app.user_id', $1, false)", [user.id]);
@@ -233,6 +242,7 @@ export async function login(input: LoginInput, meta: LoginMeta = {}) {
           role: membership.role,
           tenantId: membership.tenantId,
           tenantName: membership.tenantName,
+          onboardingCompleted: membership.onboardingCompleted,
         },
         tenants: memberships,
         ...tokens,

@@ -36,6 +36,19 @@ const envSchema = z
     JWT_REFRESH_TTL: z.string().default('7d'),
     BCRYPT_ROUNDS: positiveInt.max(15).default(12),
 
+    // Optional email provider for registration OTP delivery.
+    RESEND_API_KEY: z.string().trim().min(1).optional(),
+    EMAIL_FROM: z.string().trim().min(3).default('Omzetly <no-reply@omzetly.app>'),
+
+    // Midtrans Snap. The server key is optional so local development can run
+    // without payments; checkout returns a clear error when it is missing.
+    MIDTRANS_SERVER_KEY: z.string().trim().min(1).optional(),
+    MIDTRANS_IS_PRODUCTION: z
+      .enum(['true', 'false'])
+      .default('false')
+      .transform((value) => value === 'true'),
+    CASHIER_APP_URL: z.string().url().default('http://localhost:3002'),
+
     CORS_ORIGINS: z.string().default('http://localhost:3000,http://localhost:5173'),
     RATE_LIMIT_WINDOW_MS: positiveInt.default(60_000),
     RATE_LIMIT_MAX: positiveInt.default(300),

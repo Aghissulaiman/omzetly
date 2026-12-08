@@ -14,6 +14,7 @@ export async function GET() {
       tenantName: session.user.tenantName,
       role: session.user.role,
       email: session.user.email,
+      onboardingCompleted: session.user.onboardingCompleted ?? true,
     },
   });
 }

@@ -20,6 +20,8 @@ type AuthShellProps = {
   children: ReactNode;
   mode: "login" | "register";
   year: number;
+  title?: string;
+  description?: string;
 };
 
 const slides = [
@@ -61,11 +63,24 @@ const slides = [
   },
 ];
 
-export function AuthShell({ children, mode, year }: AuthShellProps) {
+export function AuthShell({
+  children,
+  mode,
+  year,
+  title,
+  description,
+}: AuthShellProps) {
   const [activeSlide, setActiveSlide] = useState(0);
   const reduceMotion = useReducedMotion();
 
   const slide = slides[activeSlide];
+  const heading =
+    title ?? (mode === "login" ? "Welcome back!" : "Create account");
+  const subheading =
+    description ??
+    (mode === "login"
+      ? "Masuk dan lanjutkan kelola bisnis Anda bersama Omzetly."
+      : "Mulai kelola bisnis lebih mudah bersama Omzetly.");
 
   const nextSlide = () =>
     setActiveSlide((current) => (current + 1) % slides.length);
@@ -313,12 +328,10 @@ export function AuthShell({ children, mode, year }: AuthShellProps) {
             {/* Auth heading */}
             <div className="mb-7 mt-1">
               <h2 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-[28px]">
-                {mode === "login" ? "Welcome back!" : "Create account"}
+                {heading}
               </h2>
               <p className="mt-2 text-xs leading-5 text-slate-500 sm:text-sm">
-                {mode === "login"
-                  ? "Masuk dan lanjutkan kelola bisnis Anda bersama Omzetly."
-                  : "Mulai kelola bisnis lebih mudah bersama Omzetly."}
+                {subheading}
               </p>
             </div>
 

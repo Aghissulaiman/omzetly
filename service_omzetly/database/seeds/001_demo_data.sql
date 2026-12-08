@@ -9,19 +9,29 @@ SET search_path TO app, public;
 SELECT set_config('app.tenant_id', '11111111-1111-4111-8111-111111111111', true);
 SELECT set_config('app.user_id', '22222222-2222-4222-8222-222222222222', true);
 
-INSERT INTO tenants (id, name, legal_name, business_type, currency)
-VALUES ('11111111-1111-4111-8111-111111111111', 'Omzetly Demo Coffee', 'PT Omzetly Demo', 'F&B', 'IDR')
+INSERT INTO tenants (id, name, legal_name, business_type, currency, onboarding_completed_at)
+VALUES ('11111111-1111-4111-8111-111111111111', 'Omzetly Demo Coffee', 'PT Omzetly Demo', 'F&B', 'IDR', now())
 ON CONFLICT (id) DO NOTHING;
 
-INSERT INTO users (id, email, display_name, password_hash, status)
+UPDATE tenants
+SET onboarding_completed_at = COALESCE(onboarding_completed_at, now())
+WHERE id = '11111111-1111-4111-8111-111111111111';
+
+INSERT INTO users (id, email, display_name, password_hash, status, email_verified_at, phone)
 VALUES (
   '22222222-2222-4222-8222-222222222222',
   'owner@omzetly.demo',
   'Owner Demo',
   '$2b$10$AWKwWRK5ijCm4PlhSXFtAewWm/rbTBadDWV3jN3Y4PYqZ5/DITlmO',
-  'active'
+  'active',
+  now(),
+  '+6281234567890'
 )
 ON CONFLICT (id) DO NOTHING;
+
+UPDATE users
+SET email_verified_at = COALESCE(email_verified_at, now())
+WHERE id = '22222222-2222-4222-8222-222222222222';
 
 INSERT INTO tenant_memberships (id, tenant_id, user_id, role, status, joined_at)
 VALUES ('33333333-3333-4333-8333-333333333333', '11111111-1111-4111-8111-111111111111',

@@ -8,16 +8,21 @@ SET search_path TO app, public;
 
 -- ─── Platform admin account ───────────────────────────────────────────────────
 
-INSERT INTO users (id, email, display_name, password_hash, status, last_login_at)
+INSERT INTO users (id, email, display_name, password_hash, status, last_login_at, email_verified_at)
 VALUES (
   'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
   'admin@omzetly.demo',
   'Admin Platform',
   '$2b$10$S44Uv9taiRe9.KPxTc2fWOB.AFcdyzx5W6j4Kj7qEkbswhURriOCO',
   'active',
+  now(),
   now()
 )
 ON CONFLICT (id) DO NOTHING;
+
+UPDATE users
+SET email_verified_at = COALESCE(email_verified_at, now())
+WHERE id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 
 INSERT INTO platform_admins (user_id, role)
 VALUES ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'superadmin')
@@ -25,14 +30,25 @@ ON CONFLICT (user_id) DO NOTHING;
 
 -- ─── Plans & subscriptions ────────────────────────────────────────────────────
 
-INSERT INTO plans (id, code, name, price_monthly, features) VALUES
-  ('bbbbbbbb-bbbb-4bbb-8bbb-000000000001', 'free', 'Free', 0,
-   '["1 cabang","Kasir & stok dasar","Laporan harian"]'::jsonb),
-  ('bbbbbbbb-bbbb-4bbb-8bbb-000000000002', 'pro', 'Pro', 149000,
-   '["Multi cabang","Laporan lengkap","Forecast & rekomendasi","Prioritas support"]'::jsonb),
-  ('bbbbbbbb-bbbb-4bbb-8bbb-000000000003', 'enterprise', 'Enterprise', 499000,
-   '["Semua fitur Pro","Traceability","API & integrasi","Dedicated support"]'::jsonb)
+INSERT INTO plans
+  (id, code, name, description, price_monthly, duration_days, features, is_active, sort_order, is_featured)
+VALUES
+  ('bbbbbbbb-bbbb-4bbb-8bbb-000000000001', 'free', 'Free',
+   'Untuk mencoba Omzetly dengan fitur dasar.', 0, 30,
+   '["1 cabang","Kasir & stok dasar","Laporan harian"]'::jsonb, false, 10, false),
+  ('bbbbbbbb-bbbb-4bbb-8bbb-000000000002', 'pro', 'Pro',
+   'Untuk usaha yang sedang berkembang dan butuh laporan lengkap.', 149000, 30,
+   '["Multi cabang","Laporan lengkap","Forecast & rekomendasi","Prioritas support"]'::jsonb, true, 20, true),
+  ('bbbbbbbb-bbbb-4bbb-8bbb-000000000003', 'enterprise', 'Enterprise',
+   'Untuk bisnis multi cabang dengan kebutuhan integrasi.', 499000, 30,
+   '["Semua fitur Pro","Traceability","API & integrasi","Dedicated support"]'::jsonb, true, 30, false)
 ON CONFLICT (code) DO NOTHING;
+
+UPDATE subscriptions s
+SET price_amount = p.price_monthly, period_days = p.duration_days
+FROM plans p
+WHERE s.plan_id = p.id
+  AND (s.price_amount IS NULL OR s.period_days IS NULL);
 
 INSERT INTO subscriptions (id, tenant_id, plan_id, status, started_at, current_period_end)
 SELECT
@@ -51,7 +67,7 @@ ON CONFLICT (tenant_id) DO NOTHING;
 
 -- ─── Invoices ─────────────────────────────────────────────────────────────────
 
-INSERT INTO invoices (id, tenant_id, subscription_id, number, amount, status, issued_at, due_at, paid_at, items)
+INSERT INTO invoices (id, tenant_id, subscription_id, number, amount, status, issued_at, due_at, paid_at, items, plan_id, period_days)
 SELECT
   md5(t.id::text || '-invoice-' || m.offset_month)::uuid,
   t.id,
@@ -63,7 +79,9 @@ SELECT
   date_trunc('month', now() - (m.offset_month || ' months')::interval) + interval '10 days',
   CASE WHEN m.offset_month = 0 THEN NULL
        ELSE date_trunc('month', now() - (m.offset_month || ' months')::interval) + interval '5 days' END,
-  jsonb_build_array(jsonb_build_object('description', p.name || ' plan', 'amount', p.price_monthly))
+  jsonb_build_array(jsonb_build_object('description', p.name || ' plan', 'amount', p.price_monthly)),
+  s.plan_id,
+  s.period_days
 FROM tenants t
 JOIN subscriptions s ON s.tenant_id = t.id
 JOIN plans p ON p.id = s.plan_id

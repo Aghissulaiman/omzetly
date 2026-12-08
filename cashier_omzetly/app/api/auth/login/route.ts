@@ -16,6 +16,7 @@ type BeLoginPayload = {
       accessToken?: string;
       refreshToken?: string;
       expiresIn?: string;
+      onboardingCompleted?: boolean;
       tenants?: Array<{
         tenantId: string;
         tenantName: string;
@@ -80,6 +81,7 @@ export async function POST(request: Request) {
           role: rawData.role ?? "",
           tenantId: rawData.tenantId ?? "",
           tenantName: rawData.tenantName ?? "",
+          onboardingCompleted: rawData.onboardingCompleted,
         }
       : null;
     const accessToken = rawData?.accessToken ?? "";
