@@ -14,6 +14,7 @@ export type SessionUser = {
   role: string;
   tenantId: string;
   tenantName: string;
+  scope?: "tenant" | "platform";
 };
 
 export type SessionTenant = {
@@ -39,9 +40,15 @@ export function parseSessionCookie(raw: string | undefined | null): Session | nu
 
   try {
     const session = JSON.parse(raw) as Session;
-    if (!session?.accessToken || !session.user?.id || !session.user?.tenantId) {
+    if (!session?.accessToken || !session.user?.id) {
       return null;
     }
+
+    // Sesi platform admin tidak memiliki tenantId; sesi tenant wajib memilikinya.
+    if (!session.user.tenantId && session.user.scope !== "platform") {
+      return null;
+    }
+
     return session;
   } catch {
     return null;

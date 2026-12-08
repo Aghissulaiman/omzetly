@@ -1,22 +1,12 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { Suspense, useState, type ReactNode } from "react";
+import { Menu } from "lucide-react";
 import { MobileSidebar, Sidebar } from "./sidebar";
 
-function MenuIcon() {
+function SidebarFallback() {
   return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={1.8}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className="h-5 w-5"
-      aria-hidden="true"
-    >
-      <path d="M4 7h16M4 12h16M4 17h16" />
-    </svg>
+    <aside className="sticky top-0 z-30 hidden h-screen w-72 shrink-0 border-r border-slate-200 bg-white lg:flex" />
   );
 }
 
@@ -32,8 +22,12 @@ export function AppShellFrame({
   return (
     <div className="min-h-screen bg-slate-50 text-slate-950">
       <div className="flex min-h-screen">
-        <Sidebar />
-        <MobileSidebar open={mobileOpen} onClose={() => setMobileOpen(false)} />
+        <Suspense fallback={<SidebarFallback />}>
+          <Sidebar />
+        </Suspense>
+        <Suspense fallback={null}>
+          <MobileSidebar open={mobileOpen} onClose={() => setMobileOpen(false)} />
+        </Suspense>
 
         <div className="flex min-w-0 flex-1 flex-col">
           <header className="sticky top-0 z-20 flex h-16 items-center justify-between gap-4 border-b border-slate-200 bg-white/90 px-4 backdrop-blur sm:px-6 lg:px-10">
@@ -46,7 +40,7 @@ export function AppShellFrame({
                 aria-expanded={mobileOpen}
                 aria-controls="mobile-sidebar"
               >
-                <MenuIcon />
+                <Menu className="h-5 w-5" aria-hidden="true" />
               </button>
               <div className="min-w-0">
                 <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-brand-600">

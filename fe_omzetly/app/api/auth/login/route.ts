@@ -109,6 +109,7 @@ export async function POST(request: Request) {
       expiresIn,
       user,
       tenants,
+      scope: rawData?.scope ?? user.scope,
     } as Parameters<typeof toSession>[0]);
 
     await saveSession(session, body.rememberMe !== false);

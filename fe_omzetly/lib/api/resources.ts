@@ -38,3 +38,20 @@ export async function fetchResourceList(
   const envelope = await backendEnvelope<Record<string, unknown>[]>(config.path, { token, query });
   return { rows: normalizeListResponse(envelope.data), meta: envelope.meta };
 }
+
+/**
+ * Mengambil satu resource tunggal (contoh: `/tenants/me`).
+ *
+ * Endpoint seperti `/tenants/me` mengembalikan satu objek, bukan list, sehingga
+ * tidak bisa dibaca lewat `normalizeListResponse` tanpa kehilangan bentuk asli
+ * objeknya (mis. untuk halaman profil tenant).
+ */
+export async function fetchResourceItem(
+  config: ResourceConfig,
+  token: string,
+): Promise<Record<string, unknown>> {
+  await connection();
+
+  const envelope = await backendEnvelope<Record<string, unknown>>(config.path, { token });
+  return envelope.data ?? {};
+}

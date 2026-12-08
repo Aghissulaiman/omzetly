@@ -26,6 +26,24 @@ export function LoginForm() {
   const [notice, setNotice] = useState("");
 
   useEffect(() => {
+    let active = true;
+    void fetch("/api/auth/session", { cache: "no-store", credentials: "include" })
+      .then((res) => res.json().catch(() => null))
+      .then((data) => {
+        if (!active) return;
+        if (data?.authenticated) {
+          window.location.assign(safeNextPath() ?? "/home");
+        }
+      })
+      .catch(() => {
+        // Abaikan: user tetap bisa login manual.
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
     if (!window.location.search.includes("reset=success")) return;
 
     const timer = window.setTimeout(() => {
@@ -75,8 +93,10 @@ export function LoginForm() {
         );
       }
 
-      router.push((safeNextPath() ?? "/home") as never);
-      router.refresh();
+      const destination = safeNextPath() ?? "/home";
+      // Full navigation ensures the new session cookie is applied consistently.
+      window.location.assign(destination);
+      return;
     } catch (err) {
       setError(
         err instanceof Error
