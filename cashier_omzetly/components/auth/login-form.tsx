@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
 import {
@@ -115,12 +116,20 @@ export function LoginForm() {
 
         {/* Password */}
         <div>
-          <label
-            htmlFor="login-password"
-            className="mb-1.5 block text-xs font-medium text-slate-700"
-          >
-            Password
-          </label>
+          <div className="mb-1.5 flex items-center justify-between">
+            <label
+              htmlFor="login-password"
+              className="block text-xs font-medium text-slate-700"
+            >
+              Password
+            </label>
+            <Link
+              href="/forgot-password"
+              className="text-[11px] font-medium text-blue-600 hover:text-blue-700"
+            >
+              Lupa password?
+            </Link>
+          </div>
 
           <div className="relative">
             <LockKeyhole
@@ -202,10 +211,16 @@ export function LoginForm() {
       {/* Info akun */}
       <div className="rounded-xl border border-slate-100 bg-slate-50 px-4 py-3 text-center">
         <p className="text-[11px] font-medium text-slate-700">
-          Akun kasir dikelola oleh owner UMKM.
+          Belum punya akun usaha?
         </p>
         <p className="mt-1 text-[10px] leading-4 text-slate-500">
-          Hubungi owner untuk mendapatkan akses masuk ke kasir.
+          <Link
+            href="/register"
+            className="font-semibold text-blue-600 hover:text-blue-700"
+          >
+            Daftar sekarang
+          </Link>{" "}
+          atau hubungi owner untuk mendapatkan akses kasir.
         </p>
       </div>
     </motion.div>

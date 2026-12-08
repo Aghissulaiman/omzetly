@@ -34,6 +34,33 @@ export const create = asyncHandler(async (req, res) => {
   created(res, sale);
 });
 
+export const completeSale = asyncHandler(async (req, res) => {
+  const { id } = req.validated.params as { id: string };
+  const sale = await service.completeSale(
+    id,
+    req.validated.body as Parameters<typeof service.completeSale>[1],
+  );
+  await writeAudit({
+    action: 'complete_sale',
+    entityTable: 'sales',
+    entityId: id,
+    newValues: sale,
+  });
+  ok(res, sale);
+});
+
+export const cancelDraft = asyncHandler(async (req, res) => {
+  const { id } = req.validated.params as { id: string };
+  const sale = await service.cancelDraftSale(id);
+  await writeAudit({
+    action: 'cancel_draft_sale',
+    entityTable: 'sales',
+    entityId: id,
+    newValues: sale,
+  });
+  ok(res, sale);
+});
+
 export const voidSale = asyncHandler(async (req, res) => {
   const { id } = req.validated.params as { id: string };
   const sale = await service.voidSale(id);

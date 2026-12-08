@@ -9,89 +9,52 @@ export type NavGroup = {
   items: NavItem[];
 };
 
+// Returns true if any item in the group matches the current pathname (exact or prefix).
+export function isItemActive(item: NavItem, pathname: string): boolean {
+  // Exact match or the pathname starts with the href (for sub-paths like /modules/sales vs /modules)
+  return item.href === pathname || (pathname.startsWith(item.href + '/') && pathname !== item.href);
+}
+
+// Returns true if the group contains an active item or the group id matches the pathname prefix.
+export function isGroupActive(group: NavGroup, pathname: string): boolean {
+  // If the group id itself is a prefix of the pathname (e.g., /accounts matches /accounts/users)
+  if (pathname === group.id || pathname.startsWith(group.id + '/')) return true;
+  // Otherwise check if any item is active
+  return group.items.some((item) => isItemActive(item, pathname));
+}
+
 export const navGroups: NavGroup[] = [
   {
-    id: "utama",
-    title: "Utama",
-    items: [{ href: "/home", label: "Dashboard" }],
+    id: "overview",
+    title: "Overview & Analitik",
+    items: [{ href: '/home', label: 'Ringkasan' }],
   },
   {
-    id: "penjualan",
-    title: "Penjualan",
+    id: "tickets",
+    title: 'Layanan & Keluhan',
+    items: [{ href: '/tickets', label: 'Daftar Tiket & Status' }],
+  },
+  {
+    id: "accounts",
+    title: 'Akun & Akses',
     items: [
-      { href: "/modules/sales", label: "Penjualan" },
-      { href: "/modules/reports-daily", label: "Omzet harian" },
-      { href: "/modules/reports-top-products", label: "Produk terlaris" },
+      { href: '/accounts', label: 'User & Bisnis' },
+      { href: '/accounts/tenants', label: 'Daftar Toko' },
     ],
   },
   {
-    id: "master-data",
-    title: "Master data",
-    items: [
-      { href: "/modules/products", label: "Produk" },
-      { href: "/modules/categories", label: "Kategori" },
-      { href: "/modules/ingredients", label: "Ingredient" },
-      { href: "/modules/recipes", label: "Resep" },
-      { href: "/modules/units", label: "Satuan" },
-      { href: "/modules/unit-conversions", label: "Konversi satuan" },
-      { href: "/modules/locations", label: "Lokasi" },
-      { href: "/modules/suppliers", label: "Supplier" },
-      { href: "/modules/branches", label: "Cabang" },
-      { href: "/modules/inventory-balances", label: "Stok" },
-    ],
+    id: "billing",
+    title: 'Langganan & Keuangan',
+    items: [{ href: '/billing', label: 'Paket & Invoice' }],
   },
   {
-    id: "operasional",
-    title: "Operasional",
-    items: [
-      { href: "/modules/purchase-orders", label: "Purchase order" },
-      { href: "/modules/goods-receipts", label: "Penerimaan barang" },
-      { href: "/modules/expenses", label: "Biaya" },
-      { href: "/modules/expense-categories", label: "Kategori biaya" },
-      { href: "/modules/waste-events", label: "Waste" },
-      { href: "/modules/inventory-movements", label: "Mutasi stok" },
-      { href: "/modules/inventory-balances", label: "Saldo stok" },
-      { href: "/modules/reports-low-stock", label: "Stok menipis" },
-    ],
+    id: "broadcast",
+    title: 'Broadcast',
+    items: [{ href: '/announcements', label: 'Pengumuman Massal' }],
   },
   {
-    id: "laporan",
-    title: "Laporan & insight",
-    items: [
-      { href: "/modules/reports-product-margin", label: "Margin produk" },
-      { href: "/modules/reports-inventory-valuation", label: "Valuasi stok" },
-      { href: "/modules/forecasts-runs", label: "Forecast" },
-      { href: "/modules/recommendations", label: "Rekomendasi" },
-      { href: "/modules/audit-log", label: "Audit log" },
-    ],
-  },
-  {
-    id: "traceability",
-    title: "Traceability",
-    items: [
-      { href: "/modules/traceability-batches", label: "Batch" },
-      { href: "/modules/traceability-certifications", label: "Sertifikasi" },
-      { href: "/modules/traceability-batch-ingredients", label: "Komposisi batch" },
-      { href: "/modules/traceability-qr-tokens", label: "QR token" },
-    ],
-  },
-  {
-    id: "pengaturan",
-    title: "Pengaturan",
-    items: [
-      { href: "/settings", label: "Pengaturan umum" },
-      { href: "/modules/tenants-me", label: "Profil usaha" },
-      { href: "/modules/tenants-members", label: "Anggota" },
-      { href: "/modules/memberships", label: "Keanggotaan" },
-      { href: "/roles", label: "Izin peran" },
-    ],
+    id: "security",
+    title: 'Keamanan & Audit',
+    items: [{ href: '/audit', label: 'Audit Admin' }],
   },
 ];
-
-export function isItemActive(href: string, pathname: string): boolean {
-  return pathname === href || pathname.startsWith(`${href}/`);
-}
-
-export function isGroupActive(group: NavGroup, pathname: string): boolean {
-  return group.items.some((item) => isItemActive(item.href, pathname));
-}

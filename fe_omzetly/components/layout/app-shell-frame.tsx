@@ -50,10 +50,10 @@ export function AppShellFrame({
               </button>
               <div className="min-w-0">
                 <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-brand-600">
-                  Omzetly Workspace
+                  Omzetly Admin
                 </p>
                 <p className="truncate text-sm font-semibold text-slate-900">
-                  Ringkasan bisnis
+                  Console admin
                 </p>
               </div>
             </div>

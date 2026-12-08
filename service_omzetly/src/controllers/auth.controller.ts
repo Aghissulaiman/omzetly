@@ -9,7 +9,10 @@ export const register = asyncHandler(async (req, res) => {
 });
 
 export const login = asyncHandler(async (req, res) => {
-  const result: any = await service.login(req.validated.body as Parameters<typeof service.login>[0]);
+  const result: any = await service.login(
+    req.validated.body as Parameters<typeof service.login>[0],
+    { ip: req.ip, userAgent: req.headers['user-agent'] },
+  );
   // Set session cookie - tokens are at top level due to spread in service return
   res.cookie('omzetly_session', JSON.stringify({
     accessToken: result.accessToken,

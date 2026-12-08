@@ -26,20 +26,32 @@ import { recommendationsRouter } from '../modules/recommendations/recommendation
 import { publicQrRouter, traceabilityRouter } from '../modules/traceability/traceability.routes';
 import { auditRouter } from '../modules/audit/audit.routes';
 import { rolesRouter } from '../modules/roles/roles.routes';
+import { printersRouter } from '../modules/printers/printers.routes';
+import { reservationsRouter } from '../modules/reservations/reservations.routes';
+import { chatRouter } from '../modules/chat/chat.routes';
+import { platformAuthRouter } from '../modules/platform/platform-auth.routes';
+import { platformRouter } from '../modules/platform/platform.routes';
+import { publicAnnouncementsRouter } from '../modules/platform/public-announcements.routes';
 
 /** Public, unauthenticated routes (verified traceability data only). */
 export const publicRouter = Router();
 publicRouter.use(requestTransaction);
 publicRouter.use(publicQrRouter);
+publicRouter.use(publicAnnouncementsRouter);
 
 /** Versioned API. One DB transaction and one RLS context per request. */
 export const apiRouter = Router();
 apiRouter.use(requestTransaction, apiLimiter, idempotency);
 
 apiRouter.use('/auth', authRouter);
+apiRouter.use('/platform/auth', platformAuthRouter);
+apiRouter.use('/platform', platformRouter);
 apiRouter.use('/tenants', tenantsRouter);
 apiRouter.use('/memberships', membershipsRouter);
 apiRouter.use('/roles', rolesRouter);
+apiRouter.use('/printers', printersRouter);
+apiRouter.use('/reservations', reservationsRouter);
+apiRouter.use('/chat', chatRouter);
 apiRouter.use('/branches', branchesRouter);
 apiRouter.use('/units', unitsRouter);
 apiRouter.use('/unit-conversions', unitConversionsRouter);

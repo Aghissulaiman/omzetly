@@ -1,7 +1,6 @@
 "use client";
 
 import { FormEvent, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
 import { readApiErrorMessage } from "@/lib/api/error";
 import {
@@ -80,8 +79,12 @@ const initialValues = {
   legalName: "",
 };
 
+// Aplikasi kasir (tenant) tempat akun bisnis hasil pendaftaran dipakai.
+// Bisa diarahkan ulang lewat env NEXT_PUBLIC_CASHIER_URL.
+const CASHIER_APP_URL =
+  process.env.NEXT_PUBLIC_CASHIER_URL ?? "http://localhost:3002";
+
 export function RegisterForm() {
-  const router = useRouter();
   const carouselRef = useRef<HTMLDivElement>(null);
 
   const [values, setValues] = useState(initialValues);
@@ -90,6 +93,10 @@ export function RegisterForm() {
   const [agree, setAgree] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [registered, setRegistered] = useState<{
+    email: string;
+    tenantName: string;
+  } | null>(null);
 
   function updateField(field: keyof typeof initialValues, value: string) {
     setValues((current) => ({
@@ -159,8 +166,13 @@ export function RegisterForm() {
         );
       }
 
-      router.push("/home");
-      router.refresh();
+      const createdUser = (
+        data as { user?: { email?: string; tenantName?: string } }
+      ).user;
+      setRegistered({
+        email: createdUser?.email ?? values.email.trim(),
+        tenantName: createdUser?.tenantName ?? values.tenantName.trim(),
+      });
     } catch (err) {
       setError(
         err instanceof Error
@@ -170,6 +182,53 @@ export function RegisterForm() {
     } finally {
       setLoading(false);
     }
+  }
+
+  if (registered) {
+    return (
+      <motion.div
+        initial={{ opacity: 0, y: 12 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.35 }}
+        className="space-y-5"
+      >
+        <div className="rounded-lg border border-emerald-100 bg-emerald-50 px-4 py-3.5">
+          <p className="text-sm font-semibold text-emerald-700">
+            Akun berhasil dibuat!
+          </p>
+          <p className="mt-1 text-xs leading-5 text-emerald-600">
+            Workspace{" "}
+            <span className="font-semibold">{registered.tenantName}</span> dengan
+            email <span className="font-semibold">{registered.email}</span> sudah
+            siap digunakan.
+          </p>
+        </div>
+
+        <p className="text-xs leading-5 text-slate-600">
+          Akun ini adalah akun bisnis (tenant), bukan admin platform. Lanjutkan
+          ke aplikasi kasir Omzetly untuk mulai mencatat transaksi dan mengelola
+          usaha.
+        </p>
+
+        <a
+          href={CASHIER_APP_URL}
+          className="flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-blue-500 px-4 text-xs font-semibold text-white shadow-sm transition hover:bg-blue-600"
+        >
+          Buka Aplikasi Kasir
+          <ArrowRight size={14} />
+        </a>
+
+        <p className="text-center text-[11px] text-slate-500">
+          Anda admin platform?{" "}
+          <Link
+            href="/login"
+            className="font-semibold text-blue-600 hover:text-blue-700"
+          >
+            Masuk di sini
+          </Link>
+        </p>
+      </motion.div>
+    );
   }
 
   return (
@@ -490,19 +549,19 @@ export function RegisterForm() {
           />
           <span>
             Dengan melanjutkan, saya menyetujui{" "}
-            <Link
-              href="/terms"
+            <a
+              href="/login"
               className="font-semibold text-blue-600 hover:underline"
             >
               Syarat dan Ketentuan
-            </Link>{" "}
+            </a>{" "}
             serta{" "}
-            <Link
-              href="/privacy"
+            <a
+              href="/login"
               className="font-semibold text-blue-600 hover:underline"
             >
               Kebijakan Privasi
-            </Link>{" "}
+            </a>{" "}
             Omzetly.
           </span>
         </label>

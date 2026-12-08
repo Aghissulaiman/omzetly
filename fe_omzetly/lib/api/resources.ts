@@ -2,6 +2,7 @@ import { connection } from "next/server";
 import type { ResourceConfig } from "@/lib/modules/types";
 import { backendEnvelope } from "./client";
 import type { ApiEnvelope } from "./types";
+import { normalizeListResponse } from "../modules/normalize";
 
 function toDateOnly(date: Date) {
   const year = date.getFullYear();
@@ -34,24 +35,6 @@ export async function fetchResourceList(
   if (options.search) query.search = options.search;
   if (config.path.startsWith("/reports/")) Object.assign(query, reportRange());
 
-  const envelope = await backendEnvelope<Record<string, unknown>[] | Record<string, unknown>>(
-    config.path,
-    { token, query },
-  );
-  // Sebagian endpoint (mis. `/tenants/me`) mengembalikan satu objek, bukan
-  // array. Normalisasi di sini supaya semua konsumen selalu menerima array.
-  const data = envelope.data;
-  const rows = Array.isArray(data) ? data : data ? [data] : [];
-  return { rows, meta: envelope.meta };
-}
-
-/** Mengambil satu resource tunggal (contoh: `/tenants/me`). */
-export async function fetchResourceItem(
-  config: ResourceConfig,
-  token: string,
-): Promise<Record<string, unknown>> {
-  await connection();
-
-  const envelope = await backendEnvelope<Record<string, unknown>>(config.path, { token });
-  return envelope.data ?? {};
+  const envelope = await backendEnvelope<Record<string, unknown>[]>(config.path, { token, query });
+  return { rows: normalizeListResponse(envelope.data), meta: envelope.meta };
 }

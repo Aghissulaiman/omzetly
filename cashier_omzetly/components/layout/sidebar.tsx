@@ -4,13 +4,20 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import {
+  BarChart3,
   Boxes,
   ChevronDown,
   ChevronLeft,
   CircleDot,
+  ClipboardList,
   HelpCircle,
   Layers,
+  LayoutDashboard,
+  QrCode,
+  ReceiptText,
+  Settings,
   ShoppingCart,
+  Store,
   X,
 } from "lucide-react";
 import { cn } from "@/lib/cn";
@@ -28,9 +35,23 @@ function GroupIcon({ id, className }: { id: string; className?: string }) {
 
   switch (id) {
     case "utama":
+      return <LayoutDashboard {...iconProps} />;
+    case "kasir":
       return <ShoppingCart {...iconProps} />;
+    case "toko":
+      return <Store {...iconProps} />;
+    case "penjualan":
+      return <ReceiptText {...iconProps} />;
+    case "laporan":
+      return <BarChart3 {...iconProps} />;
     case "master-data":
       return <Boxes {...iconProps} />;
+    case "operasional":
+      return <ClipboardList {...iconProps} />;
+    case "traceability":
+      return <QrCode {...iconProps} />;
+    case "pengaturan":
+      return <Settings {...iconProps} />;
     default:
       return <CircleDot {...iconProps} />;
   }
@@ -258,7 +279,7 @@ function SidebarNav({
   const [hoveredGroupId, setHoveredGroupId] = useState<string | null>(null);
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>(() => ({
     utama: true,
-    "master-data": true,
+    kasir: true,
   }));
 
   function toggle(id: string, current: boolean) {
@@ -341,7 +362,8 @@ function SidebarFooter({ collapsed = false }: { collapsed?: boolean }) {
       <div className="rounded-xl bg-slate-50 px-3 py-2.5">
         <p className="text-xs font-medium text-slate-700">Butuh bantuan?</p>
         <p className="mt-0.5 text-xs leading-relaxed text-slate-500">
-          Pilih menu Kasir untuk transaksi, lalu cek data produk, stok, dan bahan.
+          Mulai dari Dashboard untuk ringkasan, Kasir untuk transaksi, lalu
+          kelola master data, operasional, dan laporan dari menu lainnya.
         </p>
       </div>
     </div>

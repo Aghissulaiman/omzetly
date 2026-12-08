@@ -14,6 +14,9 @@ pnpm dev
 bun dev
 ```
 
+Dev server otomatis memilih port kosong mulai dari `3000`. Jika `3000` sudah dipakai,
+port berikutnya yang tersedia (mis. `3001`) akan dipakai dan URL aktualnya dicetak di terminal.
+
 Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
 
 You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
