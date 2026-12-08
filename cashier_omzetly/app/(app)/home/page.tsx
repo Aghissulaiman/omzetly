@@ -2,8 +2,10 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { Camera, ScanBarcode, StopCircle } from "lucide-react";
 import { Badge, Button, Card, CardContent, CardHeader, CardTitle, Input } from "@/components/ui";
 import { apiGet, apiSend } from "@/lib/api/browser";
+import { getCashierBarcodeEnabled } from "@/lib/cashier-settings";
 import { PENDING_ORDER_STORAGE_KEY, type PendingOrder } from "@/lib/checkout";
 import { formatCurrency, formatNumber } from "@/lib/format";
 
@@ -62,8 +64,37 @@ export default function PosPage() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [barcodeEnabled, setBarcodeEnabled] = useState(false);
+  const [barcodeInput, setBarcodeInput] = useState("");
+  const [scanError, setScanError] = useState<string | null>(null);
+  const [scanning, setScanning] = useState(false);
   const restoreHandled = useRef(false);
   const quickAddHandled = useRef(false);
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  const rafRef = useRef<number | null>(null);
+  const detectorRef = useRef<any>(null);
+  const lastScanRef = useRef<{ value: string; at: number } | null>(null);
+  const productsRef = useRef<Product[]>([]);
+
+  useEffect(() => {
+    setBarcodeEnabled(getCashierBarcodeEnabled());
+    const ok = typeof window !== "undefined" && "BarcodeDetector" in window;
+    if (ok) {
+      try {
+        // @ts-ignore
+        detectorRef.current = new window.BarcodeDetector({
+          formats: ["code_128", "code_39", "ean_13", "ean_8", "qr_code", "upc_a", "upc_e"],
+        });
+      } catch {
+        detectorRef.current = null;
+      }
+    }
+    return () => {
+      if (rafRef.current) cancelAnimationFrame(rafRef.current);
+      if (streamRef.current) { streamRef.current.getTracks().forEach((t) => t.stop()); streamRef.current = null; }
+    };
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -82,6 +113,7 @@ export default function PosPage() {
       if (pRes.status === "fulfilled") {
         loadedProducts = (Array.isArray(pRes.value.data) ? pRes.value.data : []).filter((x) => x.is_active !== false);
         setProducts(loadedProducts);
+        productsRef.current = loadedProducts;
       } else {
         errors.push(pRes.reason instanceof Error ? pRes.reason.message : "Gagal memuat produk.");
       }
@@ -169,11 +201,85 @@ export default function PosPage() {
     return () => { active = false; };
   }, []);
 
+  function addByBarcode(codeRaw: string) {
+    const code = codeRaw.trim();
+    if (!code) return;
+    const now = Date.now();
+    if (lastScanRef.current && lastScanRef.current.value === code && now - lastScanRef.current.at < 1500) {
+      return;
+    }
+    lastScanRef.current = { value: code, at: now };
+    const normalized = code.toLowerCase();
+    const list = productsRef.current.length > 0 ? productsRef.current : products;
+    const product = list.find((p) => {
+      const sku = (p.sku ?? "").trim().toLowerCase();
+      const id = p.id.toLowerCase();
+      return sku === normalized || id === normalized || id.startsWith(normalized);
+    });
+    if (!product) {
+      setScanError(`Produk dengan barcode "${code}" tidak ditemukan.`);
+      return;
+    }
+    addToCart(product);
+    setNotice(`Ditambahkan: ${product.name}`);
+    setScanError(null);
+    setBarcodeInput("");
+  }
+
+  async function startScan() {
+    setScanError(null);
+    if (!detectorRef.current) {
+      setScanError("Scan kamera tidak didukung browser ini. Gunakan input barcode manual / scanner USB.");
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" } }, audio: false });
+      streamRef.current = stream;
+      if (videoRef.current) { videoRef.current.srcObject = stream; await videoRef.current.play(); }
+      setScanning(true);
+      const tick = async () => {
+        if (!videoRef.current || !detectorRef.current || !streamRef.current) return;
+        try {
+          const barcodes = await detectorRef.current.detect(videoRef.current);
+          if (barcodes && barcodes.length > 0 && barcodes[0].rawValue) {
+            addByBarcode(barcodes[0].rawValue);
+          }
+        } catch {}
+        rafRef.current = requestAnimationFrame(() => void tick());
+      };
+      rafRef.current = requestAnimationFrame(() => void tick());
+    } catch {
+      setScanError("Tidak bisa mengakses kamera. Aktifkan izin kamera atau gunakan input manual.");
+      setScanning(false);
+    }
+  }
+
+  function stopScan() {
+    if (rafRef.current) cancelAnimationFrame(rafRef.current);
+    rafRef.current = null;
+    if (streamRef.current) { streamRef.current.getTracks().forEach((t) => t.stop()); streamRef.current = null; }
+    if (videoRef.current) videoRef.current.srcObject = null;
+    setScanning(false);
+  }
+
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     if (!q) return products;
     return products.filter((p) => `${p.name} ${p.sku ?? ""}`.toLowerCase().includes(q));
   }, [products, search]);
+
+  const barcodeMatches = useMemo(() => {
+    const q = barcodeInput.trim().toLowerCase();
+    if (!q) return [];
+    return products
+      .filter((p) => {
+        const name = p.name.toLowerCase();
+        const sku = (p.sku ?? "").toLowerCase();
+        const id = p.id.toLowerCase();
+        return name.includes(q) || sku.includes(q) || id.includes(q);
+      })
+      .slice(0, 8);
+  }, [barcodeInput, products]);
 
   const total = useMemo(() => cart.reduce((s, i) => s + i.price * i.qty, 0), [cart]);
   const itemCount = useMemo(() => cart.reduce((s, i) => s + i.qty, 0), [cart]);
@@ -323,6 +429,80 @@ export default function PosPage() {
               <CardTitle>Produk</CardTitle>
               <span className="text-xs text-slate-500">{filtered.length} produk</span>
             </div>
+            {barcodeEnabled ? (
+              <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50/70 p-3">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="flex items-center gap-2 text-xs font-semibold text-slate-700">
+                    <ScanBarcode className="h-4 w-4 text-slate-500" />
+                    Scan / cari barcode
+                  </p>
+                  {!scanning ? (
+                    <button type="button" onClick={() => void startScan()} className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50">
+                      <Camera className="h-3.5 w-3.5" /> Kamera
+                    </button>
+                  ) : (
+                    <button type="button" onClick={stopScan} className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50">
+                      <StopCircle className="h-3.5 w-3.5" /> Stop
+                    </button>
+                  )}
+                </div>
+                <div className="flex gap-2">
+                  <Input
+                    placeholder="Scan / ketik barcode, SKU, atau nama produk..."
+                    value={barcodeInput}
+                    onChange={(e) => { setBarcodeInput(e.target.value); setScanError(null); }}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        if (barcodeMatches.length === 1) {
+                          addToCart(barcodeMatches[0]);
+                          setNotice(`Ditambahkan: ${barcodeMatches[0].name}`);
+                          setBarcodeInput("");
+                          setScanError(null);
+                        } else {
+                          addByBarcode(barcodeInput);
+                        }
+                      }
+                    }}
+                  />
+                  <Button type="button" variant="secondary" size="sm" onClick={() => addByBarcode(barcodeInput)} disabled={!barcodeInput.trim()}>
+                    Tambah
+                  </Button>
+                </div>
+                {scanError ? <p className="text-xs text-rose-600">{scanError}</p> : null}
+                {barcodeInput.trim() && barcodeMatches.length > 0 ? (
+                  <div className="max-h-44 overflow-auto rounded-lg border border-slate-200 bg-white">
+                    {barcodeMatches.map((p) => (
+                      <button
+                        key={p.id}
+                        type="button"
+                        onClick={() => {
+                          addToCart(p);
+                          setNotice(`Ditambahkan: ${p.name}`);
+                          setBarcodeInput("");
+                          setScanError(null);
+                        }}
+                        className="flex w-full items-center justify-between gap-3 border-b border-slate-100 px-3 py-2 text-left text-sm last:border-b-0 hover:bg-slate-50"
+                      >
+                        <span className="min-w-0">
+                          <span className="block truncate font-medium text-slate-900">{p.name}</span>
+                          <span className="block truncate text-[11px] text-slate-500">{p.sku ? `SKU: ${p.sku} · ` : ""}ID: {p.id.slice(0, 8)}...</span>
+                        </span>
+                        <span className="shrink-0 text-xs font-semibold text-brand-700">{formatCurrency(p.sale_price ?? 0)}</span>
+                      </button>
+                    ))}
+                  </div>
+                ) : barcodeInput.trim() ? (
+                  <p className="text-xs text-slate-500">Tidak ada produk yang cocok. Tekan Enter untuk coba cocokkan barcode/ID persis.</p>
+                ) : null}
+                {scanning ? (
+                  <div className="overflow-hidden rounded-lg border border-slate-200 bg-slate-950">
+                    <video ref={videoRef} className="aspect-[4/1] w-full object-cover" muted playsInline />
+                    <p className="px-2 py-1 text-center text-[10px] text-slate-300">Arahkan kamera ke barcode produk</p>
+                  </div>
+                ) : null}
+              </div>
+            ) : null}
             <Input
               placeholder="Cari nama / SKU produk..."
               value={search}

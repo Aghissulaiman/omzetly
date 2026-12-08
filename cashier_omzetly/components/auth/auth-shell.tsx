@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { ReactNode, useState } from "react";
 import Link from "next/link";
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import {
@@ -18,39 +18,40 @@ import {
 
 type AuthShellProps = {
   children: ReactNode;
-  footer?: ReactNode;
+  mode: "login" | "register";
+  year: number;
 };
 
 const slides = [
   {
-    eyebrow: "KASIR CEPAT & RAPI",
-    title: "Transaksi lebih cepat.",
+    eyebrow: "SMART BUSINESS MANAGEMENT",
+    title: "Kelola bisnis lebih mudah.",
     description:
-      "Catat penjualan langsung dari kasir. Lebih cepat, lebih rapi, dan mudah dicek kembali.",
+      "Satukan operasional bisnis dalam satu platform. Lebih teratur, lebih efisien, dan siap berkembang.",
     icon: ChartNoAxesCombined,
     points: [
-      "Proses transaksi tanpa ribet",
-      "Riwayat penjualan tersimpan rapi",
-      "Cocok untuk operasional harian",
+      "Pantau omzet dan performa penjualan",
+      "Kelola stok dan operasional usaha",
+      "Ambil keputusan berdasarkan data",
     ],
   },
   {
-    eyebrow: "RINGKASAN PENJUALAN",
-    title: "Pantau penjualan harian.",
+    eyebrow: "FINANCIAL OVERVIEW",
+    title: "Pantau perkembangan bisnismu.",
     description:
-      "Lihat ringkasan omzet dan transaksi agar kondisi kasir selalu terpantau.",
+      "Ketahui kondisi bisnis melalui ringkasan transaksi dan laporan yang mudah dipahami.",
     icon: CircleDollarSign,
     points: [
-      "Pantau omzet harian",
-      "Cek jumlah transaksi",
-      "Kenali performa penjualan",
+      "Pantau pemasukan dan pengeluaran",
+      "Lihat laporan penjualan",
+      "Kenali perkembangan keuntungan",
     ],
   },
   {
-    eyebrow: "STOK & BAHAN",
+    eyebrow: "INVENTORY CONTROL",
     title: "Stok lebih terkendali.",
     description:
-      "Atur persediaan produk dan bahan agar operasional kasir berjalan lancar.",
+      "Atur persediaan dan kebutuhan operasional agar bisnis berjalan lebih lancar.",
     icon: Boxes,
     points: [
       "Pantau persediaan produk",
@@ -60,7 +61,7 @@ const slides = [
   },
 ];
 
-export function AuthShell({ children, footer }: AuthShellProps) {
+export function AuthShell({ children, mode, year }: AuthShellProps) {
   const [activeSlide, setActiveSlide] = useState(0);
   const reduceMotion = useReducedMotion();
 
@@ -91,9 +92,6 @@ export function AuthShell({ children, footer }: AuthShellProps) {
             </span>
             <span className="text-lg font-bold tracking-tight text-slate-900">
               Omzetly
-              <span className="ml-1.5 rounded-md bg-blue-100 px-1.5 py-0.5 align-middle text-[9px] font-bold uppercase tracking-wider text-blue-700">
-                Kasir
-              </span>
             </span>
           </Link>
 
@@ -109,19 +107,19 @@ export function AuthShell({ children, footer }: AuthShellProps) {
                 transition={{ duration: 0.35 }}
                 className="relative rounded-2xl border border-white/80 bg-white/55 p-3 shadow-[0_15px_50px_rgba(59,130,246,0.10)] backdrop-blur-md sm:p-5"
               >
-                {/* Cashier mockup */}
+                {/* Dashboard mockup */}
                 <div className="overflow-hidden rounded-xl border border-slate-200/80 bg-white shadow-sm">
                   <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3">
                     <div>
                       <p className="text-[9px] font-medium uppercase tracking-wider text-slate-400">
-                        Omzetly kasir
+                        Omzetly overview
                       </p>
                       <p className="mt-0.5 text-xs font-bold text-slate-800">
-                        Ringkasan hari ini
+                        Dashboard bisnis
                       </p>
                     </div>
                     <div className="rounded-lg bg-blue-50 px-2.5 py-1 text-[9px] font-semibold text-blue-600">
-                      Hari ini
+                      Bulan ini
                     </div>
                   </div>
 
@@ -129,10 +127,10 @@ export function AuthShell({ children, footer }: AuthShellProps) {
                     <div className="rounded-lg border border-slate-100 p-2.5">
                       <div className="flex items-center gap-1 text-[9px] text-slate-400">
                         <CircleDollarSign size={11} />
-                        Omzet
+                        Total omzet
                       </div>
                       <p className="mt-2 text-sm font-bold text-slate-800 sm:text-base">
-                        Rp1,8 jt
+                        Rp58,6 jt
                       </p>
                       <p className="mt-1 text-[9px] font-medium text-emerald-600">
                         +12,8%
@@ -145,7 +143,7 @@ export function AuthShell({ children, footer }: AuthShellProps) {
                         Transaksi
                       </div>
                       <p className="mt-2 text-sm font-bold text-slate-800 sm:text-base">
-                        128
+                        1.284
                       </p>
                       <p className="mt-1 text-[9px] font-medium text-emerald-600">
                         +8,4%
@@ -158,10 +156,10 @@ export function AuthShell({ children, footer }: AuthShellProps) {
                         Performa
                       </div>
                       <p className="mt-2 text-sm font-bold text-slate-800 sm:text-base">
-                        Lancar
+                        Stabil
                       </p>
                       <p className="mt-1 text-[9px] font-medium text-blue-600">
-                        Kasir aktif
+                        Bisnis berkembang
                       </p>
                     </div>
                   </div>
@@ -170,10 +168,10 @@ export function AuthShell({ children, footer }: AuthShellProps) {
                     <div className="rounded-lg border border-slate-100 p-3">
                       <div className="mb-3 flex items-center justify-between">
                         <p className="text-[10px] font-semibold text-slate-700">
-                          Penjualan hari ini
+                          Ringkasan penjualan
                         </p>
                         <span className="text-[9px] text-slate-400">
-                          Jam operasional
+                          7 hari terakhir
                         </span>
                       </div>
 
@@ -197,10 +195,10 @@ export function AuthShell({ children, footer }: AuthShellProps) {
                       </div>
 
                       <div className="mt-2 flex justify-between text-[8px] text-slate-400">
-                        <span>Pagi</span>
-                        <span>Siang</span>
-                        <span>Sore</span>
-                        <span>Malam</span>
+                        <span>Sen</span>
+                        <span>Rab</span>
+                        <span>Jum</span>
+                        <span>Min</span>
                       </div>
                     </div>
                   </div>
@@ -212,9 +210,9 @@ export function AuthShell({ children, footer }: AuthShellProps) {
                     <ChartNoAxesCombined size={15} />
                   </span>
                   <div>
-                    <p className="text-[9px] text-slate-400">Status kasir</p>
+                    <p className="text-[9px] text-slate-400">Performa bisnis</p>
                     <p className="text-[11px] font-bold text-slate-800">
-                      Siap melayani
+                      Terpantau
                     </p>
                   </div>
                 </div>
@@ -294,10 +292,10 @@ export function AuthShell({ children, footer }: AuthShellProps) {
           </div>
 
           <div className="relative z-10 flex items-center justify-between text-[10px] text-slate-500">
-            <span>© Omzetly Kasir</span>
+            <span>© {year} Omzetly</span>
             <span className="inline-flex items-center gap-1">
               <Sparkles size={11} />
-              Siap melayani
+              Grow your business
             </span>
           </div>
         </section>
@@ -309,31 +307,29 @@ export function AuthShell({ children, footer }: AuthShellProps) {
               <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-blue-500 text-white">
                 <Layers3 size={17} />
               </span>
-              <span className="font-bold text-slate-900">Omzetly Kasir</span>
+              <span className="font-bold text-slate-900">Omzetly</span>
             </div>
 
             {/* Auth heading */}
             <div className="mb-7 mt-1">
               <h2 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-[28px]">
-                Masuk ke kasir
+                {mode === "login" ? "Welcome back!" : "Create account"}
               </h2>
               <p className="mt-2 text-xs leading-5 text-slate-500 sm:text-sm">
-                Masuk untuk mencatat penjualan, melihat stok, dan memantau
-                transaksi.
+                {mode === "login"
+                  ? "Masuk dan lanjutkan kelola bisnis Anda bersama Omzetly."
+                  : "Mulai kelola bisnis lebih mudah bersama Omzetly."}
               </p>
             </div>
 
             {/* Form area */}
             <div className="flex-1 pb-6">{children}</div>
 
-            {footer ? (
-              <div className="mt-2 rounded-xl border border-blue-100 bg-blue-50/70 px-4 py-3 text-center text-[11px] leading-5 text-slate-600">
-                {footer}
-              </div>
-            ) : null}
-
             <footer className="mt-6 flex items-center justify-between border-t border-slate-100 pt-5 text-[10px] text-slate-400">
-              <span>© Omzetly Kasir. All rights reserved.</span>
+              <span>© {year} Omzetly. All rights reserved.</span>
+              <Link href="/" className="transition hover:text-blue-600">
+                Get help
+              </Link>
             </footer>
           </div>
         </section>

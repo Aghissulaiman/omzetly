@@ -111,12 +111,12 @@ export default function HomePage() {
             <div className="flex items-start justify-between gap-3">
               <div>
                 <p className="text-xs font-medium uppercase tracking-wide text-slate-500">Total pengguna</p>
-                <p className="mt-1 text-2xl font-bold text-slate-900">{formatNumber(1284 + totals.users)}</p>
-                <p className="mt-1 text-xs text-emerald-600 inline-flex items-center gap-1">
+                <p className="mt-1 break-words text-2xl font-bold leading-tight text-slate-900">{formatNumber(1284 + totals.users)}</p>
+                <p className="mt-1 inline-flex flex-wrap items-center gap-1 text-xs text-emerald-600">
                   <ArrowUpRight className="h-3.5 w-3.5" /> +{formatNumber(totals.users)} periode ini
                 </p>
               </div>
-              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-50 text-brand-600">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-brand-600">
                 <Users className="h-5 w-5" />
               </span>
             </div>
@@ -127,10 +127,10 @@ export default function HomePage() {
             <div className="flex items-start justify-between gap-3">
               <div>
                 <p className="text-xs font-medium uppercase tracking-wide text-slate-500">GMV</p>
-                <p className="mt-1 text-2xl font-bold text-brand-700">{formatCurrency(totals.gmv)}</p>
+                <p className="mt-1 break-words text-2xl font-bold leading-tight text-brand-700">{formatCurrency(totals.gmv)}</p>
                 <p className="mt-1 text-xs text-slate-500">Gross merchandise value</p>
               </div>
-              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600">
                 <TrendingUp className="h-5 w-5" />
               </span>
             </div>
@@ -141,12 +141,12 @@ export default function HomePage() {
             <div className="flex items-start justify-between gap-3">
               <div>
                 <p className="text-xs font-medium uppercase tracking-wide text-slate-500">MRR</p>
-                <p className="mt-1 text-2xl font-bold text-slate-900">{formatCurrency(48750000)}</p>
-                <p className="mt-1 text-xs text-emerald-600 inline-flex items-center gap-1">
+                <p className="mt-1 break-words text-2xl font-bold leading-tight text-slate-900">{formatCurrency(48750000)}</p>
+                <p className="mt-1 inline-flex flex-wrap items-center gap-1 text-xs text-emerald-600">
                   <ArrowUpRight className="h-3.5 w-3.5" /> +6,2% dari bulan lalu
                 </p>
               </div>
-              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-50 text-amber-600">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-amber-600">
                 <CreditCard className="h-5 w-5" />
               </span>
             </div>
@@ -157,10 +157,10 @@ export default function HomePage() {
             <div className="flex items-start justify-between gap-3">
               <div>
                 <p className="text-xs font-medium uppercase tracking-wide text-slate-500">Bisnis aktif</p>
-                <p className="mt-1 text-2xl font-bold text-slate-900">{formatNumber(326)}</p>
+                <p className="mt-1 break-words text-2xl font-bold leading-tight text-slate-900">{formatNumber(326)}</p>
                 <p className="mt-1 text-xs text-slate-500">12 menunggu verifikasi</p>
               </div>
-              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-sky-50 text-sky-600">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-sky-50 text-sky-600">
                 <Building2 className="h-5 w-5" />
               </span>
             </div>
@@ -184,7 +184,7 @@ export default function HomePage() {
               {points.map((point) => {
                 const width = Math.max(6, Math.round((point.gmv / maxGmv) * 100));
                 return (
-                  <div key={point.label} className="grid grid-cols-[52px_1fr_120px] items-center gap-3">
+                  <div key={point.label} className="grid grid-cols-[44px_minmax(0,1fr)_88px] items-center gap-3 sm:grid-cols-[52px_minmax(0,1fr)_120px]">
                     <span className="text-xs font-medium text-slate-500">{point.label}</span>
                     <div className="h-3 rounded-full bg-slate-100">
                       <div

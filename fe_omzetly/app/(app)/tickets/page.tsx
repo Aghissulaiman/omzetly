@@ -69,7 +69,7 @@ export default function TicketsPage() {
       <div className="grid gap-3 sm:grid-cols-3">
         <Card>
           <CardContent className="flex items-center gap-4 pt-5">
-            <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-amber-50 text-amber-600">
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-amber-600">
               <CircleAlert className="h-5 w-5" />
             </span>
             <div>
@@ -80,7 +80,7 @@ export default function TicketsPage() {
         </Card>
         <Card>
           <CardContent className="flex items-center gap-4 pt-5">
-            <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-brand-50 text-brand-600">
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-brand-600">
               <Clock3 className="h-5 w-5" />
             </span>
             <div>
@@ -91,7 +91,7 @@ export default function TicketsPage() {
         </Card>
         <Card>
           <CardContent className="flex items-center gap-4 pt-5">
-            <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600">
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600">
               <Ticket className="h-5 w-5" />
             </span>
             <div>

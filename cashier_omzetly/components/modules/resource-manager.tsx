@@ -1,7 +1,8 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from "react";
+import { CalendarRange, FileSpreadsheet, Upload } from "lucide-react";
 import { Button, Card, CardContent, Input } from "@/components/ui";
 import { apiList, apiRequest, proxyPath } from "@/lib/api/proxy";
 import type { ResourceConfig, ResourceField } from "@/lib/modules/types";
@@ -10,6 +11,15 @@ import { ResourceForm, type FormValues } from "./resource-form";
 import { ResourceTable, type Row } from "./resource-table";
 
 const PAGE_SIZE = 20;
+const FINANCE_KEYS = new Set([
+  "sales",
+  "expenses",
+  "purchase-orders",
+  "goods-receipts",
+  "waste-events",
+  "inventory-movements",
+  "inventory-balances",
+]);
 
 type RelationMap = Record<
   string,
@@ -177,10 +187,82 @@ function buildPayload(fields: ResourceField[], values: FormValues): Record<strin
   return payload;
 }
 
-function listParams(config: ResourceConfig, page: number, search: string) {
+function listParams(config: ResourceConfig, page: number, search: string, from?: string, to?: string) {
   const params: Record<string, string | number> = { page, limit: PAGE_SIZE };
   if (search) params.search = search;
+  if (from) {
+    params.from = from;
+    params.date_from = from;
+    params.start_date = from;
+  }
+  if (to) {
+    params.to = to;
+    params.date_to = to;
+    params.end_date = to;
+  }
   return params;
+}
+
+function detectDateKey(config: ResourceConfig): string | null {
+  const candidates = ["date", "paid_at", "occurred_at", "ordered_at", "received_at", "created_at", "updated_at"];
+  const columnKeys = config.columns.map((c) => c.key);
+  for (const c of candidates) {
+    if (columnKeys.includes(c)) return c;
+  }
+  for (const c of candidates) {
+    if (config.fields.some((f) => f.name === c)) return c;
+  }
+  return null;
+}
+
+function parseCsv(text: string): string[][] {
+  const rows: string[][] = [];
+  let row: string[] = [];
+  let cur = "";
+  let inQuotes = false;
+  const src = text.replace(/\r\n/g, "\n").replace(/\r/g, "\n");
+  for (let i = 0; i < src.length; i++) {
+    const ch = src[i];
+    if (inQuotes) {
+      if (ch === '"' && src[i + 1] === '"') {
+        cur += '"';
+        i++;
+      } else if (ch === '"') {
+        inQuotes = false;
+      } else {
+        cur += ch;
+      }
+    } else if (ch === '"') {
+      inQuotes = true;
+    } else if (ch === ",") {
+      row.push(cur.trim());
+      cur = "";
+    } else if (ch === "\n") {
+      row.push(cur.trim());
+      rows.push(row);
+      row = [];
+      cur = "";
+    } else {
+      cur += ch;
+    }
+  }
+  if (cur.length > 0 || row.length > 0) {
+    row.push(cur.trim());
+    rows.push(row);
+  }
+  return rows.filter((r) => r.some((cell) => cell !== ""));
+}
+
+function normalizeHeader(header: string): string {
+  return header.trim().toLowerCase().replace(/[\s\-]+/g, "_");
+}
+
+function coerceImportValue(field: ResourceField, raw: string): string | boolean {
+  if (field.type === "boolean") {
+    const v = raw.trim().toLowerCase();
+    return ["1", "true", "ya", "yes", "y", "aktif", "active"].includes(v);
+  }
+  return raw;
 }
 
 export function ResourceManager({
@@ -193,24 +275,34 @@ export function ResourceManager({
   initialMeta?: { total?: number; totalPages?: number; page?: number };
 }) {
   const router = useRouter();
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const [rows, setRows] = useState<Row[]>(initialRows);
   const [meta, setMeta] = useState(initialMeta);
   const [page, setPage] = useState(initialMeta?.page ?? 1);
   const [search, setSearch] = useState("");
   const [draftSearch, setDraftSearch] = useState("");
+  const [dateFrom, setDateFrom] = useState("");
+  const [dateTo, setDateTo] = useState("");
+  const [draftFrom, setDraftFrom] = useState("");
+  const [draftTo, setDraftTo] = useState("");
   const [loading, setLoading] = useState(false);
+  const [importing, setImporting] = useState(false);
   const [editing, setEditing] = useState<Editing>(null);
   const [values, setValues] = useState<FormValues>({});
   const [relations, setRelations] = useState<RelationMap>({});
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
+  const isFinance = FINANCE_KEYS.has(config.key);
+  const dateKey = useMemo(() => detectDateKey(config), [config]);
+
   const load = useCallback(
-    async (nextPage = page, query = search) => {
+    async (nextPage = page, query = search, from = dateFrom, to = dateTo) => {
       setLoading(true);
       setError(null);
       try {
-        const result = await apiList<Row>(config.path, listParams(config, nextPage, query));
+        const result = await apiList<Row>(config.path, listParams(config, nextPage, query, from, to));
         setRows(result.data ?? []);
         setMeta(result.meta);
         setPage(nextPage);
@@ -220,7 +312,7 @@ export function ResourceManager({
         setLoading(false);
       }
     },
-    [config, page, search],
+    [config, page, search, dateFrom, dateTo],
   );
 
   useEffect(() => {
@@ -276,16 +368,31 @@ export function ResourceManager({
     };
   }, [config.fields, config.columns]);
 
+  const displayedRows = useMemo(() => {
+    if (!dateKey || (!dateFrom && !dateTo)) return rows;
+    return rows.filter((row) => {
+      const raw = valueAt(row, dateKey);
+      if (raw === undefined || raw === null || raw === "") return false;
+      const day = toDateInput(raw);
+      if (!day) return false;
+      if (dateFrom && day < dateFrom) return false;
+      if (dateTo && day > dateTo) return false;
+      return true;
+    });
+  }, [rows, dateKey, dateFrom, dateTo]);
+
   function openCreate() {
     setValues(defaultValues(config.fields));
     setEditing({ mode: "create" });
     setError(null);
+    setNotice(null);
   }
 
   function openEdit(row: Row) {
     setValues(defaultValues(config.fields, row));
     setEditing({ mode: "edit", row });
     setError(null);
+    setNotice(null);
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -306,7 +413,7 @@ export function ResourceManager({
         body: JSON.stringify(payload),
       });
       setEditing(null);
-      await load(1, search);
+      await load(1, search, dateFrom, dateTo);
       router.refresh();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Gagal menyimpan data.");
@@ -321,10 +428,78 @@ export function ResourceManager({
     setError(null);
     try {
       await apiRequest(proxyPath(`${config.path}/${row.id}`), { method: "DELETE" });
-      await load(page, search);
+      await load(page, search, dateFrom, dateTo);
       router.refresh();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Gagal menghapus data.");
+    }
+  }
+
+  async function handleImportFile(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+
+    const name = file.name.toLowerCase();
+    if (!name.endsWith(".csv")) {
+      setError("Format file belum didukung untuk import langsung. Gunakan file .csv (Excel bisa simpan sebagai CSV).");
+      return;
+    }
+
+    setImporting(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const text = await file.text();
+      const matrix = parseCsv(text);
+      if (matrix.length < 2) throw new Error("File CSV kosong atau tidak memiliki data.");
+
+      const headers = matrix[0].map(normalizeHeader);
+      const fieldByName = new Map<string, ResourceField>();
+      for (const field of config.fields) {
+        fieldByName.set(normalizeHeader(field.name), field);
+        fieldByName.set(normalizeHeader(field.label), field);
+      }
+
+      const mappedIndexes = headers
+        .map((header, index) => ({ index, field: fieldByName.get(header) }))
+        .filter((item): item is { index: number; field: ResourceField } => Boolean(item.field));
+
+      if (mappedIndexes.length === 0) {
+        throw new Error("Kolom CSV tidak cocok dengan field modul. Gunakan nama kolom seperti: " + config.fields.slice(0, 5).map((f) => f.name).join(", "));
+      }
+
+      let success = 0;
+      let failed = 0;
+      for (let i = 1; i < matrix.length; i++) {
+        const rawRow = matrix[i];
+        if (!rawRow.some((cell) => cell.trim() !== "")) continue;
+        const rowValues: FormValues = { ...defaultValues(config.fields) };
+        for (const { index, field } of mappedIndexes) {
+          const cell = rawRow[index] ?? "";
+          if (cell === "" && !field.required) continue;
+          rowValues[field.name] = coerceImportValue(field, cell);
+        }
+        try {
+          const payload = buildPayload(config.fields, rowValues);
+          await apiRequest(proxyPath(config.path), {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload),
+          });
+          success++;
+        } catch {
+          failed++;
+        }
+      }
+
+      await load(1, search, dateFrom, dateTo);
+      router.refresh();
+      setNotice(`Import selesai: ${success} berhasil${failed ? `, ${failed} gagal` : ""}.`);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Gagal import file.");
+    } finally {
+      setImporting(false);
     }
   }
 
@@ -332,6 +507,7 @@ export function ResourceManager({
   const itemSection = config.fields.find(
     (field) => field.type === "json" && field.itemFields?.length,
   );
+  const hasDateFilter = isFinance || Boolean(dateKey);
 
   return (
     <div className="space-y-6">
@@ -345,6 +521,14 @@ export function ResourceManager({
           {error}
         </div>
       ) : null}
+      {notice ? (
+        <div
+          role="status"
+          className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700"
+        >
+          {notice}
+        </div>
+      ) : null}
 
       <Card>
         <CardContent className="space-y-5">
@@ -352,22 +536,38 @@ export function ResourceManager({
             <form
               onSubmit={(event) => {
                 event.preventDefault();
-                void load(1, draftSearch);
+                setDateFrom(draftFrom);
+                setDateTo(draftTo);
+                void load(1, draftSearch, draftFrom, draftTo);
                 setSearch(draftSearch);
               }}
-              className="flex w-full max-w-sm gap-2"
+              className="flex w-full max-w-3xl flex-wrap items-end gap-2"
             >
-              <Input
-                value={draftSearch}
-                onChange={(event) => setDraftSearch(event.target.value)}
-                placeholder={`Cari ${config.label.toLowerCase()}…`}
-              />
+              <div className="min-w-[220px] flex-1">
+                <Input
+                  value={draftSearch}
+                  onChange={(event) => setDraftSearch(event.target.value)}
+                  placeholder={`Cari ${config.label.toLowerCase()}.`}
+                />
+              </div>
+              {hasDateFilter ? (
+                <>
+                  <div className="min-w-[150px]">
+                    <label className="mb-1 block text-[11px] font-medium text-slate-500">Dari tanggal</label>
+                    <Input type="date" value={draftFrom} onChange={(event) => setDraftFrom(event.target.value)} />
+                  </div>
+                  <div className="min-w-[150px]">
+                    <label className="mb-1 block text-[11px] font-medium text-slate-500">Sampai tanggal</label>
+                    <Input type="date" value={draftTo} onChange={(event) => setDraftTo(event.target.value)} />
+                  </div>
+                </>
+              ) : null}
               <Button type="submit" variant="secondary" size="sm">
-                Cari
+                {hasDateFilter ? <><CalendarRange className="h-4 w-4" /> Terapkan</> : "Cari"}
               </Button>
             </form>
             <div className="flex items-center gap-2">
-              {search ? (
+              {(search || dateFrom || dateTo) ? (
                 <Button
                   type="button"
                   variant="ghost"
@@ -375,20 +575,45 @@ export function ResourceManager({
                   onClick={() => {
                     setDraftSearch("");
                     setSearch("");
-                    void load(1, "");
+                    setDraftFrom("");
+                    setDraftTo("");
+                    setDateFrom("");
+                    setDateTo("");
+                    void load(1, "", "", "");
                   }}
                 >
                   Hapus filter
                 </Button>
               ) : null}
+              {config.supports.create ? (
+                <>
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept=".csv"
+                    className="hidden"
+                    onChange={(event) => void handleImportFile(event)}
+                  />
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => fileInputRef.current?.click()}
+                    disabled={importing}
+                  >
+                    <FileSpreadsheet className="h-4 w-4" />
+                    {importing ? "Mengimpor." : "Import Excel (CSV)"}
+                  </Button>
+                </>
+              ) : null}
               <Button
                 type="button"
                 variant="secondary"
                 size="sm"
-                onClick={() => void load(page, search)}
+                onClick={() => void load(page, search, dateFrom, dateTo)}
                 disabled={loading}
               >
-                {loading ? "Memuat…" : "Segarkan"}
+                {loading ? "Memuat." : "Segarkan"}
               </Button>
               {config.supports.create ? (
                 <Button type="button" size="sm" onClick={openCreate}>
@@ -398,9 +623,15 @@ export function ResourceManager({
             </div>
           </div>
 
+          {hasDateFilter && (dateFrom || dateTo) ? (
+            <p className="text-xs text-slate-500">
+              Menampilkan data{dateFrom ? ` dari ${dateFrom}` : ""}{dateTo ? ` sampai ${dateTo}` : ""}.
+            </p>
+          ) : null}
+
           <div className={loading ? "opacity-60 transition-opacity" : "transition-opacity"}>
             <ResourceTable
-              rows={rows}
+              rows={displayedRows}
               columns={config.columns}
               relations={relations}
               canEdit={config.supports.edit}
@@ -422,7 +653,7 @@ export function ResourceManager({
                   variant="secondary"
                   size="sm"
                   disabled={page <= 1 || loading}
-                  onClick={() => void load(page - 1, search)}
+                  onClick={() => void load(page - 1, search, dateFrom, dateTo)}
                 >
                   Sebelumnya
                 </Button>
@@ -431,7 +662,7 @@ export function ResourceManager({
                   variant="secondary"
                   size="sm"
                   disabled={page >= totalPages || loading}
-                  onClick={() => void load(page + 1, search)}
+                  onClick={() => void load(page + 1, search, dateFrom, dateTo)}
                 >
                   Berikutnya
                 </Button>
@@ -481,7 +712,7 @@ export function ResourceManager({
                   Batal
                 </Button>
                 <Button type="submit" disabled={saving}>
-                  {saving ? "Menyimpan…" : "Simpan"}
+                  {saving ? "Menyimpan." : "Simpan"}
                 </Button>
               </div>
             </form>

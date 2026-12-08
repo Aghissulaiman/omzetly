@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
+import { ScanBarcode } from "lucide-react";
 import {
   Badge,
   Button,
@@ -15,6 +16,7 @@ import {
   Select,
 } from "@/components/ui";
 import { apiGet, apiSend } from "@/lib/api/browser";
+import { getCashierBarcodeEnabled, setCashierBarcodeEnabled } from "@/lib/cashier-settings";
 import { initials, roleLabel } from "@/lib/format";
 
 type SessionUser = {
@@ -132,6 +134,11 @@ export function SettingsView() {
   const [notice, setNotice] = useState<{ tone: "success" | "warning"; message: string } | null>(
     null,
   );
+  const [barcodeEnabled, setBarcodeEnabled] = useState(false);
+
+  useEffect(() => {
+    setBarcodeEnabled(getCashierBarcodeEnabled());
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -251,6 +258,41 @@ export function SettingsView() {
           </CardContent>
         </Card>
       )}
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <ScanBarcode className="h-4 w-4 text-slate-500" />
+            Pengaturan Kasir
+          </CardTitle>
+          <CardDescription>
+            Atur fitur yang tampil di halaman kasir.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="flex items-center justify-between gap-4 rounded-xl border border-slate-200 bg-slate-50/60 px-4 py-3">
+            <div>
+              <p className="text-sm font-medium text-slate-900">Scan barcode produk</p>
+              <p className="mt-1 text-xs leading-5 text-slate-500">
+                Jika aktif, fitur scan/input barcode muncul di halaman Kasir untuk menambah produk cepat. Jika nonaktif, tampilan kembali ke daftar produk biasa.
+              </p>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={barcodeEnabled}
+              onClick={() => {
+                const next = !barcodeEnabled;
+                setBarcodeEnabled(next);
+                setCashierBarcodeEnabled(next);
+              }}
+              className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition ${barcodeEnabled ? "bg-brand-600" : "bg-slate-300"}`}
+            >
+              <span className={`inline-block h-5 w-5 transform rounded-full bg-white shadow transition ${barcodeEnabled ? "translate-x-6" : "translate-x-1"}`} />
+            </button>
+          </div>
+        </CardContent>
+      </Card>
 
       <Card>
         <CardHeader>

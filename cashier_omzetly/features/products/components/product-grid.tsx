@@ -1,7 +1,9 @@
 "use client";
 
-import { ShoppingCart } from "lucide-react";
+import { useState } from "react";
+import { Barcode, ShoppingCart } from "lucide-react";
 import { Badge, ButtonLink, Skeleton } from "@/components/ui";
+import { BarcodeSvg } from "@/components/ui/barcode";
 import { formatCurrency } from "@/lib/format";
 import type { ProductAvailability, ProductView } from "../types";
 import { productAvailabilityLabel } from "../types";
@@ -17,8 +19,10 @@ const toneByAvailability: Record<
 };
 
 function ProductCard({ product }: { product: ProductView }) {
+  const [showBarcode, setShowBarcode] = useState(false);
   const canSell =
     product.availability === "available" || product.availability === "low";
+  const barcodeValue = (product.sku || product.id).replace(/[^a-zA-Z0-9\-\.\/+% ]/g, "").slice(0, 32) || product.id.slice(0, 12);
 
   return (
     <article className="flex h-full flex-col rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition hover:border-brand-200 hover:shadow-md">
@@ -51,6 +55,23 @@ function ProductCard({ product }: { product: ProductView }) {
         {product.stockHint ?? "Ketersediaan bahan belum diatur"}
       </p>
 
+      <div className="mt-3">
+        <button
+          type="button"
+          onClick={() => setShowBarcode((v) => !v)}
+          className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 hover:text-slate-900"
+        >
+          <Barcode className="h-3.5 w-3.5" />
+          {showBarcode ? "Sembunyikan barcode" : "Lihat barcode"}
+        </button>
+        {showBarcode ? (
+          <div className="mt-2 overflow-hidden rounded-xl border border-slate-200 bg-white p-2">
+            <BarcodeSvg value={barcodeValue} height={52} />
+            <p className="mt-1 break-all text-center text-[10px] text-slate-400">ID: {product.id}</p>
+          </div>
+        ) : null}
+      </div>
+
       <div className="mt-auto pt-4">
         {canSell ? (
           <ButtonLink
@@ -76,7 +97,6 @@ function ProductCard({ product }: { product: ProductView }) {
     </article>
   );
 }
-
 export function ProductGrid({ products }: { products: ProductView[] }) {
   return (
     <div className="grid gap-3 sm:grid-cols-2 2xl:grid-cols-3">
