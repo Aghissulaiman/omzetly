@@ -346,7 +346,7 @@ export function SessionMenu() {
 
             <div className="space-y-1">
               <Link
-                href={"/profile" as never}
+                href={"/modules/tenants-me" as never}
                 role="menuitem"
                 onClick={() => setIsProfileOpen(false)}
                 className="flex items-center gap-3 rounded-full px-3.5 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-100 hover:text-slate-900"
@@ -388,7 +388,7 @@ export function SessionMenu() {
               </Link>
 
               <Link
-                href={"/help" as never}
+                href={"/#faq" as never}
                 role="menuitem"
                 onClick={() => setIsProfileOpen(false)}
                 className="flex items-center gap-3 rounded-full px-3.5 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-100 hover:text-slate-900"

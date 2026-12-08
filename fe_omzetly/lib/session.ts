@@ -1,42 +1,25 @@
 import { cookies, headers } from "next/headers";
+import {
+  SESSION_COOKIE,
+  SESSION_MAX_AGE,
+  parseSessionCookie,
+  type Session,
+  type SessionTenant,
+  type SessionUser,
+} from "@/lib/auth/session-cookie";
 
-export const SESSION_COOKIE = "omzetly_session";
-export const SESSION_MAX_AGE = 60 * 60 * 24 * 7;
-
-export type SessionUser = {
-  id: string;
-  email: string;
-  displayName: string;
-  role: string;
-  tenantId: string;
-  tenantName: string;
-};
-
-export type SessionTenant = {
-  tenantId: string;
-  tenantName: string;
-  role: string;
-};
-
-export type Session = {
-  accessToken: string;
-  refreshToken: string;
-  expiresIn: string;
-  user: SessionUser;
-  tenants: SessionTenant[];
+export {
+  SESSION_COOKIE,
+  SESSION_MAX_AGE,
+  parseSessionCookie,
+  type Session,
+  type SessionTenant,
+  type SessionUser,
 };
 
 export async function readSession(): Promise<Session | null> {
   const raw = (await cookies()).get(SESSION_COOKIE)?.value;
-  if (!raw) return null;
-
-  try {
-    const session = JSON.parse(raw) as Session;
-    if (!session.accessToken || !session.user?.id || !session.user?.tenantId) return null;
-    return session;
-  } catch {
-    return null;
-  }
+  return parseSessionCookie(raw);
 }
 
 export async function saveSession(session: Session, remember = true): Promise<void> {

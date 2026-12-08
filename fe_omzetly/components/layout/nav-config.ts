@@ -79,6 +79,7 @@ export const navGroups: NavGroup[] = [
     id: "pengaturan",
     title: "Pengaturan",
     items: [
+      { href: "/settings", label: "Pengaturan umum" },
       { href: "/modules/tenants-me", label: "Profil usaha" },
       { href: "/modules/tenants-members", label: "Anggota" },
       { href: "/modules/memberships", label: "Keanggotaan" },

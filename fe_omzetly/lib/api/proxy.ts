@@ -1,5 +1,22 @@
 export type ApiErrorShape = { error?: { message?: string; code?: string } };
 
+/**
+ * Client-side fallback for an expired/invalid backend session. The server
+ * cookie can still exist while the access token has expired, so a 401 from
+ * the backend must send the user back through the login flow.
+ */
+export function redirectToLogin(): void {
+  if (typeof window === "undefined") return;
+  if (window.location.pathname === "/login") return;
+
+  const url = new URL("/login", window.location.origin);
+  url.searchParams.set(
+    "next",
+    `${window.location.pathname}${window.location.search}`,
+  );
+  window.location.replace(url.toString());
+}
+
 export function proxyPath(path: string): string {
   return `/api/backend/${path.split("/").filter(Boolean).map(encodeURIComponent).join("/")}`;
 }
@@ -19,6 +36,11 @@ export async function apiRequest<T>(path: string, init?: RequestInit): Promise<T
     | (T & ApiErrorShape)
     | ApiErrorShape
     | null;
+
+  if (response.status === 401) {
+    redirectToLogin();
+    throw new Error("Sesi sudah berakhir. Silakan masuk kembali.");
+  }
 
   if (!response.ok) {
     const error = (payload as ApiErrorShape | null)?.error?.message;

@@ -29,5 +29,5 @@ export {
   TrendUpIcon,
   WalletIcon,
 } from "./icons";
-export { Input, Label } from "./input";
+export { Input, Label, Select } from "./input";
 export { Skeleton } from "./skeleton";

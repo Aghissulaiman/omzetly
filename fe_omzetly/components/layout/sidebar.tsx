@@ -270,15 +270,17 @@ function SidebarNav({
   onNavigate?: () => void;
 }) {
   const pathname = usePathname();
-  const [hoveredGroupId, setHoveredGroupId] = useState<string | null>(null);
+  // Store the navigation context alongside the hovered group so navigating or
+  // collapsing the sidebar clears the flyout without a state-resetting effect.
+  const navContext = `${pathname}:${collapsed}`;
+  const [hovered, setHovered] = useState<{ groupId: string; context: string } | null>(
+    null,
+  );
+  const hoveredGroupId = hovered?.context === navContext ? hovered.groupId : null;
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>(() => ({
     utama: true,
     penjualan: true,
   }));
-
-  useEffect(() => {
-    setHoveredGroupId(null);
-  }, [pathname, collapsed]);
 
   function toggle(id: string, current: boolean) {
     setOpenGroups((prev) => ({ ...prev, [id]: !current }));
@@ -306,7 +308,9 @@ function SidebarNav({
           collapsed={collapsed}
           open={openGroups[group.id] ?? isGroupActive(group, pathname)}
           hovered={hoveredGroupId === group.id}
-          onHoverChange={(next) => setHoveredGroupId(next ? group.id : null)}
+          onHoverChange={(next) =>
+            setHovered(next ? { groupId: group.id, context: navContext } : null)
+          }
           onToggle={() =>
             toggle(
               group.id,

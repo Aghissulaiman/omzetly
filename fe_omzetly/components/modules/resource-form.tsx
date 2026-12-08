@@ -277,17 +277,37 @@ function StructuredItems({
 export function ResourceForm({
   fields,
   values,
-  relations,
+  errors = {},
+  relations = {},
   onChange,
 }: {
   fields: ResourceField[];
   values: FormValues;
-  relations: Relations;
+  errors?: Record<string, string>;
+  relations?: Relations;
   onChange: (name: string, value: string | boolean) => void;
 }) {
+  const errorEntries = Object.entries(errors);
+
   return (
     <div className="grid gap-4 sm:grid-cols-2">
+      {errorEntries.length > 0 ? (
+        <div
+          role="alert"
+          className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700 sm:col-span-2"
+        >
+          <p className="font-semibold">Periksa kembali isian berikut:</p>
+          <ul className="mt-1 list-disc space-y-0.5 pl-5 text-xs">
+            {errorEntries.map(([name, message]) => (
+              <li key={name}>{message}</li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+
       {fields.map((field) => {
+        if (field.hidden) return null;
+
         const value = values[field.name] ?? "";
         const label = (
           <Label htmlFor={field.name}>

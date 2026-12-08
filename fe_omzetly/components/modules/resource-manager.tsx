@@ -211,7 +211,7 @@ export function ResourceManager({
       setError(null);
       try {
         const result = await apiList<Row>(config.path, listParams(config, nextPage, query));
-        setRows(result.data ?? []);
+        setRows(Array.isArray(result.data) ? result.data : []);
         setMeta(result.meta);
         setPage(nextPage);
       } catch (cause) {
@@ -241,7 +241,8 @@ export function ResourceManager({
       [...paths].map(async (path) => {
         try {
           const result = await apiList<Row>(path, { limit: 100 });
-          const options = (result.data ?? []).flatMap((row) => {
+          const relatedRows = Array.isArray(result.data) ? result.data : [];
+          const options = relatedRows.flatMap((row) => {
             const value = row.id ?? row.user_id;
             if (!value) return [];
             const baseUnit = row.base_unit_id ?? row.baseUnitId;
@@ -453,7 +454,7 @@ export function ResourceManager({
                   <p className="text-xs text-slate-500">
                     {itemSection
                       ? `Lengkapi data utama, lalu tambahkan ${itemSection.label.toLowerCase()}.`
-                      : "Field bertanda * wajib diisi."}
+                      : "Field bertanda * wajib diisi. Data dikirim ke backend; jika gagal, disimpan sementara di sesi ini."}
                   </p>
                 </div>
                 <button

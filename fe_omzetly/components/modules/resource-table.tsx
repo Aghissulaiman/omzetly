@@ -126,18 +126,25 @@ export function ResourceTable({
   relations = {},
   onEdit,
   onDelete,
+  onDetail,
   canEdit,
   canDelete,
+  canDetail,
 }: {
   rows: Row[];
   columns: ResourceColumn[];
   relations?: RelationOptions;
   onEdit?: (row: Row) => void;
   onDelete?: (row: Row) => void;
+  onDetail?: (row: Row) => void;
   canEdit?: boolean;
   canDelete?: boolean;
+  canDetail?: boolean;
 }) {
-  if (rows.length === 0) {
+  // Jaga-jaga bila backend mengirim objek tunggal alih-alih array.
+  const data = Array.isArray(rows) ? rows : [];
+
+  if (data.length === 0) {
     return (
       <EmptyState
         title="Belum ada data"
@@ -147,7 +154,7 @@ export function ResourceTable({
     );
   }
 
-  const showActions = Boolean(canEdit || canDelete);
+  const showActions = Boolean(canEdit || canDelete || canDetail);
 
   return (
     <div className="overflow-x-auto">
@@ -165,7 +172,7 @@ export function ResourceTable({
           </tr>
         </thead>
         <tbody className="divide-y divide-slate-100">
-          {rows.map((row, index) => (
+          {data.map((row, index) => (
             <tr key={String(row.id ?? index)} className="hover:bg-slate-50/60">
               {columns.map((column) => (
                 <td key={column.key} className="max-w-xs truncate px-3 py-3 first:pl-0">
@@ -175,6 +182,15 @@ export function ResourceTable({
               {showActions ? (
                 <td className="px-3 py-3 text-right last:pr-0">
                   <div className="flex justify-end gap-2">
+                    {canDetail ? (
+                      <button
+                        type="button"
+                        onClick={() => onDetail?.(row)}
+                        className="rounded-lg px-2 py-1 text-xs font-medium text-brand-700 hover:bg-brand-50"
+                      >
+                        Detail
+                      </button>
+                    ) : null}
                     {canEdit ? (
                       <button
                         type="button"

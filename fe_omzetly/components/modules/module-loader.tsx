@@ -1,17 +1,31 @@
 import { notFound, redirect } from "next/navigation";
 import { ButtonLink, Card, CardContent } from "@/components/ui";
-import { fetchResourceList } from "@/lib/api/resources";
+import { fetchResourceItem, fetchResourceList } from "@/lib/api/resources";
 import type { ResourceConfig } from "@/lib/modules/types";
 import { resourceByKey } from "@/lib/modules/generated";
 import { readSession } from "@/lib/session";
+import { ModuleHeader } from "./module-header";
 import { ResourceManager } from "./resource-manager";
+import { TenantProfile } from "./tenant-profile";
 
 type LoadResult =
   | { rows: Record<string, unknown>[]; meta?: { total?: number; totalPages?: number; page?: number } }
+  | { item: Record<string, unknown> }
   | { error: string };
+
+/**
+ * `/tenants/me` adalah satu-satunya resource yang mengembalikan objek tunggal,
+ * bukan daftar. Endpoint ini ditampilkan lewat `TenantProfile`, bukan tabel.
+ */
+function isSingleResource(config: ResourceConfig): boolean {
+  return config.path === "/tenants/me";
+}
 
 async function loadResource(config: ResourceConfig, token: string): Promise<LoadResult> {
   try {
+    if (isSingleResource(config)) {
+      return { item: await fetchResourceItem(config, token) };
+    }
     return await fetchResourceList(config, token);
   } catch {
     return { error: "Tidak dapat memuat data dari backend." };
@@ -45,6 +59,15 @@ export async function ModuleLoader({ params }: { params: Promise<{ key: string }
           </ButtonLink>
         </CardContent>
       </Card>
+    );
+  }
+
+  if ("item" in result) {
+    return (
+      <div className="space-y-6">
+        <ModuleHeader config={config} />
+        <TenantProfile config={config} initial={result.item} />
+      </div>
     );
   }
 

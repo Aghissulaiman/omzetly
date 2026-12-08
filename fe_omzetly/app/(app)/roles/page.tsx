@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { Badge, Button, Card, CardContent, CardDescription, CardHeader, CardTitle, Input, Label } from "@/components/ui";
+import { redirectToLogin } from "@/lib/api/proxy";
 
 type PermissionOption = { resource: string; action: "read" | "write" | "delete"; key: string };
 type RoleRow = {
@@ -34,10 +35,25 @@ async function api<T>(path: string, init?: RequestInit): Promise<T> {
   const payload = (await res.json().catch(() => null)) as
     | { success?: boolean; data?: T; error?: { message?: string } }
     | null;
+  if (res.status === 401) {
+    redirectToLogin();
+    throw new Error("Sesi sudah berakhir. Silakan masuk kembali.");
+  }
   if (!res.ok || !payload?.success) {
     throw new Error(payload?.error?.message ?? `Request gagal (${res.status})`);
   }
   return payload.data as T;
+}
+
+async function fetchRolesData(): Promise<{
+  rolesData: RolesPayload;
+  options: PermissionOption[];
+}> {
+  const [rolesData, permData] = await Promise.all([
+    api<RolesPayload>("/api/backend/roles"),
+    api<{ options: PermissionOption[] }>("/api/backend/roles/permissions/options"),
+  ]);
+  return { rolesData, options: permData.options ?? [] };
 }
 
 function groupByResource(options: PermissionOption[]) {
@@ -66,12 +82,9 @@ export default function RolesPage() {
     setLoading(true);
     setError(null);
     try {
-      const [rolesData, permData] = await Promise.all([
-        api<RolesPayload>("/api/backend/roles"),
-        api<{ options: PermissionOption[] }>("/api/backend/roles/permissions/options"),
-      ]);
+      const { rolesData, options: nextOptions } = await fetchRolesData();
       setRoles(rolesData);
-      setOptions(permData.options ?? []);
+      setOptions(nextOptions);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Gagal memuat data role.");
     } finally {
@@ -80,7 +93,25 @@ export default function RolesPage() {
   }
 
   useEffect(() => {
-    void load();
+    let active = true;
+
+    fetchRolesData()
+      .then(({ rolesData, options: nextOptions }) => {
+        if (!active) return;
+        setRoles(rolesData);
+        setOptions(nextOptions);
+      })
+      .catch((e: unknown) => {
+        if (!active) return;
+        setError(e instanceof Error ? e.message : "Gagal memuat data role.");
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
   }, []);
 
   function togglePermission(key: string) {

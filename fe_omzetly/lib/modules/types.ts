@@ -9,6 +9,24 @@ export type FieldType =
   | "relation"
   | "json";
 
+/** Formats understood by the shared display helpers. */
+export type ColumnFormat =
+  | "text"
+  | "currency"
+  | "date"
+  | "datetime"
+  | "badge"
+  | "mono"
+  | "code"
+  | "number"
+  | "quantity"
+  | "percentage"
+  | "decimal"
+  | "email"
+  | "phone";
+
+export type FieldFormat = ColumnFormat;
+
 export type ResourceField = {
   name: string;
   label: string;
@@ -22,12 +40,26 @@ export type ResourceField = {
   itemFields?: ResourceField[];
   defaultValue?: unknown;
   sendEmpty?: boolean;
+  /* Presentation / form metadata used by the dummy module UI. */
+  section?: string;
+  help?: string;
+  placeholder?: string;
+  format?: FieldFormat;
+  prefix?: string;
+  suffix?: string;
+  rows?: number;
+  min?: number;
+  max?: number;
+  step?: string | number;
+  hidden?: boolean;
+  readOnly?: boolean;
+  fullWidth?: boolean;
 };
 
 export type ResourceColumn = {
   key: string;
   label: string;
-  format: "text" | "currency" | "date" | "badge" | "mono";
+  format: ColumnFormat;
   relationPath?: string;
 };
 
