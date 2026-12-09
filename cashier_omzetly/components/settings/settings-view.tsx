@@ -16,7 +16,14 @@ import {
   Select,
 } from "@/components/ui";
 import { apiGet, apiSend } from "@/lib/api/browser";
-import { getCashierBarcodeEnabled, setCashierBarcodeEnabled } from "@/lib/cashier-settings";
+import {
+  getCashierBarcodeEnabled,
+  setCashierBarcodeEnabled,
+} from "@/lib/cashier-settings";
+import {
+  subscriptionApi,
+  type CurrentSubscription,
+} from "@/lib/api/subscription";
 import { initials, roleLabel } from "@/lib/format";
 
 type SessionUser = {
@@ -89,7 +96,17 @@ function toForm(tenant: TenantRow): TenantForm {
   };
 }
 
-function AccountCard({ user }: { user: SessionUser }) {
+function AccountCard({
+  user,
+  subscription,
+}: {
+  user: SessionUser;
+  subscription: CurrentSubscription | null;
+}) {
+  const planName = subscription?.plan?.name;
+  const active = subscription?.active === true;
+  const pending = subscription?.pending === true;
+
   return (
     <Card className="overflow-hidden">
       <div className="relative border-b border-slate-100 bg-gradient-to-br from-brand-50 via-white to-white px-5 py-6">
@@ -104,6 +121,15 @@ function AccountCard({ user }: { user: SessionUser }) {
                 {user.displayName || "—"}
               </h2>
               <Badge tone="info">{roleLabel(user.role)}</Badge>
+              {active ? (
+                <Badge tone="success">
+                  Langganan Aktif{planName ? ` · ${planName}` : ""}
+                </Badge>
+              ) : pending ? (
+                <Badge tone="warning">Menunggu Pembayaran</Badge>
+              ) : subscription ? (
+                <Badge tone="neutral">Langganan Tidak Aktif</Badge>
+              ) : null}
             </div>
             <p className="mt-1 truncate text-sm text-slate-600">
               {user.email ?? "Email belum tersedia"}
@@ -114,11 +140,14 @@ function AccountCard({ user }: { user: SessionUser }) {
           </div>
         </div>
       </div>
-      <CardContent>
+      <CardContent className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-xs leading-relaxed text-slate-500">
           Profil akun mengikuti sesi login kasir. Data usaha di bawah dipakai
           untuk menyimpan preferensi workspace.
         </p>
+        <ButtonLink href="/subscription" variant="secondary" size="sm">
+          Kelola langganan
+        </ButtonLink>
       </CardContent>
     </Card>
   );
@@ -126,14 +155,18 @@ function AccountCard({ user }: { user: SessionUser }) {
 
 export function SettingsView() {
   const [session, setSession] = useState<SessionState>({ status: "loading" });
+  const [subscription, setSubscription] = useState<CurrentSubscription | null>(
+    null,
+  );
   const [tenant, setTenant] = useState<TenantRow | null>(null);
   const [form, setForm] = useState<TenantForm>(emptyForm);
   const [loadingTenant, setLoadingTenant] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<{ tone: "success" | "warning"; message: string } | null>(
-    null,
-  );
+  const [notice, setNotice] = useState<{
+    tone: "success" | "warning";
+    message: string;
+  } | null>(null);
   const [barcodeEnabled, setBarcodeEnabled] = useState(false);
 
   useEffect(() => {
@@ -173,6 +206,24 @@ export function SettingsView() {
 
   useEffect(() => {
     let active = true;
+    async function loadSubscription() {
+      try {
+        const current = await subscriptionApi<CurrentSubscription>(
+          "/api/backend/subscriptions/current",
+        );
+        if (active) setSubscription(current);
+      } catch {
+        // Subscription badge is informational; keep settings usable if it fails.
+      }
+    }
+    void loadSubscription();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    let active = true;
 
     async function loadTenant() {
       try {
@@ -182,7 +233,9 @@ export function SettingsView() {
         setForm(toForm(envelope.data));
       } catch (err) {
         if (!active) return;
-        setError(err instanceof Error ? err.message : "Gagal memuat data usaha.");
+        setError(
+          err instanceof Error ? err.message : "Gagal memuat data usaha.",
+        );
       } finally {
         if (active) setLoadingTenant(false);
       }
@@ -222,11 +275,15 @@ export function SettingsView() {
       });
       setTenant(envelope.data);
       setForm(toForm(envelope.data));
-      setNotice({ tone: "success", message: "Pengaturan usaha berhasil disimpan." });
+      setNotice({
+        tone: "success",
+        message: "Pengaturan usaha berhasil disimpan.",
+      });
     } catch (err) {
       setNotice({
         tone: "warning",
-        message: err instanceof Error ? err.message : "Gagal menyimpan pengaturan.",
+        message:
+          err instanceof Error ? err.message : "Gagal menyimpan pengaturan.",
       });
     } finally {
       setSaving(false);
@@ -237,7 +294,9 @@ export function SettingsView() {
     <div className="mx-auto w-full max-w-5xl space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-950">Pengaturan</h1>
+          <h1 className="text-2xl font-bold tracking-tight text-slate-950">
+            Pengaturan
+          </h1>
           <p className="mt-1 text-sm text-slate-500">
             Kelola akun dan informasi usaha Anda di satu tempat.
           </p>
@@ -248,12 +307,14 @@ export function SettingsView() {
       </div>
 
       {session.status === "authenticated" ? (
-        <AccountCard user={session.user} />
+        <AccountCard user={session.user} subscription={subscription} />
       ) : (
         <Card>
           <CardContent>
             <p className="text-sm text-slate-500">
-              {session.status === "loading" ? "Memuat profil akun..." : "Belum masuk."}
+              {session.status === "loading"
+                ? "Memuat profil akun..."
+                : "Belum masuk."}
             </p>
           </CardContent>
         </Card>
@@ -272,9 +333,13 @@ export function SettingsView() {
         <CardContent>
           <div className="flex items-center justify-between gap-4 rounded-xl border border-slate-200 bg-slate-50/60 px-4 py-3">
             <div>
-              <p className="text-sm font-medium text-slate-900">Scan barcode produk</p>
+              <p className="text-sm font-medium text-slate-900">
+                Scan barcode produk
+              </p>
               <p className="mt-1 text-xs leading-5 text-slate-500">
-                Jika aktif, fitur scan/input barcode muncul di halaman Kasir untuk menambah produk cepat. Jika nonaktif, tampilan kembali ke daftar produk biasa.
+                Jika aktif, fitur scan/input barcode muncul di halaman Kasir
+                untuk menambah produk cepat. Jika nonaktif, tampilan kembali ke
+                daftar produk biasa.
               </p>
             </div>
             <button
@@ -288,7 +353,9 @@ export function SettingsView() {
               }}
               className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition ${barcodeEnabled ? "bg-brand-600" : "bg-slate-300"}`}
             >
-              <span className={`inline-block h-5 w-5 transform rounded-full bg-white shadow transition ${barcodeEnabled ? "translate-x-6" : "translate-x-1"}`} />
+              <span
+                className={`inline-block h-5 w-5 transform rounded-full bg-white shadow transition ${barcodeEnabled ? "translate-x-6" : "translate-x-1"}`}
+              />
             </button>
           </div>
         </CardContent>
@@ -321,11 +388,15 @@ export function SettingsView() {
                     />
                   </div>
                   <div className="space-y-1.5">
-                    <Label htmlFor="cashier-tenant-legal">Nama legal (opsional)</Label>
+                    <Label htmlFor="cashier-tenant-legal">
+                      Nama legal (opsional)
+                    </Label>
                     <Input
                       id="cashier-tenant-legal"
                       value={form.legalName}
-                      onChange={(event) => update("legalName", event.target.value)}
+                      onChange={(event) =>
+                        update("legalName", event.target.value)
+                      }
                       placeholder="PT / CV / usaha perorangan"
                       maxLength={160}
                     />
@@ -335,7 +406,9 @@ export function SettingsView() {
                     <Select
                       id="cashier-tenant-type"
                       value={form.businessType}
-                      onChange={(event) => update("businessType", event.target.value)}
+                      onChange={(event) =>
+                        update("businessType", event.target.value)
+                      }
                     >
                       <option value="">Pilih jenis usaha</option>
                       {BUSINESS_TYPES.map((option) => (
@@ -350,7 +423,9 @@ export function SettingsView() {
                     <Select
                       id="cashier-tenant-timezone"
                       value={form.timezone}
-                      onChange={(event) => update("timezone", event.target.value)}
+                      onChange={(event) =>
+                        update("timezone", event.target.value)
+                      }
                     >
                       {TIMEZONES.map((option) => (
                         <option key={option.value} value={option.value}>
@@ -364,7 +439,9 @@ export function SettingsView() {
                     <Select
                       id="cashier-tenant-currency"
                       value={form.currency}
-                      onChange={(event) => update("currency", event.target.value)}
+                      onChange={(event) =>
+                        update("currency", event.target.value)
+                      }
                     >
                       {CURRENCIES.map((option) => (
                         <option key={option.value} value={option.value}>
@@ -422,16 +499,32 @@ export function SettingsView() {
         </CardHeader>
         <CardContent>
           <div className="grid gap-3 sm:grid-cols-2">
-            <ButtonLink href="/home" variant="secondary" className="justify-start">
+            <ButtonLink
+              href="/home"
+              variant="secondary"
+              className="justify-start"
+            >
               POS / Kasir
             </ButtonLink>
-            <ButtonLink href="/sales" variant="secondary" className="justify-start">
+            <ButtonLink
+              href="/sales"
+              variant="secondary"
+              className="justify-start"
+            >
               Riwayat penjualan
             </ButtonLink>
-            <ButtonLink href="/products" variant="secondary" className="justify-start">
+            <ButtonLink
+              href="/products"
+              variant="secondary"
+              className="justify-start"
+            >
               Produk
             </ButtonLink>
-            <ButtonLink href="/stock" variant="secondary" className="justify-start">
+            <ButtonLink
+              href="/stock"
+              variant="secondary"
+              className="justify-start"
+            >
               Bahan &amp; stok
             </ButtonLink>
           </div>

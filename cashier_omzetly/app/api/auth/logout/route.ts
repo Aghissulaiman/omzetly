@@ -1,7 +1,8 @@
+import { NextResponse } from "next/server";
 import { backendRequest } from "@/lib/api/client";
 import { clearSession, readSession } from "@/lib/session";
 
-export async function POST() {
+async function performLogout() {
   const session = await readSession();
 
   if (session) {
@@ -17,5 +18,18 @@ export async function POST() {
   }
 
   await clearSession();
+}
+
+export async function POST() {
+  await performLogout();
   return Response.json({ success: true });
+}
+
+export async function GET(request: Request) {
+  await performLogout();
+  const url = new URL(request.url);
+  const next = url.searchParams.get("next");
+  const safeNext =
+    next && next.startsWith("/") && !next.startsWith("//") ? next : "/login";
+  return NextResponse.redirect(new URL(safeNext, url.origin));
 }
