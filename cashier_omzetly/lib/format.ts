@@ -7,6 +7,22 @@ const currencyFormatter = new Intl.NumberFormat("id-ID", {
 const numberFormatter = new Intl.NumberFormat("id-ID", { maximumFractionDigits: 0 });
 const decimalFormatter = new Intl.NumberFormat("id-ID", { maximumFractionDigits: 2 });
 
+const compactCurrencyFormatter = new Intl.NumberFormat("id-ID", {
+  style: "currency",
+  currency: "IDR",
+  notation: "compact",
+  maximumFractionDigits: 1,
+});
+
+const compactNumberFormatter = new Intl.NumberFormat("id-ID", {
+  notation: "compact",
+  maximumFractionDigits: 1,
+});
+
+const percentFormatter = new Intl.NumberFormat("id-ID", {
+  maximumFractionDigits: 1,
+});
+
 const dateFormatter = new Intl.DateTimeFormat("id-ID", {
   day: "numeric",
   month: "short",
@@ -49,6 +65,22 @@ export function formatNumber(value: string | number | null | undefined): string 
 
 export function formatDecimal(value: string | number | null | undefined): string {
   return decimalFormatter.format(Number(value ?? 0));
+}
+
+export function formatCompactCurrency(
+  value: string | number | null | undefined,
+): string {
+  return compactCurrencyFormatter.format(Number(value ?? 0));
+}
+
+export function formatCompactNumber(
+  value: string | number | null | undefined,
+): string {
+  return compactNumberFormatter.format(Number(value ?? 0));
+}
+
+export function formatPercent(value: number): string {
+  return `${percentFormatter.format(value)}%`;
 }
 
 export function formatDate(value: string | Date): string {

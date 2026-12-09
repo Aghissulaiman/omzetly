@@ -7,6 +7,10 @@ export const metadata: Metadata = {
   title: "Konfirmasi Pembayaran",
 };
 
+// This route reads `searchParams` to resume a Midtrans checkout, so it cannot
+// be prerendered as a static shell.
+export const instant = false;
+
 export default async function RegisterSubscriptionFinishPage({
   searchParams,
 }: {

@@ -44,6 +44,10 @@ export type SaleRow = {
   discount_amount: string;
   tax_amount: string;
   total_amount: string;
+  branch_id?: string;
+  items_summary?: string;
+  item_count?: number;
+  payment_methods?: string;
 };
 
 export type LowStockRow = {

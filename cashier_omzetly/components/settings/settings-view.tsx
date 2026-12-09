@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
-import { ScanBarcode } from "lucide-react";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { Eye, Palette, ScanBarcode } from "lucide-react";
 import {
   Badge,
   Button,
@@ -26,6 +26,9 @@ import {
 } from "@/lib/api/subscription";
 import { initials, roleLabel } from "@/lib/format";
 
+// ============================================================
+// Types
+// ============================================================
 type SessionUser = {
   displayName: string;
   tenantName: string;
@@ -56,6 +59,11 @@ type TenantForm = {
   currency: string;
 };
 
+type ThemeValue = "light" | "dark" | "system";
+
+// ============================================================
+// Constants
+// ============================================================
 const BUSINESS_TYPES = [
   { value: "restaurant", label: "Restoran" },
   { value: "cafe", label: "Kafe / Coffee shop" },
@@ -78,6 +86,14 @@ const CURRENCIES = [
   { value: "MYR", label: "MYR — Ringgit" },
 ];
 
+const THEME_OPTIONS: { value: ThemeValue; label: string }[] = [
+  { value: "light", label: "Terang" },
+  { value: "dark", label: "Gelap" },
+  { value: "system", label: "Ikuti sistem" },
+];
+
+const THEME_STORAGE_KEY = "omzetly-theme";
+
 const emptyForm: TenantForm = {
   name: "",
   legalName: "",
@@ -86,6 +102,9 @@ const emptyForm: TenantForm = {
   currency: "IDR",
 };
 
+// ============================================================
+// Helpers
+// ============================================================
 function toForm(tenant: TenantRow): TenantForm {
   return {
     name: tenant.name ?? "",
@@ -94,6 +113,48 @@ function toForm(tenant: TenantRow): TenantForm {
     timezone: tenant.timezone ?? "Asia/Jakarta",
     currency: tenant.currency ?? "IDR",
   };
+}
+
+function readStoredTheme(): ThemeValue {
+  if (typeof window === "undefined") return "system";
+  try {
+    const v = window.localStorage.getItem(THEME_STORAGE_KEY);
+    return v === "light" || v === "dark" || v === "system" ? v : "system";
+  } catch {
+    return "system";
+  }
+}
+
+function applyTheme(value: ThemeValue) {
+  if (typeof document === "undefined") return;
+  const resolved =
+    value === "system"
+      ? window.matchMedia("(prefers-color-scheme: dark)").matches
+        ? "dark"
+        : "light"
+      : value;
+  document.documentElement.classList.toggle("dark", resolved === "dark");
+  document.documentElement.dataset.theme = resolved;
+}
+
+function persistTheme(value: ThemeValue) {
+  try {
+    window.localStorage.setItem(THEME_STORAGE_KEY, value);
+  } catch {
+    /* ignore quota / private mode */
+  }
+  applyTheme(value);
+}
+
+// ============================================================
+// Small building blocks
+// ============================================================
+function SectionHeading({ children }: { children: ReactNode }) {
+  return (
+    <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-brand-600">
+      {children}
+    </p>
+  );
 }
 
 function AccountCard({
@@ -153,6 +214,9 @@ function AccountCard({
   );
 }
 
+// ============================================================
+// SettingsView
+// ============================================================
 export function SettingsView() {
   const [session, setSession] = useState<SessionState>({ status: "loading" });
   const [subscription, setSubscription] = useState<CurrentSubscription | null>(
@@ -168,11 +232,17 @@ export function SettingsView() {
     message: string;
   } | null>(null);
   const [barcodeEnabled, setBarcodeEnabled] = useState(false);
+  const [theme, setTheme] = useState<ThemeValue>("system");
 
+  // Preferensi lokal (barcode + tema) — hanya dijalankan di client.
   useEffect(() => {
     setBarcodeEnabled(getCashierBarcodeEnabled());
+    const initialTheme = readStoredTheme();
+    setTheme(initialTheme);
+    applyTheme(initialTheme);
   }, []);
 
+  // Sesi user.
   useEffect(() => {
     let active = true;
 
@@ -204,8 +274,10 @@ export function SettingsView() {
     };
   }, []);
 
+  // Langganan (informational).
   useEffect(() => {
     let active = true;
+
     async function loadSubscription() {
       try {
         const current = await subscriptionApi<CurrentSubscription>(
@@ -213,15 +285,17 @@ export function SettingsView() {
         );
         if (active) setSubscription(current);
       } catch {
-        // Subscription badge is informational; keep settings usable if it fails.
+        // Badge langganan bersifat informatif; biarkan halaman tetap bisa dipakai.
       }
     }
+
     void loadSubscription();
     return () => {
       active = false;
     };
   }, []);
 
+  // Profil tenant.
   useEffect(() => {
     let active = true;
 
@@ -250,6 +324,11 @@ export function SettingsView() {
   function update<K extends keyof TenantForm>(key: K, value: TenantForm[K]) {
     setForm((current) => ({ ...current, [key]: value }));
     setNotice(null);
+  }
+
+  function handleThemeChange(next: ThemeValue) {
+    setTheme(next);
+    persistTheme(next);
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -291,14 +370,16 @@ export function SettingsView() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-5xl space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-950">
-            Pengaturan
+    <div className="mx-auto w-full max-w-6xl space-y-6">
+      {/* ==================== HEADER ==================== */}
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div className="min-w-0">
+          <SectionHeading>Pengaturan</SectionHeading>
+          <h1 className="mt-1 text-2xl font-bold tracking-tight text-slate-950 sm:text-3xl">
+            Akun &amp; Usaha
           </h1>
           <p className="mt-1 text-sm text-slate-500">
-            Kelola akun dan informasi usaha Anda di satu tempat.
+            Kelola profil akun, preferensi kasir, dan informasi usaha Anda.
           </p>
         </div>
         <ButtonLink href="/home" variant="secondary" size="sm">
@@ -306,230 +387,333 @@ export function SettingsView() {
         </ButtonLink>
       </div>
 
-      {session.status === "authenticated" ? (
-        <AccountCard user={session.user} subscription={subscription} />
-      ) : (
-        <Card>
-          <CardContent>
-            <p className="text-sm text-slate-500">
-              {session.status === "loading"
-                ? "Memuat profil akun..."
-                : "Belum masuk."}
-            </p>
-          </CardContent>
-        </Card>
-      )}
+      {/* ==================== GRID ==================== */}
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
+        {/* ---------- MAIN COLUMN ---------- */}
+        <div className="space-y-6">
+          {session.status === "authenticated" ? (
+            <AccountCard user={session.user} subscription={subscription} />
+          ) : (
+            <Card>
+              <CardContent>
+                <p className="text-sm text-slate-500">
+                  {session.status === "loading"
+                    ? "Memuat profil akun..."
+                    : "Belum masuk."}
+                </p>
+              </CardContent>
+            </Card>
+          )}
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <ScanBarcode className="h-4 w-4 text-slate-500" />
-            Pengaturan Kasir
-          </CardTitle>
-          <CardDescription>
-            Atur fitur yang tampil di halaman kasir.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <div className="flex items-center justify-between gap-4 rounded-xl border border-slate-200 bg-slate-50/60 px-4 py-3">
-            <div>
-              <p className="text-sm font-medium text-slate-900">
-                Scan barcode produk
-              </p>
-              <p className="mt-1 text-xs leading-5 text-slate-500">
-                Jika aktif, fitur scan/input barcode muncul di halaman Kasir
-                untuk menambah produk cepat. Jika nonaktif, tampilan kembali ke
-                daftar produk biasa.
-              </p>
-            </div>
-            <button
-              type="button"
-              role="switch"
-              aria-checked={barcodeEnabled}
-              onClick={() => {
-                const next = !barcodeEnabled;
-                setBarcodeEnabled(next);
-                setCashierBarcodeEnabled(next);
-              }}
-              className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition ${barcodeEnabled ? "bg-brand-600" : "bg-slate-300"}`}
-            >
-              <span
-                className={`inline-block h-5 w-5 transform rounded-full bg-white shadow transition ${barcodeEnabled ? "translate-x-6" : "translate-x-1"}`}
-              />
-            </button>
-          </div>
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader>
-          <CardTitle>Informasi usaha</CardTitle>
-          <CardDescription>
-            Data ini dipakai pada struk dan preferensi mata uang.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <form onSubmit={handleSubmit} className="space-y-5">
-            {loadingTenant ? (
-              <p className="text-sm text-slate-500">Memuat data usaha...</p>
-            ) : (
-              <>
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <div className="space-y-1.5">
-                    <Label htmlFor="cashier-tenant-name">Nama usaha</Label>
-                    <Input
-                      id="cashier-tenant-name"
-                      value={form.name}
-                      onChange={(event) => update("name", event.target.value)}
-                      placeholder="Contoh: Kopi Omzetly"
-                      required
-                      minLength={2}
-                      maxLength={120}
-                    />
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label htmlFor="cashier-tenant-legal">
-                      Nama legal (opsional)
-                    </Label>
-                    <Input
-                      id="cashier-tenant-legal"
-                      value={form.legalName}
-                      onChange={(event) =>
-                        update("legalName", event.target.value)
-                      }
-                      placeholder="PT / CV / usaha perorangan"
-                      maxLength={160}
-                    />
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label htmlFor="cashier-tenant-type">Jenis usaha</Label>
-                    <Select
-                      id="cashier-tenant-type"
-                      value={form.businessType}
-                      onChange={(event) =>
-                        update("businessType", event.target.value)
-                      }
-                    >
-                      <option value="">Pilih jenis usaha</option>
-                      {BUSINESS_TYPES.map((option) => (
-                        <option key={option.value} value={option.value}>
-                          {option.label}
-                        </option>
-                      ))}
-                    </Select>
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label htmlFor="cashier-tenant-timezone">Zona waktu</Label>
-                    <Select
-                      id="cashier-tenant-timezone"
-                      value={form.timezone}
-                      onChange={(event) =>
-                        update("timezone", event.target.value)
-                      }
-                    >
-                      {TIMEZONES.map((option) => (
-                        <option key={option.value} value={option.value}>
-                          {option.label}
-                        </option>
-                      ))}
-                    </Select>
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label htmlFor="cashier-tenant-currency">Mata uang</Label>
-                    <Select
-                      id="cashier-tenant-currency"
-                      value={form.currency}
-                      onChange={(event) =>
-                        update("currency", event.target.value)
-                      }
-                    >
-                      {CURRENCIES.map((option) => (
-                        <option key={option.value} value={option.value}>
-                          {option.label}
-                        </option>
-                      ))}
-                    </Select>
-                  </div>
+          {/* ---------- TEMA (dropdown) ---------- */}
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Palette className="h-4 w-4 text-slate-500" />
+                Tema tampilan
+              </CardTitle>
+              <CardDescription>
+                Pilih tampilan terang, gelap, atau mengikuti pengaturan
+                perangkat.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-slate-200 bg-slate-50/60 px-4 py-3">
+                <div className="min-w-0">
+                  <p className="text-sm font-medium text-slate-900">
+                    Mode tema
+                  </p>
+                  <p className="mt-1 text-xs leading-5 text-slate-500">
+                    Berlaku di seluruh aplikasi kasir.
+                  </p>
                 </div>
-
-                {tenant?.id ? (
-                  <p className="rounded-xl bg-slate-50 px-3 py-2 font-mono text-[11px] text-slate-400">
-                    ID usaha: {tenant.id}
-                  </p>
-                ) : null}
-
-                {error ? (
-                  <p className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">
-                    {error}
-                  </p>
-                ) : null}
-
-                {notice ? (
-                  <p
-                    className={
-                      notice.tone === "success"
-                        ? "rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-700"
-                        : "rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-700"
+                <div className="w-full sm:w-56">
+                  <Select
+                    aria-label="Pilih tema tampilan"
+                    value={theme}
+                    onChange={(event) =>
+                      handleThemeChange(event.target.value as ThemeValue)
                     }
                   >
-                    {notice.message}
-                  </p>
-                ) : null}
-
-                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4">
-                  <p className="text-xs text-slate-500">
-                    Perubahan langsung tersimpan ke server.
-                  </p>
-                  <Button type="submit" disabled={saving}>
-                    {saving ? "Menyimpan..." : "Simpan pengaturan"}
-                  </Button>
+                    {THEME_OPTIONS.map((option) => (
+                      <option key={option.value} value={option.value}>
+                        {option.label}
+                      </option>
+                    ))}
+                  </Select>
                 </div>
-              </>
-            )}
-          </form>
-        </CardContent>
-      </Card>
+              </div>
+            </CardContent>
+          </Card>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Tautan cepat</CardTitle>
-          <CardDescription>
-            Akses cepat ke halaman yang sering dipakai kasir.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <ButtonLink
-              href="/home"
-              variant="secondary"
-              className="justify-start"
-            >
-              POS / Kasir
-            </ButtonLink>
-            <ButtonLink
-              href="/sales"
-              variant="secondary"
-              className="justify-start"
-            >
-              Riwayat penjualan
-            </ButtonLink>
-            <ButtonLink
-              href="/products"
-              variant="secondary"
-              className="justify-start"
-            >
-              Produk
-            </ButtonLink>
-            <ButtonLink
-              href="/stock"
-              variant="secondary"
-              className="justify-start"
-            >
-              Bahan &amp; stok
-            </ButtonLink>
-          </div>
-        </CardContent>
-      </Card>
+          {/* ---------- PENGATURAN KASIR ---------- */}
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <ScanBarcode className="h-4 w-4 text-slate-500" />
+                Pengaturan Kasir
+              </CardTitle>
+              <CardDescription>
+                Atur fitur yang tampil di halaman kasir.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="flex items-center justify-between gap-4 rounded-xl border border-slate-200 bg-slate-50/60 px-4 py-3">
+                <div className="min-w-0">
+                  <p className="text-sm font-medium text-slate-900">
+                    Scan barcode produk
+                  </p>
+                  <p className="mt-1 text-xs leading-5 text-slate-500">
+                    Jika aktif, fitur scan/input barcode muncul di halaman Kasir
+                    untuk menambah produk cepat. Jika nonaktif, tampilan kembali
+                    ke daftar produk biasa.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={barcodeEnabled}
+                  onClick={() => {
+                    const next = !barcodeEnabled;
+                    setBarcodeEnabled(next);
+                    setCashierBarcodeEnabled(next);
+                  }}
+                  className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition shadow-inner focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 ${
+                    barcodeEnabled ? "bg-brand-600" : "bg-slate-300"
+                  }`}
+                >
+                  <span
+                    className={`inline-block h-5 w-5 transform rounded-full bg-white shadow transition ${
+                      barcodeEnabled ? "translate-x-6" : "translate-x-1"
+                    }`}
+                  />
+                </button>
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* ---------- INFORMASI USAHA ---------- */}
+          <Card>
+            <CardHeader>
+              <CardTitle>Informasi usaha</CardTitle>
+              <CardDescription>
+                Data ini dipakai pada struk dan preferensi mata uang.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <form onSubmit={handleSubmit} className="space-y-5">
+                {loadingTenant ? (
+                  <p className="text-sm text-slate-500">Memuat data usaha...</p>
+                ) : (
+                  <>
+                    <div className="grid gap-4 sm:grid-cols-2">
+                      <div className="space-y-1.5">
+                        <Label htmlFor="cashier-tenant-name">Nama usaha</Label>
+                        <Input
+                          id="cashier-tenant-name"
+                          value={form.name}
+                          onChange={(event) =>
+                            update("name", event.target.value)
+                          }
+                          placeholder="Contoh: Kopi Omzetly"
+                          required
+                          minLength={2}
+                          maxLength={120}
+                        />
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label htmlFor="cashier-tenant-legal">
+                          Nama legal (opsional)
+                        </Label>
+                        <Input
+                          id="cashier-tenant-legal"
+                          value={form.legalName}
+                          onChange={(event) =>
+                            update("legalName", event.target.value)
+                          }
+                          placeholder="PT / CV / usaha perorangan"
+                          maxLength={160}
+                        />
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label htmlFor="cashier-tenant-type">Jenis usaha</Label>
+                        <Select
+                          id="cashier-tenant-type"
+                          value={form.businessType}
+                          onChange={(event) =>
+                            update("businessType", event.target.value)
+                          }
+                        >
+                          <option value="">Pilih jenis usaha</option>
+                          {BUSINESS_TYPES.map((option) => (
+                            <option key={option.value} value={option.value}>
+                              {option.label}
+                            </option>
+                          ))}
+                        </Select>
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label htmlFor="cashier-tenant-timezone">
+                          Zona waktu
+                        </Label>
+                        <Select
+                          id="cashier-tenant-timezone"
+                          value={form.timezone}
+                          onChange={(event) =>
+                            update("timezone", event.target.value)
+                          }
+                        >
+                          {TIMEZONES.map((option) => (
+                            <option key={option.value} value={option.value}>
+                              {option.label}
+                            </option>
+                          ))}
+                        </Select>
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label htmlFor="cashier-tenant-currency">
+                          Mata uang
+                        </Label>
+                        <Select
+                          id="cashier-tenant-currency"
+                          value={form.currency}
+                          onChange={(event) =>
+                            update("currency", event.target.value)
+                          }
+                        >
+                          {CURRENCIES.map((option) => (
+                            <option key={option.value} value={option.value}>
+                              {option.label}
+                            </option>
+                          ))}
+                        </Select>
+                      </div>
+                    </div>
+
+                    {tenant?.id ? (
+                      <p className="rounded-xl bg-slate-50 px-3 py-2 font-mono text-[11px] text-slate-400">
+                        ID usaha: {tenant.id}
+                      </p>
+                    ) : null}
+
+                    {error ? (
+                      <p className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">
+                        {error}
+                      </p>
+                    ) : null}
+
+                    {notice ? (
+                      <p
+                        className={
+                          notice.tone === "success"
+                            ? "rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-700"
+                            : "rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-700"
+                        }
+                      >
+                        {notice.message}
+                      </p>
+                    ) : null}
+
+                    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4">
+                      <p className="text-xs text-slate-500">
+                        Perubahan langsung tersimpan ke server.
+                      </p>
+                      <Button type="submit" disabled={saving}>
+                        {saving ? "Menyimpan..." : "Simpan pengaturan"}
+                      </Button>
+                    </div>
+                  </>
+                )}
+              </form>
+            </CardContent>
+          </Card>
+        </div>
+
+        {/* ---------- ASIDE ---------- */}
+        <aside className="space-y-4 lg:sticky lg:top-6 lg:self-start">
+          <Card>
+            <CardHeader>
+              <CardTitle>Tautan cepat</CardTitle>
+              <CardDescription>
+                Akses cepat ke halaman yang sering dipakai.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="grid gap-2">
+                <ButtonLink
+                  href="/home"
+                  variant="secondary"
+                  className="justify-start"
+                >
+                  POS / Kasir
+                </ButtonLink>
+                <ButtonLink
+                  href="/sales"
+                  variant="secondary"
+                  className="justify-start"
+                >
+                  Riwayat penjualan
+                </ButtonLink>
+                <ButtonLink
+                  href="/products"
+                  variant="secondary"
+                  className="justify-start"
+                >
+                  Produk
+                </ButtonLink>
+                <ButtonLink
+                  href="/stock"
+                  variant="secondary"
+                  className="justify-start"
+                >
+                  Bahan &amp; stok
+                </ButtonLink>
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Eye className="h-4 w-4 text-slate-500" />
+                Ringkasan
+              </CardTitle>
+              <CardDescription>
+                Data yang ditampilkan mengikuti sesi aktif.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <dl className="space-y-2 text-xs">
+                <div className="flex items-center justify-between gap-3">
+                  <dt className="text-slate-500">Tenant</dt>
+                  <dd className="truncate font-medium text-slate-900">
+                    {tenant?.name ?? "—"}
+                  </dd>
+                </div>
+                <div className="flex items-center justify-between gap-3">
+                  <dt className="text-slate-500">Mata uang</dt>
+                  <dd className="font-medium text-slate-900">
+                    {form.currency}
+                  </dd>
+                </div>
+                <div className="flex items-center justify-between gap-3">
+                  <dt className="text-slate-500">Zona waktu</dt>
+                  <dd className="font-medium text-slate-900">
+                    {form.timezone}
+                  </dd>
+                </div>
+                <div className="flex items-center justify-between gap-3">
+                  <dt className="text-slate-500">Tema</dt>
+                  <dd className="font-medium text-slate-900">
+                    {THEME_OPTIONS.find((o) => o.value === theme)?.label ??
+                      "Ikuti sistem"}
+                  </dd>
+                </div>
+              </dl>
+            </CardContent>
+          </Card>
+        </aside>
+      </div>
     </div>
   );
 }

@@ -16,8 +16,12 @@ import {
   Skeleton,
 } from "@/components/ui";
 import { apiGet } from "@/lib/api/browser";
+import { RevenueTrend } from "@/components/homepage/revenue-trend";
+import { TopProducts } from "@/components/homepage/top-products";
+import { formatRangeLabel } from "@/lib/date-range";
 import { errorMessage } from "@/lib/errors";
 import { formatCurrency, formatDate, formatDecimal, formatNumber } from "@/lib/format";
+import { buildTrendPoints } from "@/lib/trend";
 import { useInitialLoad } from "@/lib/use-initial-load";
 
 type Branch = { id: string; name: string };
@@ -148,6 +152,16 @@ export default function ReportsPage() {
     [valuation],
   );
 
+  const rangeLabel = useMemo(
+    () => formatRangeLabel(fromDate, toDate),
+    [fromDate, toDate],
+  );
+
+  const trendPoints = useMemo(
+    () => buildTrendPoints(daily, fromDate, toDate),
+    [daily, fromDate, toDate],
+  );
+
   function exportCsv() {
     const header = ["Tanggal", "Cabang", "Transaksi", "Penjualan kotor", "Diskon", "Net", "Pengeluaran", "Waste"];
     const lines = daily.map((row) => [
@@ -275,6 +289,8 @@ export default function ReportsPage() {
         </Card>
       </div>
 
+      <RevenueTrend points={trendPoints} rangeLabel={rangeLabel} />
+
       <div className="grid gap-4 xl:grid-cols-[1.35fr_0.65fr]">
         <Card>
           <CardHeader>
@@ -326,26 +342,7 @@ export default function ReportsPage() {
         </Card>
 
         <div className="space-y-4">
-          <Card>
-            <CardHeader><CardTitle>Produk terlaris</CardTitle></CardHeader>
-            <CardContent className="space-y-3">
-              {topProducts.length === 0 ? (
-                <p className="text-sm text-slate-500">Belum ada penjualan pada rentang ini.</p>
-              ) : (
-                topProducts.map((product, index) => (
-                  <div key={`${product.product_id}-${index}`} className="flex items-center justify-between gap-3">
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-medium text-slate-900">
-                        {index + 1}. {product.product_name_snapshot}
-                      </p>
-                      <p className="text-xs text-slate-500">{formatNumber(product.units_sold)} terjual</p>
-                    </div>
-                    <p className="text-sm font-semibold text-slate-900">{formatCurrency(product.net_sales)}</p>
-                  </div>
-                ))
-              )}
-            </CardContent>
-          </Card>
+          <TopProducts rows={topProducts} rangeLabel={rangeLabel} />
 
           <Card>
             <CardHeader><CardTitle>Stok menipis</CardTitle></CardHeader>

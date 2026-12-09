@@ -2,9 +2,17 @@
 
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from "react";
-import { CalendarRange, FileSpreadsheet, Upload } from "lucide-react";
+import { CalendarRange, Download, Upload } from "lucide-react";
 import { Button, Card, CardContent, Input } from "@/components/ui";
 import { apiList, apiRequest, proxyPath } from "@/lib/api/proxy";
+import {
+  buildTemplateMatrix,
+  downloadCsv,
+  normalizeHeader,
+  parseCsv,
+  TEMPLATE_EXAMPLE_MARKER,
+  templateFilename,
+} from "@/lib/csv";
 import type { ResourceConfig, ResourceField } from "@/lib/modules/types";
 import { ModuleHeader } from "./module-header";
 import { ResourceForm, type FormValues } from "./resource-form";
@@ -215,48 +223,6 @@ function detectDateKey(config: ResourceConfig): string | null {
   return null;
 }
 
-function parseCsv(text: string): string[][] {
-  const rows: string[][] = [];
-  let row: string[] = [];
-  let cur = "";
-  let inQuotes = false;
-  const src = text.replace(/\r\n/g, "\n").replace(/\r/g, "\n");
-  for (let i = 0; i < src.length; i++) {
-    const ch = src[i];
-    if (inQuotes) {
-      if (ch === '"' && src[i + 1] === '"') {
-        cur += '"';
-        i++;
-      } else if (ch === '"') {
-        inQuotes = false;
-      } else {
-        cur += ch;
-      }
-    } else if (ch === '"') {
-      inQuotes = true;
-    } else if (ch === ",") {
-      row.push(cur.trim());
-      cur = "";
-    } else if (ch === "\n") {
-      row.push(cur.trim());
-      rows.push(row);
-      row = [];
-      cur = "";
-    } else {
-      cur += ch;
-    }
-  }
-  if (cur.length > 0 || row.length > 0) {
-    row.push(cur.trim());
-    rows.push(row);
-  }
-  return rows.filter((r) => r.some((cell) => cell !== ""));
-}
-
-function normalizeHeader(header: string): string {
-  return header.trim().toLowerCase().replace(/[\s\-]+/g, "_");
-}
-
 function coerceImportValue(field: ResourceField, raw: string): string | boolean {
   if (field.type === "boolean") {
     const v = raw.trim().toLowerCase();
@@ -435,6 +401,14 @@ export function ResourceManager({
     }
   }
 
+  function handleDownloadTemplate() {
+    downloadCsv(templateFilename(config), buildTemplateMatrix(config));
+    setError(null);
+    setNotice(
+      `Template ${config.label.toLowerCase()} diunduh. Isi satu baris per data, lalu import kembali file CSV tersebut.`,
+    );
+  }
+
   async function handleImportFile(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
     event.target.value = "";
@@ -471,9 +445,17 @@ export function ResourceManager({
 
       let success = 0;
       let failed = 0;
+      let firstFailure: string | null = null;
       for (let i = 1; i < matrix.length; i++) {
         const rawRow = matrix[i];
         if (!rawRow.some((cell) => cell.trim() !== "")) continue;
+        // The generated template marks its example row so it is skipped
+        // automatically even if the user leaves it in the file.
+        if (
+          (rawRow[0] ?? "").trim().toLowerCase() === TEMPLATE_EXAMPLE_MARKER
+        ) {
+          continue;
+        }
         const rowValues: FormValues = { ...defaultValues(config.fields) };
         for (const { index, field } of mappedIndexes) {
           const cell = rawRow[index] ?? "";
@@ -488,14 +470,18 @@ export function ResourceManager({
             body: JSON.stringify(payload),
           });
           success++;
-        } catch {
+        } catch (cause) {
           failed++;
+          firstFailure ??=
+            cause instanceof Error ? cause.message : "Sebagian baris tidak valid.";
         }
       }
 
       await load(1, search, dateFrom, dateTo);
       router.refresh();
-      setNotice(`Import selesai: ${success} berhasil${failed ? `, ${failed} gagal` : ""}.`);
+      setNotice(
+        `Import selesai: ${success} berhasil${failed ? `, ${failed} gagal. ${firstFailure ?? ""}` : ""}.`,
+      );
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Gagal import file.");
     } finally {
@@ -566,7 +552,7 @@ export function ResourceManager({
                 {hasDateFilter ? <><CalendarRange className="h-4 w-4" /> Terapkan</> : "Cari"}
               </Button>
             </form>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               {(search || dateFrom || dateTo) ? (
                 <Button
                   type="button"
@@ -590,7 +576,7 @@ export function ResourceManager({
                   <input
                     ref={fileInputRef}
                     type="file"
-                    accept=".csv"
+                    accept=".csv,text/csv"
                     className="hidden"
                     onChange={(event) => void handleImportFile(event)}
                   />
@@ -601,8 +587,17 @@ export function ResourceManager({
                     onClick={() => fileInputRef.current?.click()}
                     disabled={importing}
                   >
-                    <FileSpreadsheet className="h-4 w-4" />
-                    {importing ? "Mengimpor." : "Import Excel (CSV)"}
+                    <Upload className="h-4 w-4" />
+                    {importing ? "Mengimpor..." : "Import CSV"}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    onClick={handleDownloadTemplate}
+                  >
+                    <Download className="h-4 w-4" />
+                    Template CSV
                   </Button>
                 </>
               ) : null}
@@ -622,6 +617,15 @@ export function ResourceManager({
               ) : null}
             </div>
           </div>
+
+          {config.supports.create ? (
+            <p className="text-xs text-slate-500">
+              Gunakan <span className="font-semibold text-slate-600">Template CSV</span>{" "}
+              agar nama kolom sesuai. Baris contoh bertanda # diabaikan saat
+              import. Kolom relasi diisi ID data terkait dan kolom JSON diisi
+              format JSON yang valid.
+            </p>
+          ) : null}
 
           {hasDateFilter && (dateFrom || dateTo) ? (
             <p className="text-xs text-slate-500">

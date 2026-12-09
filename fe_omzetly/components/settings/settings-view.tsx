@@ -16,6 +16,7 @@ import {
 } from "@/components/ui";
 import { redirectToLogin } from "@/lib/api/proxy";
 import { initials, roleLabel } from "@/lib/format";
+import { ThemeSettings } from "./theme-settings";
 
 type SessionUser = {
   displayName: string;
@@ -282,6 +283,8 @@ export function SettingsView() {
           </CardContent>
         </Card>
       )}
+
+      <ThemeSettings />
 
       <Card>
         <CardHeader>

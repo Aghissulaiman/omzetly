@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   BarChart3,
   Boxes,
@@ -21,11 +21,22 @@ import {
   X,
 } from "lucide-react";
 import { cn } from "@/lib/cn";
-import { isGroupActive, isItemActive, navGroups, type NavGroup } from "./nav-config";
+import {
+  filterNavGroups,
+  isGroupActive,
+  isItemActive,
+  navGroups,
+  type NavGroup,
+  type PlanCode,
+  type TenantRole,
+} from "./nav-config";
 
 const noScrollbar =
   "[scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden";
 
+// ============================================================
+// GroupIcon
+// ============================================================
 function GroupIcon({ id, className }: { id: string; className?: string }) {
   const iconProps = {
     className: cn("h-4 w-4", className),
@@ -57,6 +68,9 @@ function GroupIcon({ id, className }: { id: string; className?: string }) {
   }
 }
 
+// ============================================================
+// NavGroupItem
+// ============================================================
 function NavGroupItem({
   group,
   pathname,
@@ -90,7 +104,10 @@ function NavGroupItem({
   const updateFlyoutPosition = () => {
     const rect = buttonRef.current?.getBoundingClientRect();
     if (!rect) return;
-    const estimatedHeight = Math.min(group.items.length * 40 + 56, window.innerHeight * 0.75);
+    const estimatedHeight = Math.min(
+      group.items.length * 40 + 56,
+      window.innerHeight * 0.75,
+    );
     const clampedTop = Math.min(
       Math.max(rect.top, 12),
       Math.max(12, window.innerHeight - estimatedHeight - 12),
@@ -154,7 +171,9 @@ function NavGroupItem({
             )}
           >
             <div className="flex items-center justify-between px-3 py-1.5">
-              <span className="text-xs font-semibold text-slate-900">{group.title}</span>
+              <span className="text-xs font-semibold text-slate-900">
+                {group.title}
+              </span>
               <span className="rounded-md bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-slate-500">
                 {group.items.length}
               </span>
@@ -216,7 +235,9 @@ function NavGroupItem({
         <span
           className={cn(
             "flex h-8 w-8 shrink-0 items-center justify-center rounded-lg",
-            active ? "bg-brand-100 text-brand-700" : "bg-slate-100 text-slate-500",
+            active
+              ? "bg-brand-100 text-brand-700"
+              : "bg-slate-100 text-slate-500",
           )}
         >
           <GroupIcon id={group.id} />
@@ -268,12 +289,19 @@ function NavGroupItem({
   );
 }
 
+// ============================================================
+// SidebarNav — di sini filtering paket + role terjadi
+// ============================================================
 function SidebarNav({
   collapsed = false,
   onNavigate,
+  planCode = "advance",
+  role = "owner",
 }: {
   collapsed?: boolean;
   onNavigate?: () => void;
+  planCode?: PlanCode;
+  role?: TenantRole;
 }) {
   const pathname = usePathname();
   const [hoveredGroupId, setHoveredGroupId] = useState<string | null>(null);
@@ -281,6 +309,11 @@ function SidebarNav({
     utama: true,
     kasir: true,
   }));
+
+  const visibleGroups = useMemo(
+    () => filterNavGroups(navGroups, { planCode, role }),
+    [planCode, role],
+  );
 
   function toggle(id: string, current: boolean) {
     setOpenGroups((prev) => ({ ...prev, [id]: !current }));
@@ -300,7 +333,7 @@ function SidebarNav({
           Menu
         </p>
       )}
-      {navGroups.map((group) => (
+      {visibleGroups.map((group) => (
         <NavGroupItem
           key={group.id}
           group={group}
@@ -322,6 +355,9 @@ function SidebarNav({
   );
 }
 
+// ============================================================
+// SidebarBrand
+// ============================================================
 function SidebarBrand({ collapsed = false }: { collapsed?: boolean }) {
   return (
     <div
@@ -335,7 +371,9 @@ function SidebarBrand({ collapsed = false }: { collapsed?: boolean }) {
       </span>
       {!collapsed && (
         <div className="min-w-0">
-          <p className="text-sm font-bold tracking-tight text-slate-950">Omzetly</p>
+          <p className="text-sm font-bold tracking-tight text-slate-950">
+            Omzetly
+          </p>
           <p className="truncate text-xs text-slate-500">Kasir</p>
         </div>
       )}
@@ -343,6 +381,9 @@ function SidebarBrand({ collapsed = false }: { collapsed?: boolean }) {
   );
 }
 
+// ============================================================
+// SidebarFooter
+// ============================================================
 function SidebarFooter({ collapsed = false }: { collapsed?: boolean }) {
   if (collapsed) {
     return (
@@ -351,7 +392,11 @@ function SidebarFooter({ collapsed = false }: { collapsed?: boolean }) {
           title="Arahkan kursor ke ikon untuk melihat submenu"
           className="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-100 text-slate-500"
         >
-          <HelpCircle className="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
+          <HelpCircle
+            className="h-4 w-4"
+            strokeWidth={1.8}
+            aria-hidden="true"
+          />
         </span>
       </div>
     );
@@ -370,7 +415,16 @@ function SidebarFooter({ collapsed = false }: { collapsed?: boolean }) {
   );
 }
 
-export function Sidebar() {
+// ============================================================
+// Sidebar (desktop)
+// ============================================================
+export function Sidebar({
+  planCode = "advance",
+  role = "owner",
+}: {
+  planCode?: PlanCode;
+  role?: TenantRole;
+}) {
   const [collapsed, setCollapsed] = useState(false);
 
   return (
@@ -407,18 +461,30 @@ export function Sidebar() {
       </div>
 
       <div className="border-t border-slate-100" />
-      <SidebarNav key={collapsed ? "collapsed" : "expanded"} collapsed={collapsed} />
+      <SidebarNav
+        key={collapsed ? "collapsed" : "expanded"}
+        collapsed={collapsed}
+        planCode={planCode}
+        role={role}
+      />
       <SidebarFooter collapsed={collapsed} />
     </aside>
   );
 }
 
+// ============================================================
+// MobileSidebar
+// ============================================================
 export function MobileSidebar({
   open,
   onClose,
+  planCode = "advance",
+  role = "owner",
 }: {
   open: boolean;
   onClose: () => void;
+  planCode?: PlanCode;
+  role?: TenantRole;
 }) {
   const pathname = usePathname();
 
@@ -458,7 +524,7 @@ export function MobileSidebar({
           </button>
         </div>
         <div className="border-t border-slate-100" />
-        <SidebarNav onNavigate={onClose} />
+        <SidebarNav onNavigate={onClose} planCode={planCode} role={role} />
         <SidebarFooter />
       </aside>
     </div>

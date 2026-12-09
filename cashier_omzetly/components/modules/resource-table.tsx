@@ -1,4 +1,5 @@
 import { Badge, EmptyState, LayersIcon } from "@/components/ui";
+import { Eye, Pencil, Trash2 } from "lucide-react";
 import { formatCurrency, formatDateTime } from "@/lib/format";
 import type { ResourceColumn } from "@/lib/modules/types";
 
@@ -83,6 +84,10 @@ function valueAt(row: Row, key: string): unknown {
 
 type RelationOptions = Record<string, Array<{ value: string; label: string }>>;
 
+// Tap highlight & outline reset — dipakai inline style agar tidak
+// tergantung ekstensi/aplikasi global CSS.
+const noTap = { WebkitTapHighlightColor: "transparent" } as const;
+
 function Cell({
   row,
   column,
@@ -98,18 +103,26 @@ function Cell({
   }
 
   const relationLabel = column.relationPath
-    ? relations[column.relationPath]?.find((option) => option.value === String(raw))?.label
+    ? relations[column.relationPath]?.find(
+        (option) => option.value === String(raw),
+      )?.label
     : undefined;
   const display = relationLabel ?? String(raw);
 
   switch (column.format) {
     case "currency":
-      return <span className="font-medium tabular-nums">{formatCurrency(display)}</span>;
+      return (
+        <span className="font-medium tabular-nums">
+          {formatCurrency(display)}
+        </span>
+      );
     case "date":
       return <span className="tabular-nums">{formatDateTime(display)}</span>;
     case "badge":
       return (
-        <Badge tone="neutral">{valueLabels[display.toLowerCase()] ?? display}</Badge>
+        <Badge tone="neutral">
+          {valueLabels[display.toLowerCase()] ?? display}
+        </Badge>
       );
     case "mono":
       return (
@@ -120,20 +133,59 @@ function Cell({
   }
 }
 
+// ------------------------------------------------------------
+// Icon button untuk kolom Aksi
+// ------------------------------------------------------------
+function IconActionButton({
+  label,
+  onClick,
+  tone = "neutral",
+  children,
+}: {
+  label: string;
+  onClick?: () => void;
+  tone?: "neutral" | "danger";
+  children: React.ReactNode;
+}) {
+  const base =
+    "inline-flex h-8 w-8 items-center justify-center rounded-lg transition-colors outline-none focus:outline-none focus-visible:outline-none";
+  const toneClass =
+    tone === "danger"
+      ? "text-rose-600 hover:bg-rose-50 hover:text-rose-700"
+      : "text-slate-500 hover:bg-slate-100 hover:text-slate-900";
+
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      title={label}
+      aria-label={label}
+      style={noTap}
+      className={`${base} ${toneClass}`}
+    >
+      {children}
+    </button>
+  );
+}
+
 export function ResourceTable({
   rows,
   columns,
   relations = {},
+  onView,
   onEdit,
   onDelete,
+  canView,
   canEdit,
   canDelete,
 }: {
   rows: Row[];
   columns: ResourceColumn[];
   relations?: RelationOptions;
+  onView?: (row: Row) => void;
   onEdit?: (row: Row) => void;
   onDelete?: (row: Row) => void;
+  canView?: boolean;
   canEdit?: boolean;
   canDelete?: boolean;
 }) {
@@ -147,51 +199,88 @@ export function ResourceTable({
     );
   }
 
-  const showActions = Boolean(canEdit || canDelete);
+  const showView = Boolean(canView && onView);
+  const showEdit = Boolean(canEdit && onEdit);
+  const showDelete = Boolean(canDelete && onDelete);
+  const showActions = showView || showEdit || showDelete;
 
   return (
     <div className="overflow-x-auto">
-      <table className="w-full min-w-[720px] text-left text-sm">
+      <table
+        className="w-full min-w-[720px] border-separate border-spacing-0 text-left text-sm outline-none"
+        style={noTap}
+      >
         <thead>
-          <tr className="border-b border-slate-100 text-xs uppercase tracking-wider text-slate-500">
+          <tr className="text-xs uppercase tracking-wider text-slate-500">
             {columns.map((column) => (
-              <th key={column.key} className="whitespace-nowrap px-3 py-3 font-medium first:pl-0">
+              <th
+                key={column.key}
+                className="whitespace-nowrap border-b border-slate-100 px-3 py-3 text-left font-medium first:pl-0"
+              >
                 {column.label}
               </th>
             ))}
             {showActions ? (
-              <th className="px-3 py-3 text-right font-medium last:pr-0">Aksi</th>
+              <th className="w-24 border-b border-slate-100 px-3 py-3 text-right font-medium last:pr-0">
+                Aksi
+              </th>
             ) : null}
           </tr>
         </thead>
-        <tbody className="divide-y divide-slate-100">
+        <tbody>
           {(Array.isArray(rows) ? rows : []).map((row, index) => (
-            <tr key={String(row.id ?? index)} className="hover:bg-slate-50/60">
+            <tr
+              key={String(row.id ?? index)}
+              style={noTap}
+              className="outline-none focus:outline-none focus-visible:outline-none hover:bg-slate-50/60"
+            >
               {columns.map((column) => (
-                <td key={column.key} className="max-w-xs truncate px-3 py-3 first:pl-0">
+                <td
+                  key={column.key}
+                  className="max-w-xs truncate border-b border-slate-100 px-3 py-3 align-middle first:pl-0 outline-none focus:outline-none focus-visible:outline-none"
+                >
                   <Cell row={row} column={column} relations={relations} />
                 </td>
               ))}
               {showActions ? (
-                <td className="px-3 py-3 text-right last:pr-0">
-                  <div className="flex justify-end gap-2">
-                    {canEdit ? (
-                      <button
-                        type="button"
-                        onClick={() => onEdit?.(row)}
-                        className="rounded-lg px-2 py-1 text-xs font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-950"
+                <td className="border-b border-slate-100 px-3 py-3 text-right align-middle last:pr-0 outline-none focus:outline-none focus-visible:outline-none">
+                  <div className="flex justify-end gap-1">
+                    {showView ? (
+                      <IconActionButton
+                        label="Lihat detail"
+                        onClick={() => onView?.(row)}
                       >
-                        Ubah
-                      </button>
+                        <Eye
+                          className="h-4 w-4"
+                          strokeWidth={1.8}
+                          aria-hidden="true"
+                        />
+                      </IconActionButton>
                     ) : null}
-                    {canDelete ? (
-                      <button
-                        type="button"
-                        onClick={() => onDelete?.(row)}
-                        className="rounded-lg px-2 py-1 text-xs font-medium text-rose-600 hover:bg-rose-50"
+                    {showEdit ? (
+                      <IconActionButton
+                        label="Ubah"
+                        onClick={() => onEdit?.(row)}
                       >
-                        Hapus
-                      </button>
+                        <Pencil
+                          className="h-4 w-4"
+                          strokeWidth={1.8}
+                          aria-hidden="true"
+                        />
+                      </IconActionButton>
+                    ) : null}
+                    {showDelete ? (
+                      <IconActionButton
+                        label="Hapus"
+                        tone="danger"
+                        onClick={() => onDelete?.(row)}
+                      >
+                        <Trash2
+                          className="h-4 w-4"
+                          strokeWidth={1.8}
+                          aria-hidden="true"
+                        />
+                      </IconActionButton>
                     ) : null}
                   </div>
                 </td>
