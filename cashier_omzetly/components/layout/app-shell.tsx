@@ -1,6 +1,7 @@
 import { Suspense, type ReactNode } from "react";
 import { Skeleton } from "@/components/ui";
 import { AppShellFrame } from "./app-shell-frame";
+import type { PlanCode, TenantRole } from "./nav-config";
 import { SessionMenu } from "./session-menu";
 
 function SessionMenuFallback() {
@@ -13,9 +14,19 @@ function SessionMenuFallback() {
   );
 }
 
-export function AppShell({ children }: { children: ReactNode }) {
+export function AppShell({
+  children,
+  planCode,
+  role,
+}: {
+  children: ReactNode;
+  planCode: PlanCode;
+  role: TenantRole;
+}) {
   return (
     <AppShellFrame
+      planCode={planCode}
+      role={role}
       sessionMenu={
         <Suspense fallback={<SessionMenuFallback />}>
           <SessionMenu />

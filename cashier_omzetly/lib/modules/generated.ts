@@ -418,6 +418,11 @@ export const resources: ResourceConfig[] = [
         "format": "text"
       },
       {
+        "key": "barcode",
+        "label": "Barcode",
+        "format": "mono"
+      },
+      {
         "key": "cost_price",
         "label": "Harga modal",
         "format": "currency"
@@ -444,6 +449,12 @@ export const resources: ResourceConfig[] = [
         "label": "SKU",
         "type": "text",
         "required": true
+      },
+      {
+        "name": "barcode",
+        "label": "Barcode",
+        "type": "text",
+        "required": false
       },
       {
         "name": "name",

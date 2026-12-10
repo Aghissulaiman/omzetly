@@ -8,6 +8,18 @@ export const getCurrent = asyncHandler(async (req, res) => {
   ok(res, await requireById('tenants', req.user!.tenantId, [], false));
 });
 
+// Lightweight endpoint for every authenticated member (including cashiers) so
+// the shell can render the correct feature tier without tenants:read access.
+export const getFeatures = asyncHandler(async (req, res) => {
+  const result = await requestContext.db().query<{ plan_tier: string | null }>(
+    `SELECT plan_tier FROM ${table('tenants')} WHERE id = $1`,
+    [req.user!.tenantId],
+  );
+  ok(res, {
+    planTier: result.rows[0]?.plan_tier === 'advance' ? 'advance' : 'lite',
+  });
+});
+
 export const updateCurrent = asyncHandler(async (req, res) => {
   const body = req.validated.body as Record<string, unknown>;
   const mapping: Record<string, string> = {
@@ -16,6 +28,7 @@ export const updateCurrent = asyncHandler(async (req, res) => {
     businessType: 'business_type',
     timezone: 'timezone',
     currency: 'currency',
+    planTier: 'plan_tier',
   };
   const data: Record<string, unknown> = {};
   for (const [key, column] of Object.entries(mapping)) {

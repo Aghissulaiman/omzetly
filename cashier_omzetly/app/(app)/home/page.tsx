@@ -13,6 +13,7 @@ type Product = {
   id: string;
   name: string;
   sku?: string | null;
+  barcode?: string | null;
   sale_price?: string | number;
   is_active?: boolean;
   status?: string;
@@ -213,8 +214,9 @@ export default function PosPage() {
     const list = productsRef.current.length > 0 ? productsRef.current : products;
     const product = list.find((p) => {
       const sku = (p.sku ?? "").trim().toLowerCase();
+      const barcode = (p.barcode ?? "").trim().toLowerCase();
       const id = p.id.toLowerCase();
-      return sku === normalized || id === normalized || id.startsWith(normalized);
+      return barcode === normalized || sku === normalized || id === normalized || id.startsWith(normalized);
     });
     if (!product) {
       setScanError(`Produk dengan barcode "${code}" tidak ditemukan.`);
@@ -265,7 +267,9 @@ export default function PosPage() {
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     if (!q) return products;
-    return products.filter((p) => `${p.name} ${p.sku ?? ""}`.toLowerCase().includes(q));
+    return products.filter((p) =>
+      `${p.name} ${p.sku ?? ""} ${p.barcode ?? ""}`.toLowerCase().includes(q),
+    );
   }, [products, search]);
 
   const barcodeMatches = useMemo(() => {
@@ -275,8 +279,14 @@ export default function PosPage() {
       .filter((p) => {
         const name = p.name.toLowerCase();
         const sku = (p.sku ?? "").toLowerCase();
+        const barcode = (p.barcode ?? "").toLowerCase();
         const id = p.id.toLowerCase();
-        return name.includes(q) || sku.includes(q) || id.includes(q);
+        return (
+          barcode.includes(q) ||
+          sku.includes(q) ||
+          name.includes(q) ||
+          id.includes(q)
+        );
       })
       .slice(0, 8);
   }, [barcodeInput, products]);
@@ -486,7 +496,10 @@ export default function PosPage() {
                       >
                         <span className="min-w-0">
                           <span className="block truncate font-medium text-slate-900">{p.name}</span>
-                          <span className="block truncate text-[11px] text-slate-500">{p.sku ? `SKU: ${p.sku} · ` : ""}ID: {p.id.slice(0, 8)}...</span>
+                          <span className="block truncate text-[11px] text-slate-500">
+                            {p.barcode ? `Barcode: ${p.barcode} · ` : ""}
+                            {p.sku ? `SKU: ${p.sku} · ` : ""}ID: {p.id.slice(0, 8)}...
+                          </span>
                         </span>
                         <span className="shrink-0 text-xs font-semibold text-brand-700">{formatCurrency(p.sale_price ?? 0)}</span>
                       </button>
@@ -504,7 +517,7 @@ export default function PosPage() {
               </div>
             ) : null}
             <Input
-              placeholder="Cari nama / SKU produk..."
+              placeholder="Cari nama / SKU / barcode produk..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />

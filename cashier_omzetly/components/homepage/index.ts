@@ -1,4 +1,5 @@
 export { AuthNotice } from "./auth-notice";
+export { DailySummary } from "./daily-summary";
 export { DashboardOverview } from "./dashboard-overview";
 export { DashboardSkeleton } from "./dashboard-skeleton";
 export { LowStockAlerts } from "./low-stock-alerts";

@@ -24,6 +24,7 @@ type ProductIngredient = z.infer<typeof ingredientSchema>;
 
 const createSchema = z.object({
   sku: z.string().trim().min(1).max(60),
+  barcode: z.string().trim().max(64).nullish(),
   name: z.string().trim().min(1).max(160),
   categoryId: uuid,
   description: optionalText,
@@ -36,6 +37,7 @@ const createSchema = z.object({
 
 const updateSchema = z.object({
   sku: z.string().trim().min(1).max(60).optional(),
+  barcode: z.string().trim().max(64).nullish(),
   name: z.string().trim().min(1).max(160).optional(),
   categoryId: uuid.optional(),
   description: optionalText,
@@ -45,6 +47,12 @@ const updateSchema = z.object({
   trackInventory: z.boolean().optional(),
   ingredients: z.array(ingredientSchema).optional(),
 });
+
+function barcodeValue(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  const trimmed = value.trim();
+  return trimmed === '' ? null : trimmed;
+}
 
 function dateOnly(value: unknown): string {
   if (!value) return '';
@@ -112,6 +120,7 @@ export const productsRouter = crudRouter({
   updateSchema,
   onBeforeCreate: (data) => ({
     sku: data.sku,
+    barcode: barcodeValue(data.barcode) ?? String(data.sku),
     name: data.name,
     category_id: data.categoryId,
     description: data.description ?? null,
@@ -128,6 +137,7 @@ export const productsRouter = crudRouter({
   onBeforeUpdate: (data) => {
     const mapping: Record<string, string> = {
       sku: 'sku',
+      barcode: 'barcode',
       name: 'name',
       categoryId: 'category_id',
       description: 'description',
@@ -139,7 +149,10 @@ export const productsRouter = crudRouter({
     return Object.fromEntries(
       Object.entries(data)
         .filter(([key, value]) => mapping[key] && value !== undefined)
-        .map(([key, value]) => [mapping[key]!, value]),
+        .map(([key, value]) => [
+          mapping[key]!,
+          key === 'barcode' ? barcodeValue(value) : value,
+        ]),
     );
   },
   onAfterUpdate: async (row, data) => {
@@ -205,7 +218,7 @@ export const productsRouter = crudRouter({
     is_active: booleanQuery.optional(),
     track_inventory: booleanQuery.optional(),
   },
-  searchColumns: ['name', 'sku'],
+  searchColumns: ['name', 'sku', 'barcode'],
   defaultSort: 'name',
   softDelete: { column: 'is_active', value: false },
 });

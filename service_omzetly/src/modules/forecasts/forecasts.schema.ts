@@ -18,4 +18,10 @@ export const listForecastRunsSchema = paginationQuery.extend({
   status: z.enum(['queued', 'running', 'completed', 'failed']).optional(),
 });
 
+export const monthlyForecastQuerySchema = z.object({
+  branchId: uuid.optional(),
+  days: z.coerce.number().int().min(1).max(365).default(30),
+});
+
 export type GenerateForecastInput = z.infer<typeof generateForecastSchema>;
+export type MonthlyForecastQuery = z.infer<typeof monthlyForecastQuerySchema>;

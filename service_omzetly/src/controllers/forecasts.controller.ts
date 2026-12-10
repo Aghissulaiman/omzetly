@@ -15,6 +15,15 @@ export const getRun = asyncHandler(async (req, res) => {
   ok(res, await service.getForecastRun(id));
 });
 
+export const monthly = asyncHandler(async (req, res) => {
+  ok(
+    res,
+    await service.monthlyForecast(
+      req.validated.query as Parameters<typeof service.monthlyForecast>[0],
+    ),
+  );
+});
+
 export const generate = asyncHandler(async (req, res) => {
   const run = await service.generateForecast(
     req.validated.body as Parameters<typeof service.generateForecast>[0],

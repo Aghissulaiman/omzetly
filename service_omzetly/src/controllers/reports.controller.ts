@@ -29,3 +29,10 @@ export const inventoryValuation = asyncHandler(async (_req, res) => {
 export const lowStock = asyncHandler(async (_req, res) => {
   ok(res, await service.lowStock());
 });
+
+export const cashFlow = asyncHandler(async (req, res) => {
+  ok(
+    res,
+    await service.cashFlow(req.validated.query as Parameters<typeof service.cashFlow>[0]),
+  );
+});

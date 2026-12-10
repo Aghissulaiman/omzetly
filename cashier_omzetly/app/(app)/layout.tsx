@@ -1,11 +1,27 @@
 import type { ReactNode } from "react";
 import { redirect } from "next/navigation";
 import { AppShell } from "@/components/layout/app-shell";
+import type { PlanCode, TenantRole } from "@/components/layout/nav-config";
 import { BackendApiError, backendRequest } from "@/lib/api/client";
 import type { CurrentSubscription } from "@/lib/api/subscription";
 import { readSession } from "@/lib/session";
 
 export const instant = false;
+
+const TENANT_ROLES: TenantRole[] = [
+  "owner",
+  "admin",
+  "manager",
+  "cashier",
+  "inventory_staff",
+  "viewer",
+];
+
+function toTenantRole(value: string): TenantRole {
+  return TENANT_ROLES.includes(value as TenantRole)
+    ? (value as TenantRole)
+    : "viewer";
+}
 
 export default async function ApplicationLayout({
   children,
@@ -42,5 +58,22 @@ export default async function ApplicationLayout({
     redirect("/register/subscription");
   }
 
-  return <AppShell>{children}</AppShell>;
+  // Feature tier is stored on the tenant. Keep LITE as the safe fallback so a
+  // transient backend error never unlocks ADVANCE menus.
+  let planCode: PlanCode = "lite";
+  try {
+    const features = await backendRequest<{ planTier?: string | null }>(
+      "/tenants/me/features",
+      { token: session.accessToken },
+    );
+    planCode = features.planTier === "advance" ? "advance" : "lite";
+  } catch {
+    // Keep the LITE fallback; settings and the sidebar will reconcile later.
+  }
+
+  return (
+    <AppShell planCode={planCode} role={toTenantRole(session.user.role)}>
+      {children}
+    </AppShell>
+  );
 }

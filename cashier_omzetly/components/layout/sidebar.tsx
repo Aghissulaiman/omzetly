@@ -295,7 +295,7 @@ function NavGroupItem({
 function SidebarNav({
   collapsed = false,
   onNavigate,
-  planCode = "advance",
+  planCode = "lite",
   role = "owner",
 }: {
   collapsed?: boolean;
@@ -419,7 +419,7 @@ function SidebarFooter({ collapsed = false }: { collapsed?: boolean }) {
 // Sidebar (desktop)
 // ============================================================
 export function Sidebar({
-  planCode = "advance",
+  planCode = "lite",
   role = "owner",
 }: {
   planCode?: PlanCode;
@@ -478,7 +478,7 @@ export function Sidebar({
 export function MobileSidebar({
   open,
   onClose,
-  planCode = "advance",
+  planCode = "lite",
   role = "owner",
 }: {
   open: boolean;

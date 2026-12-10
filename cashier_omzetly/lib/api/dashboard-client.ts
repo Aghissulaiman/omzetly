@@ -62,31 +62,35 @@ export async function fetchDashboardSnapshot(
   query: DashboardQuery,
 ): Promise<DashboardSnapshot> {
   const warnings: string[] = [];
-  const range = {
+  const reportRange = {
+    fromDate: query.from,
+    toDate: query.to,
+  };
+  const salesRange = {
     fromDate: startOfDayIso(query.from),
     toDate: endOfDayIso(query.to),
   };
   const previous = previousRange(query.from, query.to);
   const previousQuery = {
-    fromDate: startOfDayIso(previous.from),
-    toDate: endOfDayIso(previous.to),
+    fromDate: previous.from,
+    toDate: previous.to,
   };
   const branch = query.branchId ? { branchId: query.branchId } : {};
 
   const [daily, previousDaily, topProducts, sales, lowStock, products, branches] =
     await Promise.allSettled([
       apiGet<DailySummaryRow[]>(
-        withQuery("/reports/daily", { ...range, ...branch }),
+        withQuery("/reports/daily", { ...reportRange, ...branch }),
       ),
       apiGet<DailySummaryRow[]>(
         withQuery("/reports/daily", { ...previousQuery, ...branch }),
       ),
       apiGet<TopProductRow[]>(
-        withQuery("/reports/top-products", { ...range, ...branch, limit: 50 }),
+        withQuery("/reports/top-products", { ...reportRange, ...branch, limit: 50 }),
       ),
       apiGet<SaleRow[]>(
         withQuery("/sales", {
-          ...range,
+          ...salesRange,
           ...(query.branchId ? { branch_id: query.branchId } : {}),
           limit: 100,
           sort: "sold_at",

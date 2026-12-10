@@ -22,3 +22,8 @@ reportsRouter.get(
 );
 reportsRouter.get('/inventory-valuation', reportsController.inventoryValuation);
 reportsRouter.get('/low-stock', reportsController.lowStock);
+reportsRouter.get(
+  '/cash-flow',
+  validate(reportQuerySchema, 'query'),
+  reportsController.cashFlow,
+);

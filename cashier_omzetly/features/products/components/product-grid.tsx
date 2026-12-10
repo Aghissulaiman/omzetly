@@ -22,7 +22,9 @@ function ProductCard({ product }: { product: ProductView }) {
   const [showBarcode, setShowBarcode] = useState(false);
   const canSell =
     product.availability === "available" || product.availability === "low";
-  const barcodeValue = (product.sku || product.id).replace(/[^a-zA-Z0-9\-\.\/+% ]/g, "").slice(0, 32) || product.id.slice(0, 12);
+  const barcodeValue = (product.barcode || product.sku || product.id)
+    .replace(/[^a-zA-Z0-9\-\.\/+% ]/g, "")
+    .slice(0, 32) || product.id.slice(0, 12);
 
   return (
     <article className="flex h-full flex-col rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition hover:border-brand-200 hover:shadow-md">

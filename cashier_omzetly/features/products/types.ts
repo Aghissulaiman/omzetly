@@ -9,6 +9,7 @@ export type ProductView = {
   id: string;
   name: string;
   sku: string | null;
+  barcode: string | null;
   categoryId: string | null;
   categoryName: string;
   price: number;

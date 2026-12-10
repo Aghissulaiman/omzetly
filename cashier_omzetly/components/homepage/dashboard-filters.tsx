@@ -5,6 +5,7 @@ import { CalendarRange, RotateCcw, SlidersHorizontal } from "lucide-react";
 import { Button, Card, Input, Select } from "@/components/ui";
 import {
   DATE_PRESET_OPTIONS,
+  presetRange,
   type DatePreset,
 } from "@/lib/date-range";
 import { cn } from "@/lib/cn";
@@ -63,7 +64,8 @@ export function DashboardFilters({
   onReset,
 }: Props) {
   function selectPreset(preset: Exclude<DatePreset, "custom">) {
-    const next = { ...value, preset };
+    const range = presetRange(preset);
+    const next = { ...value, preset, from: range.from, to: range.to };
     onChange(next);
     onApply(next);
   }

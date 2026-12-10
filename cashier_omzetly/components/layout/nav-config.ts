@@ -2,11 +2,15 @@
 // nav-config.ts
 // Sidebar tenant — single source of truth untuk menu + akses.
 // Setiap item boleh diberi minPlan & allowedRoles. Jika tidak
-// diisi, default: minPlan = "free", allowedRoles = semua role.
+// diisi, default: minPlan = "lite", allowedRoles = semua role.
 // Tidak ada menu yang dihapus — hanya difilter saat render.
+//
+// Dua tingkat fitur:
+//   lite    → paket dasar (kasir, stok sederhana, laporan inti)
+//   advance → seluruh modul (resep, pembelian, traceability, dsb.)
 // ============================================================
 
-export type PlanCode = "free" | "umkm" | "advance";
+export type PlanCode = "lite" | "advance";
 
 export type TenantRole =
   | "owner"
@@ -19,7 +23,7 @@ export type TenantRole =
 export type NavItem = {
   href: string;
   label: string;
-  /** Paket minimum agar item tampil. Default: "free". */
+  /** Paket minimum agar item tampil. Default: "lite". */
   minPlan?: PlanCode;
   /** Role yang boleh melihat item. Default: semua role. */
   allowedRoles?: TenantRole[];
@@ -70,7 +74,7 @@ export const navGroups: NavGroup[] = [
       {
         href: "/dashboard",
         label: "Dashboard",
-        minPlan: "free",
+        minPlan: "lite",
         allowedRoles: ALL_ROLES,
       },
     ],
@@ -82,25 +86,25 @@ export const navGroups: NavGroup[] = [
       {
         href: "/home",
         label: "Kasir",
-        minPlan: "free",
+        minPlan: "lite",
         allowedRoles: OWNER_ADMIN_MANAGER.concat("cashier"),
       },
       {
         href: "/orders",
         label: "Pesanan",
-        minPlan: "free",
+        minPlan: "lite",
         allowedRoles: OP_STAFF,
       },
       {
         href: "/sales",
         label: "Riwayat",
-        minPlan: "free",
+        minPlan: "lite",
         allowedRoles: OP_STAFF.concat("viewer"),
       },
       {
         href: "/stock",
         label: "Stok",
-        minPlan: "free",
+        minPlan: "lite",
         allowedRoles: STOCK_STAFF.concat("cashier", "viewer"),
       },
     ],
@@ -112,25 +116,25 @@ export const navGroups: NavGroup[] = [
       {
         href: "/store",
         label: "Toko",
-        minPlan: "umkm",
+        minPlan: "lite",
         allowedRoles: OWNER_ADMIN_MANAGER,
       },
       {
         href: "/printer",
         label: "Printer",
-        minPlan: "umkm",
+        minPlan: "lite",
         allowedRoles: OWNER_ADMIN_MANAGER.concat("cashier"),
       },
       {
         href: "/reservations",
         label: "Reservasi",
-        minPlan: "umkm",
+        minPlan: "advance",
         allowedRoles: OWNER_ADMIN_MANAGER.concat("cashier"),
       },
       {
         href: "/chat",
         label: "Chat",
-        minPlan: "umkm",
+        minPlan: "advance",
         allowedRoles: OWNER_ADMIN_MANAGER.concat("cashier"),
       },
     ],
@@ -138,23 +142,21 @@ export const navGroups: NavGroup[] = [
   {
     id: "penjualan",
     title: "Penjualan",
+    minPlan: "advance",
     items: [
       {
         href: "/modules/sales",
         label: "Penjualan",
-        minPlan: "free",
         allowedRoles: OP_STAFF.concat("viewer"),
       },
       {
         href: "/modules/reports-daily",
         label: "Omzet harian",
-        minPlan: "free",
         allowedRoles: OP_STAFF.concat("viewer"),
       },
       {
         href: "/modules/reports-top-products",
         label: "Produk terlaris",
-        minPlan: "umkm",
         allowedRoles: REPORT_READERS,
       },
     ],
@@ -166,61 +168,61 @@ export const navGroups: NavGroup[] = [
       {
         href: "/modules/products",
         label: "Produk",
-        minPlan: "free",
+        minPlan: "lite",
         allowedRoles: ["owner", "admin", "manager", "inventory_staff"],
       },
       {
         href: "/modules/categories",
         label: "Kategori",
-        minPlan: "free",
+        minPlan: "lite",
         allowedRoles: ["owner", "admin", "manager", "inventory_staff"],
       },
       {
         href: "/modules/ingredients",
         label: "Ingredient",
-        minPlan: "umkm",
+        minPlan: "advance",
         allowedRoles: ["owner", "admin", "manager", "inventory_staff"],
       },
       {
         href: "/modules/recipes",
         label: "Resep",
-        minPlan: "umkm",
+        minPlan: "advance",
         allowedRoles: ["owner", "admin", "manager", "inventory_staff"],
       },
       {
         href: "/modules/units",
         label: "Satuan",
-        minPlan: "umkm",
+        minPlan: "lite",
         allowedRoles: ["owner", "admin", "manager", "inventory_staff"],
       },
       {
         href: "/modules/unit-conversions",
         label: "Konversi satuan",
-        minPlan: "umkm",
+        minPlan: "advance",
         allowedRoles: ["owner", "admin", "manager", "inventory_staff"],
       },
       {
         href: "/modules/locations",
         label: "Lokasi",
-        minPlan: "umkm",
+        minPlan: "advance",
         allowedRoles: ["owner", "admin", "manager", "inventory_staff"],
       },
       {
         href: "/modules/suppliers",
         label: "Supplier",
-        minPlan: "umkm",
+        minPlan: "advance",
         allowedRoles: ["owner", "admin", "manager", "inventory_staff"],
       },
       {
         href: "/modules/branches",
         label: "Cabang",
-        minPlan: "free",
+        minPlan: "advance",
         allowedRoles: OWNER_ADMIN_MANAGER,
       },
       {
         href: "/modules/inventory-balances",
         label: "Stok",
-        minPlan: "umkm",
+        minPlan: "lite",
         allowedRoles: STOCK_STAFF,
       },
     ],
@@ -232,49 +234,49 @@ export const navGroups: NavGroup[] = [
       {
         href: "/modules/purchase-orders",
         label: "Purchase order",
-        minPlan: "umkm",
+        minPlan: "advance",
         allowedRoles: STOCK_STAFF,
       },
       {
         href: "/modules/goods-receipts",
         label: "Penerimaan barang",
-        minPlan: "umkm",
+        minPlan: "advance",
         allowedRoles: STOCK_STAFF,
       },
       {
         href: "/modules/expenses",
         label: "Biaya",
-        minPlan: "umkm",
+        minPlan: "lite",
         allowedRoles: OWNER_ADMIN_MANAGER,
       },
       {
         href: "/modules/expense-categories",
         label: "Kategori biaya",
-        minPlan: "umkm",
+        minPlan: "lite",
         allowedRoles: OWNER_ADMIN_MANAGER,
       },
       {
         href: "/modules/waste-events",
         label: "Waste",
-        minPlan: "umkm",
+        minPlan: "advance",
         allowedRoles: STOCK_STAFF,
       },
       {
         href: "/modules/inventory-movements",
         label: "Mutasi stok",
-        minPlan: "umkm",
+        minPlan: "advance",
         allowedRoles: STOCK_STAFF,
       },
       {
         href: "/modules/inventory-balances",
         label: "Saldo stok",
-        minPlan: "umkm",
+        minPlan: "advance",
         allowedRoles: STOCK_STAFF,
       },
       {
         href: "/modules/reports-low-stock",
         label: "Stok menipis",
-        minPlan: "umkm",
+        minPlan: "lite",
         allowedRoles: STOCK_STAFF,
       },
     ],
@@ -284,34 +286,40 @@ export const navGroups: NavGroup[] = [
     title: "Laporan & insight",
     items: [
       {
-        href: "/calculator",
-        label: "Kalkulator",
-        minPlan: "free",
-        allowedRoles: OWNER_ADMIN_MANAGER,
+        href: "/cash-flow",
+        label: "Arus kas",
+        minPlan: "lite",
+        allowedRoles: REPORT_READERS,
+      },
+      {
+        href: "/forecast",
+        label: "Forecast",
+        minPlan: "lite",
+        allowedRoles: REPORT_READERS,
       },
       {
         href: "/reports",
         label: "Laporan",
-        minPlan: "umkm",
+        minPlan: "lite",
         allowedRoles: REPORT_READERS,
+      },
+      {
+        href: "/calculator",
+        label: "Kalkulator",
+        minPlan: "lite",
+        allowedRoles: OWNER_ADMIN_MANAGER,
       },
       {
         href: "/modules/reports-product-margin",
         label: "Margin produk",
-        minPlan: "umkm",
+        minPlan: "advance",
         allowedRoles: REPORT_READERS,
       },
       {
         href: "/modules/reports-inventory-valuation",
         label: "Valuasi stok",
-        minPlan: "umkm",
-        allowedRoles: REPORT_READERS,
-      },
-      {
-        href: "/modules/forecasts-runs",
-        label: "Forecast",
         minPlan: "advance",
-        allowedRoles: OWNER_ADMIN_MANAGER,
+        allowedRoles: REPORT_READERS,
       },
       {
         href: "/modules/recommendations",
@@ -364,19 +372,19 @@ export const navGroups: NavGroup[] = [
       {
         href: "/modules/tenants-me",
         label: "Profil usaha",
-        minPlan: "free",
+        minPlan: "lite",
         allowedRoles: OWNER_ADMIN,
       },
       {
         href: "/modules/tenants-members",
         label: "Anggota",
-        minPlan: "free",
+        minPlan: "lite",
         allowedRoles: OWNER_ADMIN,
       },
       {
-        href: "/modules/memberships",
+        href: "/settings",
         label: "Keanggotaan",
-        minPlan: "free",
+        minPlan: "lite",
         allowedRoles: OWNER_ADMIN,
       },
       {
@@ -390,9 +398,8 @@ export const navGroups: NavGroup[] = [
 ];
 
 export const PLAN_RANK: Record<PlanCode, number> = {
-  free: 1,
-  umkm: 2,
-  advance: 3,
+  lite: 1,
+  advance: 2,
 };
 
 export function hasPlanAccess(current: PlanCode, required?: PlanCode): boolean {
@@ -403,6 +410,55 @@ export function hasPlanAccess(current: PlanCode, required?: PlanCode): boolean {
 export function hasRoleAccess(role: TenantRole, allowedRoles?: TenantRole[]): boolean {
   if (!allowedRoles || allowedRoles.length === 0) return true;
   return allowedRoles.includes(role);
+}
+
+type FlatNavItem = {
+  href: string;
+  minPlan: PlanCode;
+  allowedRoles?: TenantRole[];
+};
+
+const flatNavItems: FlatNavItem[] = navGroups.flatMap((group) => {
+  const groupMin = group.minPlan ?? "lite";
+  return group.items.map((item) => ({
+    href: item.href,
+    minPlan: item.minPlan ?? groupMin,
+    allowedRoles: item.allowedRoles,
+  }));
+});
+
+/**
+ * Cari aturan akses untuk sebuah path. Path yang tidak terdaftar di sidebar
+ * dianggap bebas diakses (mis. /checkout, /barcode-scan).
+ */
+export function navRequirementForPath(
+  pathname: string,
+): { minPlan: PlanCode; allowedRoles?: TenantRole[] } | null {
+  const matches = flatNavItems.filter(
+    (item) => pathname === item.href || pathname.startsWith(`${item.href}/`),
+  );
+  if (matches.length === 0) return null;
+
+  // Path paling spesifik menang. Bila ada duplikat (mis. inventory-balances
+  // muncul di Master data dan Operasional), pilih paket paling ringan agar
+  // menu LITE tetap bisa membuka halaman tersebut.
+  matches.sort(
+    (a, b) =>
+      b.href.length - a.href.length || PLAN_RANK[a.minPlan] - PLAN_RANK[b.minPlan],
+  );
+  return { minPlan: matches[0].minPlan, allowedRoles: matches[0].allowedRoles };
+}
+
+export function canAccessPath(
+  ctx: { planCode: PlanCode; role: TenantRole },
+  pathname: string,
+): boolean {
+  const requirement = navRequirementForPath(pathname);
+  if (!requirement) return true;
+  return (
+    hasPlanAccess(ctx.planCode, requirement.minPlan) &&
+    hasRoleAccess(ctx.role, requirement.allowedRoles)
+  );
 }
 
 /**
@@ -417,7 +473,7 @@ export function filterNavGroups(
 ): NavGroup[] {
   return groups
     .map((group) => {
-      const groupMin = group.minPlan ?? "free";
+      const groupMin = group.minPlan ?? "lite";
       if (!hasPlanAccess(ctx.planCode, groupMin)) {
         return { ...group, items: [] };
       }
@@ -431,7 +487,6 @@ export function filterNavGroups(
     })
     .filter((group) => group.items.length > 0);
 }
-
 
 export function isItemActive(href: string, pathname: string): boolean {
   return pathname === href || pathname.startsWith(`${href}/`);

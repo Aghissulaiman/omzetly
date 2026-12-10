@@ -32,7 +32,7 @@ export default function ProductsPage() {
       }
       if (!query) return true;
 
-      return `${product.name} ${product.sku ?? ""}`
+      return `${product.name} ${product.sku ?? ""} ${product.barcode ?? ""}`
         .toLowerCase()
         .includes(query);
     });

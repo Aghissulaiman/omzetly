@@ -1,8 +1,14 @@
 import { notFound, redirect } from "next/navigation";
 import { ButtonLink, Card, CardContent } from "@/components/ui";
+import {
+  hasPlanAccess,
+  navRequirementForPath,
+  type PlanCode,
+} from "@/components/layout/nav-config";
+import { BackendApiError, backendRequest } from "@/lib/api/client";
 import { fetchResourceList } from "@/lib/api/resources";
 import type { ResourceConfig } from "@/lib/modules/types";
-import { resourceByKey } from "@/lib/modules/generated";
+import { resourceByKey } from "@/lib/modules/registry";
 import { readSession } from "@/lib/session";
 import { ResourceManager } from "./resource-manager";
 
@@ -25,6 +31,43 @@ export async function ModuleLoader({ params }: { params: Promise<{ key: string }
 
   const session = await readSession();
   if (!session) redirect("/login");
+
+  const requirement = navRequirementForPath(`/modules/${key}`);
+  if (requirement?.minPlan === "advance") {
+    let planCode: PlanCode = "lite";
+    try {
+      const tenant = await backendRequest<{ planTier?: string | null }>(
+        "/tenants/me/features",
+        { token: session.accessToken },
+      );
+      planCode = tenant.planTier === "advance" ? "advance" : "lite";
+    } catch (error) {
+      if (error instanceof BackendApiError && error.status === 401) {
+        redirect("/api/auth/logout?next=/login");
+      }
+    }
+
+    if (!hasPlanAccess(planCode, requirement.minPlan)) {
+      return (
+        <Card>
+          <CardContent className="flex flex-col items-start gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <h1 className="text-lg font-semibold text-slate-950">
+                {config.label} tersedia di paket ADVANCE
+              </h1>
+              <p className="text-sm text-slate-500">
+                Modul ini belum termasuk paket LITE Anda. Buka Pengaturan →
+                Keanggotaan untuk mengaktifkan paket ADVANCE.
+              </p>
+            </div>
+            <ButtonLink href="/settings" size="sm">
+              Buka pengaturan
+            </ButtonLink>
+          </CardContent>
+        </Card>
+      );
+    }
+  }
 
   const result = await loadResource(config, session.accessToken);
 

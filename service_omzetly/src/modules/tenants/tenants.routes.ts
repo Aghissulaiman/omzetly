@@ -13,11 +13,13 @@ const updateTenantSchema = z.object({
   businessType: z.string().trim().max(80).optional(),
   timezone: z.string().trim().min(3).max(64).optional(),
   currency: z.string().length(3).optional(),
+  planTier: z.enum(['lite', 'advance']).optional(),
 });
 
 tenantsRouter.use(authenticate);
 
 tenantsRouter.get('/me', requirePermission('tenants', 'read'), tenantsController.getCurrent);
+tenantsRouter.get('/me/features', tenantsController.getFeatures);
 tenantsRouter.patch(
   '/me',
   requirePermission('tenants', 'write'),

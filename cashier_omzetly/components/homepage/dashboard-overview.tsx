@@ -38,6 +38,7 @@ import {
   ChannelBreakdown,
   type ChannelItem,
 } from "./channel-breakdown";
+import { DailySummary } from "./daily-summary";
 import {
   DashboardFilters,
   type DashboardFilterValue,
@@ -63,6 +64,7 @@ type DailyPoint = {
   date: string;
   revenue: number;
   transactions: number;
+  waste: number;
 };
 
 function summarize(rows: DailySummaryRow[]): Totals {
@@ -93,9 +95,11 @@ function groupByDate(rows: DailySummaryRow[]): Map<string, DailyPoint> {
       date: key,
       revenue: 0,
       transactions: 0,
+      waste: 0,
     };
     current.revenue += Number(row.net_sales ?? 0);
     current.transactions += Number(row.transaction_count ?? 0);
+    current.waste += Number(row.estimated_waste_loss ?? 0);
     grouped.set(key, current);
   }
 
@@ -225,6 +229,7 @@ export function DashboardOverview() {
         trendPoints: [] as TrendPoint[],
         achievements: [] as AchievementItem[],
         channelItems: [] as ChannelItem[],
+        dailyPoints: [] as DailyPoint[],
         topProducts: [],
         sales: [],
         salesTotal: 0,
@@ -356,6 +361,7 @@ export function DashboardOverview() {
       trendPoints,
       achievements,
       channelItems: buildChannelItems(snapshot),
+      dailyPoints,
       topProducts,
       sales,
       salesTotal: snapshot.salesTotal,
@@ -471,6 +477,8 @@ export function DashboardOverview() {
             items={view.achievements}
             rangeLabel={rangeLabel}
           />
+
+          <DailySummary rows={view.dailyPoints} rangeLabel={rangeLabel} />
 
           <div className="grid gap-4 xl:grid-cols-2">
             <TopProducts

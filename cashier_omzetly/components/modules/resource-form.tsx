@@ -1,4 +1,5 @@
 import { Button, Input, Label } from "@/components/ui";
+import { Wand2 } from "lucide-react";
 import type { ResourceField } from "@/lib/modules/types";
 
 export type FormValues = Record<string, string | boolean>;
@@ -42,6 +43,18 @@ function inputType(field: ResourceField) {
   if (field.type === "datetime") return "datetime-local";
   if (field.type === "number") return "number";
   return "text";
+}
+
+/** Generate a scannable Code39-friendly barcode from the SKU. */
+function generateBarcode(sku: string): string {
+  const prefix =
+    sku
+      .toUpperCase()
+      .replace(/[^A-Z0-9]/g, "")
+      .slice(0, 8) || "PRD";
+  const stamp = Date.now().toString(36).toUpperCase().slice(-5);
+  const random = Math.random().toString(36).slice(2, 6).toUpperCase();
+  return `${prefix}-${stamp}${random}`;
 }
 
 function ItemControl({
@@ -407,6 +420,39 @@ export function ResourceForm({
                   className="mt-2"
                 />
               )}
+            </div>
+          );
+        }
+
+        if (field.name === "barcode") {
+          return (
+            <div key={field.name}>
+              {label}
+              <div className="mt-2 flex gap-2">
+                <Input
+                  id={field.name}
+                  value={String(value)}
+                  onChange={(event) => onChange(field.name, event.target.value)}
+                  placeholder="Scan atau ketik barcode"
+                  className="flex-1"
+                />
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  className="shrink-0"
+                  onClick={() =>
+                    onChange(field.name, generateBarcode(String(values.sku ?? "")))
+                  }
+                >
+                  <Wand2 className="h-4 w-4" />
+                  Buat otomatis
+                </Button>
+              </div>
+              <p className="mt-1 text-xs text-slate-500">
+                Barcode unik untuk scan di kasir. Kosongkan untuk memakai SKU
+                sebagai barcode.
+              </p>
             </div>
           );
         }

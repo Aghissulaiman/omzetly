@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { Eye, Palette, ScanBarcode } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { Eye, Palette, ScanBarcode, Sparkles } from "lucide-react";
 import {
   Badge,
   Button,
@@ -49,6 +50,7 @@ type TenantRow = {
   timezone?: string | null;
   currency?: string | null;
   status?: string | null;
+  plan_tier?: string | null;
 };
 
 type TenantForm = {
@@ -57,6 +59,7 @@ type TenantForm = {
   businessType: string;
   timezone: string;
   currency: string;
+  planTier: "lite" | "advance";
 };
 
 type ThemeValue = "light" | "dark" | "system";
@@ -100,6 +103,7 @@ const emptyForm: TenantForm = {
   businessType: "",
   timezone: "Asia/Jakarta",
   currency: "IDR",
+  planTier: "lite",
 };
 
 // ============================================================
@@ -112,6 +116,7 @@ function toForm(tenant: TenantRow): TenantForm {
     businessType: tenant.business_type ?? "",
     timezone: tenant.timezone ?? "Asia/Jakarta",
     currency: tenant.currency ?? "IDR",
+    planTier: tenant.plan_tier === "advance" ? "advance" : "lite",
   };
 }
 
@@ -218,6 +223,7 @@ function AccountCard({
 // SettingsView
 // ============================================================
 export function SettingsView() {
+  const router = useRouter();
   const [session, setSession] = useState<SessionState>({ status: "loading" });
   const [subscription, setSubscription] = useState<CurrentSubscription | null>(
     null,
@@ -226,6 +232,7 @@ export function SettingsView() {
   const [form, setForm] = useState<TenantForm>(emptyForm);
   const [loadingTenant, setLoadingTenant] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [savingPlan, setSavingPlan] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<{
     tone: "success" | "warning";
@@ -331,6 +338,40 @@ export function SettingsView() {
     persistTheme(next);
   }
 
+  async function handlePlanTierChange(next: "lite" | "advance") {
+    if (savingPlan || next === form.planTier) return;
+    setSavingPlan(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const envelope = await apiSend<TenantRow>("/tenants/me", "PATCH", {
+        planTier: next,
+      });
+      setTenant(envelope.data);
+      setForm(toForm(envelope.data));
+      setNotice({
+        tone: "success",
+        message:
+          next === "advance"
+            ? "Paket ADVANCE aktif. Menu lengkap sekarang tersedia."
+            : "Paket LITE aktif. Menu lanjutan disembunyikan.",
+      });
+      // Refresh the server layout so the sidebar and route guards pick up the
+      // new tier immediately.
+      router.refresh();
+    } catch (cause) {
+      setNotice({
+        tone: "warning",
+        message:
+          cause instanceof Error
+            ? cause.message
+            : "Gagal mengubah paket keanggotaan.",
+      });
+    } finally {
+      setSavingPlan(false);
+    }
+  }
+
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (saving) return;
@@ -351,6 +392,7 @@ export function SettingsView() {
         businessType: form.businessType.trim(),
         timezone: form.timezone,
         currency: form.currency,
+        planTier: form.planTier,
       });
       setTenant(envelope.data);
       setForm(toForm(envelope.data));
@@ -358,6 +400,7 @@ export function SettingsView() {
         tone: "success",
         message: "Pengaturan usaha berhasil disimpan.",
       });
+      router.refresh();
     } catch (err) {
       setNotice({
         tone: "warning",
@@ -404,6 +447,80 @@ export function SettingsView() {
               </CardContent>
             </Card>
           )}
+
+          {/* ---------- KEANGGOTAAN / PAKET FITUR ---------- */}
+          <Card id="keanggotaan" className="scroll-mt-24">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Sparkles className="h-4 w-4 text-slate-500" />
+                Keanggotaan &amp; paket fitur
+              </CardTitle>
+              <CardDescription>
+                Pilih tingkat fitur yang tampil di aplikasi kasir. Perubahan
+                langsung diterapkan ke menu setelah disimpan.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="grid gap-3 sm:grid-cols-2">
+                {(
+                  [
+                    {
+                      value: "lite" as const,
+                      title: "LITE",
+                      description:
+                        "Kasir, produk & barcode, stok sederhana, biaya, arus kas, forecast, dan laporan inti.",
+                    },
+                    {
+                      value: "advance" as const,
+                      title: "ADVANCE",
+                      description:
+                        "Semua modul LITE plus resep, pembelian, multi cabang, traceability, margin, valuasi, dan audit.",
+                    },
+                  ] as const
+                ).map((option) => {
+                  const active = form.planTier === option.value;
+                  return (
+                    <button
+                      key={option.value}
+                      type="button"
+                      onClick={() => void handlePlanTierChange(option.value)}
+                      disabled={savingPlan}
+                      aria-pressed={active}
+                      className={`rounded-xl border p-4 text-left transition ${
+                        active
+                          ? "border-brand-500 bg-brand-50/70 ring-1 ring-brand-500/30"
+                          : "border-slate-200 bg-white hover:border-brand-300 hover:bg-slate-50"
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-sm font-semibold text-slate-900">
+                          {option.title}
+                        </span>
+                        {active ? (
+                          <Badge tone="success">Aktif</Badge>
+                        ) : savingPlan ? (
+                          <span className="text-[11px] text-slate-400">
+                            Menyimpan…
+                          </span>
+                        ) : (
+                          <span className="text-[11px] font-medium text-brand-700">
+                            Pilih
+                          </span>
+                        )}
+                      </div>
+                      <p className="mt-2 text-xs leading-5 text-slate-600">
+                        {option.description}
+                      </p>
+                    </button>
+                  );
+                })}
+              </div>
+              <p className="text-xs leading-5 text-slate-500">
+                Paket ini mengatur menu yang tersedia, terpisah dari tagihan
+                langganan. Anda dapat berpindah paket kapan saja.
+              </p>
+            </CardContent>
+          </Card>
 
           {/* ---------- TEMA (dropdown) ---------- */}
           <Card>
@@ -688,6 +805,12 @@ export function SettingsView() {
                   <dt className="text-slate-500">Tenant</dt>
                   <dd className="truncate font-medium text-slate-900">
                     {tenant?.name ?? "—"}
+                  </dd>
+                </div>
+                <div className="flex items-center justify-between gap-3">
+                  <dt className="text-slate-500">Paket fitur</dt>
+                  <dd className="font-medium uppercase text-slate-900">
+                    {form.planTier}
                   </dd>
                 </div>
                 <div className="flex items-center justify-between gap-3">

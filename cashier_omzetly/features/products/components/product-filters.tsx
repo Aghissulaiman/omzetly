@@ -54,7 +54,7 @@ export function ProductFilters({
           />
           <Input
             className="pl-10"
-            placeholder="Cari nama atau SKU produk..."
+            placeholder="Cari nama, SKU, atau barcode produk..."
             value={filters.query}
             onChange={(event) =>
               onChange({ ...filters, query: event.target.value })

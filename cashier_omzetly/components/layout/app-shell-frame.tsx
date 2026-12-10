@@ -1,6 +1,8 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { canAccessPath, type PlanCode, type TenantRole } from "./nav-config";
 import { MobileSidebar, Sidebar } from "./sidebar";
 
 function MenuIcon() {
@@ -23,17 +25,33 @@ function MenuIcon() {
 export function AppShellFrame({
   children,
   sessionMenu,
+  planCode,
+  role,
 }: {
   children: ReactNode;
   sessionMenu: ReactNode;
+  planCode: PlanCode;
+  role: TenantRole;
 }) {
   const [mobileOpen, setMobileOpen] = useState(false);
+  const pathname = usePathname();
+  const router = useRouter();
+  const allowed = canAccessPath({ planCode, role }, pathname);
+
+  useEffect(() => {
+    if (!allowed) router.replace("/dashboard");
+  }, [allowed, router]);
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-950">
       <div className="flex min-h-screen">
-        <Sidebar />
-        <MobileSidebar open={mobileOpen} onClose={() => setMobileOpen(false)} />
+        <Sidebar planCode={planCode} role={role} />
+        <MobileSidebar
+          open={mobileOpen}
+          onClose={() => setMobileOpen(false)}
+          planCode={planCode}
+          role={role}
+        />
 
         <div className="flex min-w-0 flex-1 flex-col">
           <header className="sticky top-0 z-20 flex h-16 items-center justify-between gap-4 border-b border-slate-200 bg-white/90 px-4 backdrop-blur sm:px-6 lg:px-10">
@@ -62,7 +80,7 @@ export function AppShellFrame({
           </header>
 
           <main className="flex-1 px-4 py-6 sm:px-6 lg:px-10 lg:py-8">
-            {children}
+            {allowed ? children : null}
           </main>
         </div>
       </div>
