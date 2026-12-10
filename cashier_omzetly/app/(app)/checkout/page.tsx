@@ -22,6 +22,7 @@ import {
   type PendingOrder,
 } from "@/lib/checkout";
 import { formatCurrency, formatDateTime, formatNumber } from "@/lib/format";
+import { getQrisSettings, type QrisSettings } from "@/lib/payment-settings";
 
 type SaleResult = { id?: string; sale_number?: string };
 
@@ -61,7 +62,7 @@ function paymentInstruction(method: string): string {
     case "cash":
       return "Terima uang tunai dari pelanggan, lalu konfirmasi setelah uang diterima.";
     case "e_wallet":
-      return "Minta pelanggan memindai barcode pembayaran. Konfirmasi setelah pembayaran berhasil.";
+      return "Minta pelanggan memindai QRIS usaha. Konfirmasi setelah pembayaran berhasil.";
     case "bank_transfer":
       return "Pastikan dana transfer sudah masuk ke rekening usaha sebelum konfirmasi.";
     case "card":
@@ -79,6 +80,14 @@ export default function CheckoutPage() {
   const [error, setError] = useState<string | null>(null);
   const [sessionUser, setSessionUser] = useState<SessionUser | null>(null);
   const [branchDetail, setBranchDetail] = useState<BranchDetail | null>(null);
+  const [qris, setQris] = useState<QrisSettings | null>(null);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setQris(getQrisSettings());
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -417,30 +426,59 @@ export default function CheckoutPage() {
                 <div className="rounded-xl border border-slate-200 bg-white p-4">
                   <div className="flex items-center justify-between gap-2">
                     <p className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">
-                      Barcode e-wallet
+                      {qris?.image ? "QRIS pembayaran" : "Barcode e-wallet"}
                     </p>
                     <Badge tone="info">QRIS</Badge>
                   </div>
-                  <div
-                    className="mt-3 flex h-20 w-full items-stretch overflow-hidden rounded bg-white px-3"
-                    role="img"
-                    aria-label={`Barcode pembayaran ${order.receiptNumber}`}
-                  >
-                    {barcodeBits.map((bit, index) => (
-                      <span
-                        key={index}
-                        className={
-                          bit ? "flex-1 bg-slate-900" : "flex-1 bg-white"
-                        }
+                  {qris?.image ? (
+                    <>
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={qris.image}
+                        alt={`QRIS ${qris.merchant || order.receiptNumber}`}
+                        className="mx-auto mt-3 h-48 w-48 rounded-lg bg-white object-contain p-2 ring-1 ring-slate-200"
                       />
-                    ))}
-                  </div>
-                  <p className="mt-2 text-center font-mono text-[11px] tracking-[0.18em] text-slate-600">
-                    {order.receiptNumber}
-                  </p>
-                  <p className="mt-2 text-center text-xs text-slate-500">
-                    Tunjukkan barcode ini ke pelanggan sebelum konfirmasi.
-                  </p>
+                      <p className="mt-2 text-center text-sm font-semibold text-slate-900">
+                        {qris.merchant || "QRIS usaha"}
+                      </p>
+                      <p className="mt-1 text-center text-xs text-slate-500">
+                        Minta pelanggan memindai QRIS ini, lalu konfirmasi setelah
+                        pembayaran berhasil.
+                      </p>
+                    </>
+                  ) : (
+                    <>
+                      <div
+                        className="mt-3 flex h-20 w-full items-stretch overflow-hidden rounded bg-white px-3"
+                        role="img"
+                        aria-label={`Barcode pembayaran ${order.receiptNumber}`}
+                      >
+                        {barcodeBits.map((bit, index) => (
+                          <span
+                            key={index}
+                            className={
+                              bit ? "flex-1 bg-slate-900" : "flex-1 bg-white"
+                            }
+                          />
+                        ))}
+                      </div>
+                      <p className="mt-2 text-center font-mono text-[11px] tracking-[0.18em] text-slate-600">
+                        {order.receiptNumber}
+                      </p>
+                      <p className="mt-2 text-center text-xs text-slate-500">
+                        QRIS usaha belum diatur. Tunjukkan barcode ini ke
+                        pelanggan atau atur QRIS agar pembayaran lebih mudah.
+                      </p>
+                      <ButtonLink
+                        href={"/settings?section=preferensi" as never}
+                        variant="secondary"
+                        size="sm"
+                        className="mt-3 w-full"
+                      >
+                        Atur QRIS di pengaturan
+                      </ButtonLink>
+                    </>
+                  )}
                 </div>
               ) : null}
 

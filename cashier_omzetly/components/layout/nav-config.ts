@@ -35,6 +35,12 @@ export type NavGroup = {
   items: NavItem[];
   /** Paket minimum level grup. Jika tidak diisi, item-level yang berlaku. */
   minPlan?: PlanCode;
+  /**
+   * Grup tetap dipakai untuk aturan akses (`navRequirementForPath`) tetapi
+   * tidak dirender di sidebar. Dipakai untuk halaman yang sekarang dibuka
+   * lewat menu profil/pengaturan.
+   */
+  hidden?: boolean;
 };
 
 // ------------------------------------------------------------
@@ -74,6 +80,12 @@ export const navGroups: NavGroup[] = [
       {
         href: "/dashboard",
         label: "Dashboard",
+        minPlan: "lite",
+        allowedRoles: ALL_ROLES,
+      },
+      {
+        href: "/profile",
+        label: "Profil",
         minPlan: "lite",
         allowedRoles: ALL_ROLES,
       },
@@ -368,6 +380,10 @@ export const navGroups: NavGroup[] = [
   {
     id: "pengaturan",
     title: "Pengaturan",
+    // Konten pengaturan sekarang dibuka dari menu profil. Grup ini tetap
+    // disimpan agar aturan paket/role untuk /settings, /roles, dan modul
+    // profil tenant tidak hilang.
+    hidden: true,
     items: [
       {
         href: "/modules/tenants-me",
@@ -472,6 +488,7 @@ export function filterNavGroups(
   ctx: { planCode: PlanCode; role: TenantRole },
 ): NavGroup[] {
   return groups
+    .filter((group) => !group.hidden)
     .map((group) => {
       const groupMin = group.minPlan ?? "lite";
       if (!hasPlanAccess(ctx.planCode, groupMin)) {

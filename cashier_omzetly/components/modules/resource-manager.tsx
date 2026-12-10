@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { CalendarRange, Download, Upload } from "lucide-react";
-import { Button, Card, CardContent, Input } from "@/components/ui";
+import { Button, ButtonLink, Card, CardContent, Input } from "@/components/ui";
 import { apiList, apiRequest, proxyPath } from "@/lib/api/proxy";
 import {
   buildTemplateMatrix,
@@ -28,6 +28,8 @@ const FINANCE_KEYS = new Set([
   "inventory-movements",
   "inventory-balances",
 ]);
+// Modul yang formulir tambahnya dibuka di halaman khusus, bukan modal.
+const CREATE_PAGE_KEYS = new Set(["products", "expenses"]);
 
 type RelationMap = Record<
   string,
@@ -54,7 +56,7 @@ function valueAt(row: Row, key: string): unknown {
   return row[key] ?? row[camel(key)] ?? row[snake(key)];
 }
 
-function relationLabel(row: Row): string {
+export function relationLabel(row: Row): string {
   const candidates = [
     "name",
     "display_name",
@@ -127,7 +129,7 @@ function defaultFieldValue(field: ResourceField, row?: Row): string | boolean {
   return "";
 }
 
-function defaultValues(fields: ResourceField[], row?: Row): FormValues {
+export function defaultValues(fields: ResourceField[], row?: Row): FormValues {
   const values: FormValues = {};
   for (const field of fields) {
     values[field.name] = defaultFieldValue(field, row);
@@ -135,7 +137,7 @@ function defaultValues(fields: ResourceField[], row?: Row): FormValues {
   return values;
 }
 
-function buildPayload(fields: ResourceField[], values: FormValues): Record<string, unknown> {
+export function buildPayload(fields: ResourceField[], values: FormValues): Record<string, unknown> {
   const payload: Record<string, unknown> = {};
   for (const field of fields) {
     const raw = values[field.name];
@@ -261,6 +263,7 @@ export function ResourceManager({
   const [saving, setSaving] = useState(false);
 
   const isFinance = FINANCE_KEYS.has(config.key);
+  const usesCreatePage = CREATE_PAGE_KEYS.has(config.key);
   const dateKey = useMemo(() => detectDateKey(config), [config]);
 
   const load = useCallback(
@@ -611,9 +614,18 @@ export function ResourceManager({
                 {loading ? "Memuat." : "Segarkan"}
               </Button>
               {config.supports.create ? (
-                <Button type="button" size="sm" onClick={openCreate}>
-                  Tambah {config.label}
-                </Button>
+                usesCreatePage ? (
+                  <ButtonLink
+                    href={`/modules/${config.key}/new` as never}
+                    size="sm"
+                  >
+                    Tambah {config.label}
+                  </ButtonLink>
+                ) : (
+                  <Button type="button" size="sm" onClick={openCreate}>
+                    Tambah {config.label}
+                  </Button>
+                )
               ) : null}
             </div>
           </div>

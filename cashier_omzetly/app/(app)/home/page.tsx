@@ -736,6 +736,12 @@ export default function PosPage() {
                   <option value="card">Kartu (debit/kredit)</option>
                   <option value="other">Lainnya</option>
                 </select>
+                {paymentMethod === "e_wallet" ? (
+                  <p className="text-xs leading-5 text-slate-500">
+                    QRIS usaha akan ditampilkan di halaman pembayaran. Atur
+                    gambarnya di Pengaturan → Preferensi.
+                  </p>
+                ) : null}
               </div>
 
               {paymentMethod === "cash" ? (
