@@ -1,7 +1,16 @@
 "use client";
 
 import { useCallback, useMemo, useState } from "react";
-import { BarChart3, Download, RefreshCw } from "lucide-react";
+import {
+  BarChart3,
+  Download,
+  Package,
+  RefreshCw,
+  ShoppingCart,
+  SlidersHorizontal,
+  TrendingUp,
+  Wallet,
+} from "lucide-react";
 import {
   Badge,
   Button,
@@ -20,7 +29,12 @@ import { RevenueTrend } from "@/components/homepage/revenue-trend";
 import { TopProducts } from "@/components/homepage/top-products";
 import { formatRangeLabel } from "@/lib/date-range";
 import { errorMessage } from "@/lib/errors";
-import { formatCurrency, formatDate, formatDecimal, formatNumber } from "@/lib/format";
+import {
+  formatCurrency,
+  formatDate,
+  formatDecimal,
+  formatNumber,
+} from "@/lib/format";
 import { buildTrendPoints } from "@/lib/trend";
 import { useInitialLoad } from "@/lib/use-initial-load";
 
@@ -114,16 +128,32 @@ export default function ReportsPage() {
       ]);
 
     const errors: string[] = [];
-    if (dailyResult.status === "fulfilled") setDaily(dailyResult.value.data ?? []);
-    else errors.push(errorMessage(dailyResult.reason, "Laporan harian gagal dimuat."));
-    if (topResult.status === "fulfilled") setTopProducts(topResult.value.data ?? []);
-    else errors.push(errorMessage(topResult.reason, "Produk terlaris gagal dimuat."));
-    if (lowResult.status === "fulfilled") setLowStock(lowResult.value.data ?? []);
-    else errors.push(errorMessage(lowResult.reason, "Stok menipis gagal dimuat."));
-    if (valuationResult.status === "fulfilled") setValuation(valuationResult.value.data ?? []);
-    else errors.push(errorMessage(valuationResult.reason, "Nilai inventori gagal dimuat."));
+    if (dailyResult.status === "fulfilled")
+      setDaily(dailyResult.value.data ?? []);
+    else
+      errors.push(
+        errorMessage(dailyResult.reason, "Laporan harian gagal dimuat."),
+      );
+    if (topResult.status === "fulfilled")
+      setTopProducts(topResult.value.data ?? []);
+    else
+      errors.push(
+        errorMessage(topResult.reason, "Produk terlaris gagal dimuat."),
+      );
+    if (lowResult.status === "fulfilled")
+      setLowStock(lowResult.value.data ?? []);
+    else
+      errors.push(errorMessage(lowResult.reason, "Stok menipis gagal dimuat."));
+    if (valuationResult.status === "fulfilled")
+      setValuation(valuationResult.value.data ?? []);
+    else
+      errors.push(
+        errorMessage(valuationResult.reason, "Nilai inventori gagal dimuat."),
+      );
     if (branchResult.status === "fulfilled") {
-      setBranches(Array.isArray(branchResult.value.data) ? branchResult.value.data : []);
+      setBranches(
+        Array.isArray(branchResult.value.data) ? branchResult.value.data : [],
+      );
     }
 
     if (errors.length) setError(errors.join(" "));
@@ -148,7 +178,8 @@ export default function ReportsPage() {
   );
 
   const valuationTotal = useMemo(
-    () => valuation.reduce((sum, row) => sum + Number(row.estimated_value ?? 0), 0),
+    () =>
+      valuation.reduce((sum, row) => sum + Number(row.estimated_value ?? 0), 0),
     [valuation],
   );
 
@@ -163,7 +194,16 @@ export default function ReportsPage() {
   );
 
   function exportCsv() {
-    const header = ["Tanggal", "Cabang", "Transaksi", "Penjualan kotor", "Diskon", "Net", "Pengeluaran", "Waste"];
+    const header = [
+      "Tanggal",
+      "Cabang",
+      "Transaksi",
+      "Penjualan kotor",
+      "Diskon",
+      "Net",
+      "Pengeluaran",
+      "Waste",
+    ];
     const lines = daily.map((row) => [
       row.business_date,
       branchMap.get(row.branch_id) ?? row.branch_id,
@@ -175,7 +215,11 @@ export default function ReportsPage() {
       row.estimated_waste_loss,
     ]);
     const csv = [header, ...lines]
-      .map((line) => line.map((value) => `"${String(value).replaceAll('"', '""')}"`).join(","))
+      .map((line) =>
+        line
+          .map((value) => `"${String(value).replaceAll('"', '""')}"`)
+          .join(","),
+      )
       .join("\n");
     const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
@@ -187,20 +231,27 @@ export default function ReportsPage() {
   }
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-brand-600">
             Insight
           </p>
-          <h1 className="mt-1 text-2xl font-bold tracking-tight text-slate-900">Laporan</h1>
+          <h1 className="mt-1 text-2xl font-bold tracking-tight text-slate-900">
+            Laporan
+          </h1>
           <p className="mt-2 max-w-2xl text-sm text-slate-600">
-            Ringkasan penjualan, produk terlaris, stok menipis, dan nilai inventori
-            langsung dari database.
+            Ringkasan penjualan, produk terlaris, stok menipis, dan nilai
+            inventori langsung dari database.
           </p>
         </div>
-        <div className="flex items-center gap-2">
-          <Button variant="secondary" size="sm" onClick={() => void load()} disabled={loading}>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => void load()}
+            disabled={loading}
+          >
             <RefreshCw className="h-4 w-4" /> Muat ulang
           </Button>
           <Button size="sm" onClick={exportCsv} disabled={daily.length === 0}>
@@ -210,91 +261,159 @@ export default function ReportsPage() {
       </div>
 
       <Card>
-        <CardContent className="grid gap-3 pt-5 sm:grid-cols-2 lg:grid-cols-4">
-          <div>
-            <Label htmlFor="report-from">Dari tanggal</Label>
-            <Input
-              id="report-from"
-              type="date"
-              value={fromDate}
-              onChange={(event) => setFromDate(event.target.value)}
+        <CardContent className="space-y-4 pt-5">
+          <div className="flex items-center gap-2 text-sm font-semibold text-slate-800">
+            <SlidersHorizontal
+              className="h-4 w-4 text-slate-500"
+              aria-hidden="true"
             />
+            Filter laporan
           </div>
-          <div>
-            <Label htmlFor="report-to">Sampai tanggal</Label>
-            <Input
-              id="report-to"
-              type="date"
-              value={toDate}
-              onChange={(event) => setToDate(event.target.value)}
-            />
-          </div>
-          <div>
-            <Label htmlFor="report-branch">Cabang</Label>
-            <Select
-              id="report-branch"
-              value={branchId}
-              onChange={(event) => setBranchId(event.target.value)}
-            >
-              <option value="">Semua cabang</option>
-              {branches.map((branch) => (
-                <option key={branch.id} value={branch.id}>
-                  {branch.name}
-                </option>
-              ))}
-            </Select>
-          </div>
-          <div className="flex items-end">
-            <Button className="w-full" onClick={() => void load()} disabled={loading}>
-              {loading ? "Memuat..." : "Terapkan"}
-            </Button>
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 lg:items-end">
+            <div>
+              <Label htmlFor="report-from">Dari tanggal</Label>
+              <Input
+                id="report-from"
+                type="date"
+                value={fromDate}
+                onChange={(event) => setFromDate(event.target.value)}
+              />
+            </div>
+            <div>
+              <Label htmlFor="report-to">Sampai tanggal</Label>
+              <Input
+                id="report-to"
+                type="date"
+                value={toDate}
+                onChange={(event) => setToDate(event.target.value)}
+              />
+            </div>
+            <div>
+              <Label htmlFor="report-branch">Cabang</Label>
+              <Select
+                id="report-branch"
+                value={branchId}
+                onChange={(event) => setBranchId(event.target.value)}
+              >
+                <option value="">Semua cabang</option>
+                {branches.map((branch) => (
+                  <option key={branch.id} value={branch.id}>
+                    {branch.name}
+                  </option>
+                ))}
+              </Select>
+            </div>
+            <div>
+              <Button
+                className="w-full"
+                onClick={() => void load()}
+                disabled={loading}
+              >
+                {loading ? "Memuat..." : "Terapkan"}
+              </Button>
+            </div>
           </div>
         </CardContent>
       </Card>
 
       {error ? (
-        <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
+        <div
+          role="alert"
+          className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700"
+        >
           {error}
         </div>
       ) : null}
 
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Card>
-          <CardContent className="pt-5">
-            <p className="text-xs font-medium uppercase tracking-wide text-slate-500">Penjualan net</p>
-            <p className="mt-1 text-2xl font-bold text-brand-700">{formatCurrency(totals.net)}</p>
-            <p className="mt-1 text-xs text-slate-500">{formatNumber(totals.transactions)} transaksi</p>
+          <CardContent className="flex items-start justify-between gap-3 pt-5">
+            <div className="min-w-0 space-y-1">
+              <p className="text-xs font-medium uppercase tracking-wide text-slate-500">
+                Penjualan net
+              </p>
+              <p className="truncate text-2xl font-bold text-brand-700">
+                {formatCurrency(totals.net)}
+              </p>
+              <p className="text-xs text-slate-500">
+                {formatNumber(totals.transactions)} transaksi
+              </p>
+            </div>
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-brand-600">
+              <TrendingUp className="h-5 w-5" aria-hidden="true" />
+            </span>
           </CardContent>
         </Card>
+
         <Card>
-          <CardContent className="pt-5">
-            <p className="text-xs font-medium uppercase tracking-wide text-slate-500">Penjualan kotor</p>
-            <p className="mt-1 text-2xl font-bold text-slate-900">{formatCurrency(totals.gross)}</p>
-            <p className="mt-1 text-xs text-slate-500">Sebelum diskon & pengeluaran</p>
+          <CardContent className="flex items-start justify-between gap-3 pt-5">
+            <div className="min-w-0 space-y-1">
+              <p className="text-xs font-medium uppercase tracking-wide text-slate-500">
+                Penjualan kotor
+              </p>
+              <p className="truncate text-2xl font-bold text-slate-900">
+                {formatCurrency(totals.gross)}
+              </p>
+              <p className="text-xs text-slate-500">
+                Sebelum diskon & pengeluaran
+              </p>
+            </div>
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600">
+              <ShoppingCart className="h-5 w-5" aria-hidden="true" />
+            </span>
           </CardContent>
         </Card>
+
         <Card>
-          <CardContent className="pt-5">
-            <p className="text-xs font-medium uppercase tracking-wide text-slate-500">Pengeluaran</p>
-            <p className="mt-1 text-2xl font-bold text-slate-900">{formatCurrency(totals.expenses)}</p>
-            <p className="mt-1 text-xs text-slate-500">Waste {formatCurrency(totals.waste)}</p>
+          <CardContent className="flex items-start justify-between gap-3 pt-5">
+            <div className="min-w-0 space-y-1">
+              <p className="text-xs font-medium uppercase tracking-wide text-slate-500">
+                Pengeluaran
+              </p>
+              <p className="truncate text-2xl font-bold text-slate-900">
+                {formatCurrency(totals.expenses)}
+              </p>
+              <p className="text-xs text-slate-500">
+                Waste {formatCurrency(totals.waste)}
+              </p>
+            </div>
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-amber-600">
+              <Wallet className="h-5 w-5" aria-hidden="true" />
+            </span>
           </CardContent>
         </Card>
+
         <Card>
-          <CardContent className="pt-5">
-            <p className="text-xs font-medium uppercase tracking-wide text-slate-500">Nilai inventori</p>
-            <p className="mt-1 text-2xl font-bold text-slate-900">{formatCurrency(valuationTotal)}</p>
-            <p className="mt-1 text-xs text-slate-500">{valuation.length} baris stok</p>
+          <CardContent className="flex items-start justify-between gap-3 pt-5">
+            <div className="min-w-0 space-y-1">
+              <p className="text-xs font-medium uppercase tracking-wide text-slate-500">
+                Nilai inventori
+              </p>
+              <p className="truncate text-2xl font-bold text-slate-900">
+                {formatCurrency(valuationTotal)}
+              </p>
+              <p className="text-xs text-slate-500">
+                {valuation.length} baris stok
+              </p>
+            </div>
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-violet-50 text-violet-600">
+              <Package className="h-5 w-5" aria-hidden="true" />
+            </span>
           </CardContent>
         </Card>
       </div>
 
-      <RevenueTrend points={trendPoints} rangeLabel={rangeLabel} />
+      {/* BARIS 1: Tren Penjualan & Produk Terlaris */}
+      <div className="grid items-start gap-4 xl:grid-cols-[1.35fr_0.65fr]">
+        <RevenueTrend points={trendPoints} rangeLabel={rangeLabel} />
+        <TopProducts rows={topProducts} rangeLabel={rangeLabel} />
+      </div>
 
-      <div className="grid gap-4 xl:grid-cols-[1.35fr_0.65fr]">
+      {/* BARIS 2: Ringkasan Harian & Stok Menipis */}
+      <div className="grid items-start gap-4 xl:grid-cols-[1.35fr_0.65fr]">
         <Card>
           <CardHeader>
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-3">
               <CardTitle>Ringkasan harian</CardTitle>
               <Badge tone="info">{daily.length} hari</Badge>
             </div>
@@ -302,7 +421,9 @@ export default function ReportsPage() {
           <CardContent>
             {loading ? (
               <div className="space-y-2">
-                {[0, 1, 2, 3].map((key) => <Skeleton key={key} className="h-10 w-full" />)}
+                {[0, 1, 2, 3].map((key) => (
+                  <Skeleton key={key} className="h-10 w-full" />
+                ))}
               </div>
             ) : daily.length === 0 ? (
               <EmptyState
@@ -325,46 +446,95 @@ export default function ReportsPage() {
                   </thead>
                   <tbody className="divide-y divide-slate-100">
                     {daily.map((row) => (
-                      <tr key={`${row.branch_id}-${row.business_date}`}>
-                        <td className="py-2.5 pr-3">{formatDate(row.business_date)}</td>
-                        <td className="py-2.5 pr-3">{branchMap.get(row.branch_id) ?? "Cabang"}</td>
-                        <td className="py-2.5 pr-3 text-right">{formatNumber(row.transaction_count)}</td>
-                        <td className="py-2.5 pr-3 text-right font-medium">{formatCurrency(row.net_sales)}</td>
-                        <td className="py-2.5 pr-3 text-right">{formatCurrency(row.recorded_expenses)}</td>
-                        <td className="py-2.5 text-right">{formatCurrency(row.estimated_waste_loss)}</td>
+                      <tr
+                        key={`${row.branch_id}-${row.business_date}`}
+                        className="hover:bg-slate-50/60"
+                      >
+                        <td className="py-2.5 pr-3">
+                          {formatDate(row.business_date)}
+                        </td>
+                        <td className="py-2.5 pr-3 text-slate-600">
+                          {branchMap.get(row.branch_id) ?? "Cabang"}
+                        </td>
+                        <td className="py-2.5 pr-3 text-right tabular-nums">
+                          {formatNumber(row.transaction_count)}
+                        </td>
+                        <td className="py-2.5 pr-3 text-right font-medium tabular-nums">
+                          {formatCurrency(row.net_sales)}
+                        </td>
+                        <td className="py-2.5 pr-3 text-right tabular-nums">
+                          {formatCurrency(row.recorded_expenses)}
+                        </td>
+                        <td className="py-2.5 text-right tabular-nums">
+                          {formatCurrency(row.estimated_waste_loss)}
+                        </td>
                       </tr>
                     ))}
                   </tbody>
+                  <tfoot className="border-t border-slate-200 text-sm font-semibold text-slate-900">
+                    <tr>
+                      <td className="py-2.5 pr-3" colSpan={2}>
+                        Total
+                      </td>
+                      <td className="py-2.5 pr-3 text-right tabular-nums">
+                        {formatNumber(totals.transactions)}
+                      </td>
+                      <td className="py-2.5 pr-3 text-right tabular-nums">
+                        {formatCurrency(totals.net)}
+                      </td>
+                      <td className="py-2.5 pr-3 text-right tabular-nums">
+                        {formatCurrency(totals.expenses)}
+                      </td>
+                      <td className="py-2.5 text-right tabular-nums">
+                        {formatCurrency(totals.waste)}
+                      </td>
+                    </tr>
+                  </tfoot>
                 </table>
               </div>
             )}
           </CardContent>
         </Card>
 
-        <div className="space-y-4">
-          <TopProducts rows={topProducts} rangeLabel={rangeLabel} />
-
-          <Card>
-            <CardHeader><CardTitle>Stok menipis</CardTitle></CardHeader>
-            <CardContent className="space-y-3">
-              {lowStock.length === 0 ? (
-                <p className="text-sm text-slate-500">Semua bahan di atas batas aman.</p>
-              ) : (
-                lowStock.map((item) => (
-                  <div key={item.ingredient_id} className="flex items-center justify-between gap-3">
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-medium text-slate-900">{item.name}</p>
-                      <p className="text-xs text-slate-500">
-                        {formatDecimal(item.quantity_on_hand)} / {formatDecimal(item.reorder_point)} {item.base_unit}
-                      </p>
-                    </div>
-                    <Badge tone="danger">Menipis</Badge>
-                  </div>
-                ))
-              )}
+        <Card>
+          <CardHeader>
+            <div className="flex items-center justify-between gap-3">
+              <CardTitle>Stok menipis</CardTitle>
+              {lowStock.length > 0 ? (
+                <Badge tone="danger">{lowStock.length} item</Badge>
+              ) : null}
+            </div>
+          </CardHeader>
+          {lowStock.length === 0 ? (
+            <CardContent>
+              <p className="text-sm text-slate-500">
+                Semua bahan di atas batas aman.
+              </p>
             </CardContent>
-          </Card>
-        </div>
+          ) : (
+            <CardContent className="divide-y divide-slate-100 p-0">
+              {lowStock.map((item) => (
+                <div
+                  key={item.ingredient_id}
+                  className="flex items-center justify-between gap-3 px-5 py-3"
+                >
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-medium text-slate-900">
+                      {item.name}
+                    </p>
+                    <p className="text-xs text-slate-500">
+                      {formatDecimal(item.quantity_on_hand)} /{" "}
+                      {formatDecimal(item.reorder_point)} {item.base_unit}
+                    </p>
+                  </div>
+                  <Badge tone="danger" className="shrink-0">
+                    Menipis
+                  </Badge>
+                </div>
+              ))}
+            </CardContent>
+          )}
+        </Card>
       </div>
     </div>
   );
