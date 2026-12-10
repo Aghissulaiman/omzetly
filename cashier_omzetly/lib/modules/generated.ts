@@ -932,10 +932,10 @@ export const resources: ResourceConfig[] = [
       },
       {
         "name": "categoryId",
-        "label": "Kategori",
+        "label": "Kategori biaya",
         "type": "relation",
         "required": false,
-        "relationPath": "/categories"
+        "relationPath": "/expense-categories"
       },
       {
         "name": "expenseNumber",

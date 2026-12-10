@@ -58,12 +58,7 @@ const ALL_ROLES: TenantRole[] = [
 
 const OWNER_ADMIN: TenantRole[] = ["owner", "admin"];
 const OWNER_ADMIN_MANAGER: TenantRole[] = ["owner", "admin", "manager"];
-const OP_STAFF: TenantRole[] = [
-  "owner",
-  "admin",
-  "manager",
-  "cashier",
-];
+const OP_STAFF: TenantRole[] = ["owner", "admin", "manager", "cashier"];
 const STOCK_STAFF: TenantRole[] = [
   "owner",
   "admin",
@@ -80,12 +75,6 @@ export const navGroups: NavGroup[] = [
       {
         href: "/dashboard",
         label: "Dashboard",
-        minPlan: "lite",
-        allowedRoles: ALL_ROLES,
-      },
-      {
-        href: "/profile",
-        label: "Profil",
         minPlan: "lite",
         allowedRoles: ALL_ROLES,
       },
@@ -423,7 +412,10 @@ export function hasPlanAccess(current: PlanCode, required?: PlanCode): boolean {
   return PLAN_RANK[current] >= PLAN_RANK[required];
 }
 
-export function hasRoleAccess(role: TenantRole, allowedRoles?: TenantRole[]): boolean {
+export function hasRoleAccess(
+  role: TenantRole,
+  allowedRoles?: TenantRole[],
+): boolean {
   if (!allowedRoles || allowedRoles.length === 0) return true;
   return allowedRoles.includes(role);
 }
@@ -460,7 +452,8 @@ export function navRequirementForPath(
   // menu LITE tetap bisa membuka halaman tersebut.
   matches.sort(
     (a, b) =>
-      b.href.length - a.href.length || PLAN_RANK[a.minPlan] - PLAN_RANK[b.minPlan],
+      b.href.length - a.href.length ||
+      PLAN_RANK[a.minPlan] - PLAN_RANK[b.minPlan],
   );
   return { minPlan: matches[0].minPlan, allowedRoles: matches[0].allowedRoles };
 }
