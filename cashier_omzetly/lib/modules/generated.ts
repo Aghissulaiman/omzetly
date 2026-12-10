@@ -420,7 +420,12 @@ export const resources: ResourceConfig[] = [
       {
         "key": "barcode",
         "label": "Barcode",
-        "format": "mono"
+        "format": "barcode"
+      },
+      {
+        "key": "stock_quantity",
+        "label": "Stok",
+        "format": "text"
       },
       {
         "key": "cost_price",
@@ -480,6 +485,12 @@ export const resources: ResourceConfig[] = [
         "label": "Harga jual",
         "type": "number",
         "required": true
+      },
+      {
+        "name": "stockQuantity",
+        "label": "Stok produk",
+        "type": "number",
+        "required": false
       },
       {
         "name": "description",

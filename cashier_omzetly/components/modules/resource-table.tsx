@@ -1,4 +1,5 @@
 import { Badge, EmptyState, LayersIcon } from "@/components/ui";
+import { BarcodeSvg, barcodeSafeValue } from "@/components/ui/barcode";
 import { Eye, Pencil, Trash2 } from "lucide-react";
 import { formatCurrency, formatDateTime } from "@/lib/format";
 import type { ResourceColumn } from "@/lib/modules/types";
@@ -128,6 +129,18 @@ function Cell({
       return (
         <span className="font-mono text-xs text-slate-500">{display}</span>
       );
+    case "barcode": {
+      if (!barcodeSafeValue(display)) {
+        return (
+          <span className="font-mono text-xs text-slate-500">{display}</span>
+        );
+      }
+      return (
+        <div className="w-40 max-w-full">
+          <BarcodeSvg value={display} height={26} />
+        </div>
+      );
+    }
     default:
       return <span title={display}>{display}</span>;
   }

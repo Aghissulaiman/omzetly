@@ -19,6 +19,11 @@ const CODE39: Record<string, string> = {
   "*": "nwnnwnwnn",
 };
 
+/** Code39 hanya mendukung subset karakter ini; karakter lain akan dilewati. */
+export function barcodeSafeValue(value: string): string {
+  return value.toUpperCase().replace(/[^0-9A-Z\-. $/+%]/g, "");
+}
+
 function encodeCode39(value: string): string[] {
   const normalized = `*${value.toUpperCase()}*`;
   const bars: string[] = [];
@@ -46,8 +51,9 @@ export function BarcodeSvg({
   height?: number;
   className?: string;
 }) {
+  const normalized = barcodeSafeValue(value);
   const { width, rects } = useMemo(() => {
-    const bars = encodeCode39(value);
+    const bars = encodeCode39(normalized);
     const narrow = 1.4;
     let x = 10;
     const out: Array<{ x: number; w: number }> = [];
@@ -57,7 +63,9 @@ export function BarcodeSvg({
       x += w;
     }
     return { width: Math.max(120, Math.ceil(x + 10)), rects: out };
-  }, [value]);
+  }, [normalized]);
+
+  if (!normalized) return null;
 
   return (
     <svg
@@ -65,7 +73,7 @@ export function BarcodeSvg({
       width="100%"
       height={height + 18}
       role="img"
-      aria-label={`Barcode ${value}`}
+      aria-label={`Barcode ${normalized}`}
       className={className}
       preserveAspectRatio="xMidYMid meet"
       style={{ maxWidth: "100%", display: "block" }}
@@ -82,7 +90,7 @@ export function BarcodeSvg({
         fontFamily="ui-monospace, SFMono-Regular, Menlo, monospace"
         fill="#334155"
       >
-        {value.toUpperCase()}
+        {normalized}
       </text>
     </svg>
   );

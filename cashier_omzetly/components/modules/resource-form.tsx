@@ -1,4 +1,5 @@
 import { Button, Input, Label } from "@/components/ui";
+import { BarcodeSvg, barcodeSafeValue } from "@/components/ui/barcode";
 import { Wand2 } from "lucide-react";
 import type { ResourceField } from "@/lib/modules/types";
 
@@ -424,6 +425,33 @@ export function ResourceForm({
           );
         }
 
+        if (field.name === "stockQuantity") {
+          return (
+            <div key={field.name}>
+              {label}
+              <Input
+                id={field.name}
+                type="number"
+                min={0}
+                step="any"
+                value={String(value)}
+                onChange={(event) => {
+                  const next = event.target.value;
+                  if (next === "" || Number(next) >= 0) {
+                    onChange(field.name, next);
+                  }
+                }}
+                placeholder="0"
+                className="mt-2"
+              />
+              <p className="mt-1 text-xs text-slate-500">
+                Stok saat ini untuk produk tanpa resep. Produk beresep dihitung
+                otomatis dari stok bahan.
+              </p>
+            </div>
+          );
+        }
+
         if (field.name === "barcode") {
           return (
             <div key={field.name}>
@@ -453,6 +481,24 @@ export function ResourceForm({
                 Barcode unik untuk scan di kasir. Kosongkan untuk memakai SKU
                 sebagai barcode.
               </p>
+              {String(values.barcode ?? "").trim() ? (
+                <div className="mt-3 rounded-xl border border-slate-200 bg-white p-3">
+                  {barcodeSafeValue(String(values.barcode ?? "")) ? (
+                    <BarcodeSvg
+                      value={String(values.barcode ?? "")}
+                      height={44}
+                    />
+                  ) : (
+                    <p className="text-xs text-amber-600">
+                      Barcode mengandung karakter yang tidak didukung tampilan
+                      Code39. Gunakan huruf, angka, atau tanda - . $ / + %.
+                    </p>
+                  )}
+                  <p className="mt-2 text-center font-mono text-xs text-slate-500">
+                    {String(values.barcode ?? "")}
+                  </p>
+                </div>
+              ) : null}
             </div>
           );
         }

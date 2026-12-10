@@ -5,43 +5,34 @@ import { useEffect, useRef, useState } from "react";
 import { Camera, Keyboard, ScanLine, Search, StopCircle } from "lucide-react";
 import { Button, Card, CardContent, CardHeader, CardTitle, Input } from "@/components/ui";
 import { BarcodeSvg } from "@/components/ui/barcode";
+import {
+  barcodeScannerErrorMessage,
+  startBarcodeScanner,
+  type BarcodeScannerControls,
+} from "@/lib/barcode-scanner";
 
 type ScanResult = { value: string; format?: string; at: string };
 
 export default function BarcodeScanPage() {
   const videoRef = useRef<HTMLVideoElement>(null);
-  const streamRef = useRef<MediaStream | null>(null);
-  const rafRef = useRef<number | null>(null);
-  const detectorRef = useRef<any>(null);
+  const scannerRef = useRef<BarcodeScannerControls | null>(null);
+  const scanSessionRef = useRef(0);
+  const scanStartingRef = useRef(false);
 
-  const [supported, setSupported] = useState<boolean | null>(null);
   const [scanning, setScanning] = useState(false);
   const [manual, setManual] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [results, setResults] = useState<ScanResult[]>([]);
 
   useEffect(() => {
-    const ok = typeof window !== "undefined" && "BarcodeDetector" in window;
-    setSupported(ok);
-    if (ok) {
-      try {
-        // @ts-ignore - BarcodeDetector is not in all TS libs
-        detectorRef.current = new window.BarcodeDetector({
-          formats: ["code_128", "code_39", "ean_13", "ean_8", "qr_code", "upc_a", "upc_e"],
-        });
-      } catch {
-        setSupported(false);
-      }
-    }
     return () => stopScan();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   function pushResult(value: string, format?: string) {
     const clean = value.trim();
     if (!clean) return;
     setResults((prev) => {
-      if (prev[0]?.value === clean) return prev;
+      if (prev.slice(0, 3).some((item) => item.value === clean)) return prev;
       return [{ value: clean, format, at: new Date().toLocaleTimeString("id-ID") }, ...prev].slice(0, 10);
     });
     setManual(clean);
@@ -49,51 +40,47 @@ export default function BarcodeScanPage() {
 
   async function startScan() {
     setError(null);
-    if (!("BarcodeDetector" in window)) {
-      setSupported(false);
-      setError("Browser tidak mendukung BarcodeDetector. Gunakan input manual di bawah.");
+    if (scannerRef.current || scanStartingRef.current) return;
+    const video = videoRef.current;
+    if (!video) {
+      setError("Kamera belum siap. Coba lagi sebentar.");
       return;
     }
+    scanStartingRef.current = true;
+    const session = ++scanSessionRef.current;
+    setScanning(true);
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: { ideal: "environment" } },
-        audio: false,
-      });
-      streamRef.current = stream;
-      if (videoRef.current) {
-        videoRef.current.srcObject = stream;
-        await videoRef.current.play();
+      const scanner = await startBarcodeScanner(
+        video,
+        (detection) => {
+          pushResult(detection.value, detection.format ?? "kamera");
+        },
+        {
+          onError: (cause) => {
+            if (scanSessionRef.current !== session) return;
+            setError(barcodeScannerErrorMessage(cause));
+            stopScan();
+          },
+        },
+      );
+      if (scanSessionRef.current !== session) {
+        scanner.stop();
+        return;
       }
-      setScanning(true);
-
-      const tick = async () => {
-        if (!videoRef.current || !detectorRef.current || !streamRef.current) return;
-        try {
-          const barcodes = await detectorRef.current.detect(videoRef.current);
-          if (barcodes && barcodes.length > 0) {
-            const b = barcodes[0];
-            if (b.rawValue) pushResult(b.rawValue, b.format);
-          }
-        } catch {
-          // ignore frame errors
-        }
-        rafRef.current = requestAnimationFrame(() => void tick());
-      };
-      rafRef.current = requestAnimationFrame(() => void tick());
-    } catch (e) {
-      setError("Tidak bisa mengakses kamera. Pastikan izin kamera diaktifkan, atau gunakan input manual.");
+      scannerRef.current = scanner;
+    } catch (cause) {
+      if (scanSessionRef.current !== session) return;
+      setError(barcodeScannerErrorMessage(cause));
       setScanning(false);
+    } finally {
+      scanStartingRef.current = false;
     }
   }
 
   function stopScan() {
-    if (rafRef.current) cancelAnimationFrame(rafRef.current);
-    rafRef.current = null;
-    if (streamRef.current) {
-      streamRef.current.getTracks().forEach((t) => t.stop());
-      streamRef.current = null;
-    }
-    if (videoRef.current) videoRef.current.srcObject = null;
+    scanSessionRef.current += 1;
+    scannerRef.current?.stop();
+    scannerRef.current = null;
     setScanning(false);
   }
 
@@ -129,9 +116,7 @@ export default function BarcodeScanPage() {
                   <ScanLine className="h-8 w-8 text-white/80" />
                   <p className="text-sm font-medium text-white">Kamera belum aktif</p>
                   <p className="text-xs text-white/70">
-                    {supported === false
-                      ? "Browser ini mungkin tidak mendukung scan otomatis. Gunakan input manual."
-                      : "Klik mulai scan untuk mengaktifkan kamera."}
+                    Klik mulai scan untuk mengaktifkan kamera. Mendukung Chrome, Edge, Firefox, dan Safari.
                   </p>
                 </div>
               ) : (

@@ -78,6 +78,21 @@ async function consumeStock(
     [requestContext.tenantId(), productId, soldAt.toISOString().slice(0, 10)],
   );
 
+  // Products without a recipe use the simple per-product stock counter instead
+  // of ingredient balances. Clamp at zero so a sale can still complete when the
+  // counter was never filled in (legacy products).
+  if (recipes.rows.length === 0) {
+    const delta = quantity(reversal ? soldQuantity : -soldQuantity);
+    await requestContext.db().query(
+      `UPDATE ${table('products')}
+       SET stock_quantity = GREATEST(0, stock_quantity + $3::numeric),
+           updated_at = now()
+       WHERE tenant_id = $1 AND id = $2`,
+      [requestContext.tenantId(), productId, delta],
+    );
+    return;
+  }
+
   for (const recipe of recipes.rows) {
     const consumed = (Number(recipe.quantity) / Number(recipe.expected_yield)) * soldQuantity;
     await insertRecord('stock_movements', {
