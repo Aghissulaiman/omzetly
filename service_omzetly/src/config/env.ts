@@ -49,6 +49,11 @@ const envSchema = z
       .transform((value) => value === 'true'),
     CASHIER_APP_URL: z.string().url().default('http://localhost:3002'),
 
+    // Supabase Storage (product images). Secret key stays server-side only.
+    SUPABASE_URL: z.string().url().optional(),
+    SUPABASE_SECRET_KEY: z.string().trim().min(1).optional(),
+    SUPABASE_STORAGE_BUCKET: z.string().trim().min(1).default('product-images'),
+
     CORS_ORIGINS: z.string().default('http://localhost:3000,http://localhost:5173'),
     RATE_LIMIT_WINDOW_MS: positiveInt.default(60_000),
     RATE_LIMIT_MAX: positiveInt.default(300),

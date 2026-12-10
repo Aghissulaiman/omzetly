@@ -1,6 +1,7 @@
+import { useState, type ChangeEvent } from "react";
+import { ImagePlus, LoaderCircle, Trash2, Wand2 } from "lucide-react";
 import { Button, Input, Label } from "@/components/ui";
 import { BarcodeSvg, barcodeSafeValue } from "@/components/ui/barcode";
-import { Wand2 } from "lucide-react";
 import type { ResourceField } from "@/lib/modules/types";
 
 export type FormValues = Record<string, string | boolean>;
@@ -56,6 +57,99 @@ function generateBarcode(sku: string): string {
   const stamp = Date.now().toString(36).toUpperCase().slice(-5);
   const random = Math.random().toString(36).slice(2, 6).toUpperCase();
   return `${prefix}-${stamp}${random}`;
+}
+
+function readFileAsDataUrl(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result ?? ""));
+    reader.onerror = () => reject(new Error("Gagal membaca file gambar."));
+    reader.readAsDataURL(file);
+  });
+}
+
+function ImageUploadField({
+  value,
+  onChange,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  const [uploading, setUploading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function handleFile(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+
+    setUploading(true);
+    setError(null);
+    try {
+      const dataUrl = await readFileAsDataUrl(file);
+      const response = await fetch("/api/backend/products/upload-image", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify({ fileName: file.name, dataUrl }),
+      });
+      const payload = (await response.json().catch(() => null)) as
+        | { success?: boolean; data?: { publicUrl?: string }; error?: { message?: string } }
+        | null;
+      if (!response.ok || !payload?.success || !payload.data?.publicUrl) {
+        throw new Error(payload?.error?.message ?? "Gagal mengunggah gambar.");
+      }
+      onChange(payload.data.publicUrl);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Gagal mengunggah gambar.");
+    } finally {
+      setUploading(false);
+    }
+  }
+
+  return (
+    <div className="space-y-2">
+      {value ? (
+        <div className="relative overflow-hidden rounded-xl border border-slate-200 bg-slate-50">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={value} alt="Preview produk" className="h-40 w-full object-contain bg-white" />
+          <button
+            type="button"
+            onClick={() => onChange("")}
+            className="absolute right-2 top-2 inline-flex items-center gap-1 rounded-lg bg-white/90 px-2 py-1 text-xs font-medium text-rose-600 shadow-sm ring-1 ring-rose-200 hover:bg-rose-50"
+          >
+            <Trash2 className="h-3.5 w-3.5" />
+            Hapus
+          </button>
+        </div>
+      ) : (
+        <label className="flex h-40 cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-slate-300 bg-slate-50 text-slate-500 hover:border-brand-300 hover:bg-brand-50/40 hover:text-brand-700">
+          {uploading ? (
+            <LoaderCircle className="h-6 w-6 animate-spin" />
+          ) : (
+            <ImagePlus className="h-6 w-6" />
+          )}
+          <span className="text-xs font-medium">
+            {uploading ? "Mengunggah..." : "Klik untuk upload gambar"}
+          </span>
+          <span className="text-[11px] text-slate-400">JPG, PNG, WEBP, GIF · maks 5MB</span>
+          <input
+            type="file"
+            accept="image/jpeg,image/png,image/webp,image/gif"
+            className="hidden"
+            onChange={handleFile}
+            disabled={uploading}
+          />
+        </label>
+      )}
+      {!value && !uploading ? null : null}
+      {error ? <p className="text-xs text-rose-600">{error}</p> : null}
+      {value ? (
+        <p className="truncate text-[11px] text-slate-400" title={value}>
+          {value}
+        </p>
+      ) : null}
+    </div>
+  );
 }
 
 function ItemControl({
@@ -421,6 +515,23 @@ export function ResourceForm({
                   className="mt-2"
                 />
               )}
+            </div>
+          );
+        }
+
+        if (field.type === "image") {
+          return (
+            <div key={field.name} className="sm:col-span-2">
+              {label}
+              <div className="mt-2">
+                <ImageUploadField
+                  value={String(value)}
+                  onChange={(nextValue) => onChange(field.name, nextValue)}
+                />
+              </div>
+              <p className="mt-1 text-xs text-slate-500">
+                Upload gambar produk. File disimpan ke storage (bukan link manual).
+              </p>
             </div>
           );
         }

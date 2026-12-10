@@ -141,6 +141,13 @@ function Cell({
         </div>
       );
     }
+    case "image":
+      return (
+        <div className="h-10 w-10 overflow-hidden rounded-lg border border-slate-200 bg-slate-50">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={display} alt="" className="h-full w-full object-cover" loading="lazy" />
+        </div>
+      );
     default:
       return <span title={display}>{display}</span>;
   }

@@ -54,9 +54,32 @@ export type MidtransTransactionStatus = {
 };
 
 type MidtransErrorBody = {
+  status_code?: string;
   status_message?: string;
   error_messages?: string[];
 };
+
+/**
+ * Midtrans rejected the request. Keeping the HTTP status lets callers tell a
+ * "transaction not found" apart from a real configuration error.
+ */
+export class MidtransApiError extends BadRequestError {
+  constructor(
+    message: string,
+    public readonly httpStatus: number,
+    public readonly midtransStatusCode?: string,
+  ) {
+    super(message);
+    this.name = 'MidtransApiError';
+  }
+}
+
+export function isMidtransNotFound(error: unknown): boolean {
+  return (
+    error instanceof MidtransApiError &&
+    (error.httpStatus === 404 || error.midtransStatusCode === '404')
+  );
+}
 
 function serverKey(): string {
   if (!env.MIDTRANS_SERVER_KEY) {
@@ -117,7 +140,26 @@ async function midtransRequest<T>(
 
   if (!response.ok) {
     logger.warn({ status: response.status, body }, 'Midtrans returned an error');
-    throw new BadRequestError(errorMessage(body as MidtransErrorBody | null, fallbackMessage));
+    const errorBody = body as MidtransErrorBody | null;
+    throw new MidtransApiError(
+      errorMessage(errorBody, fallbackMessage),
+      response.status,
+      errorBody?.status_code,
+    );
+  }
+
+  // Midtrans can answer HTTP 200 with a "transaction doesn't exist" body when
+  // the order cannot be looked up by order_id (common for BI SNAP/DANA flows).
+  const errorBody = body as (MidtransErrorBody & { transaction_status?: string }) | null;
+  if (
+    errorBody?.status_code === '404' &&
+    typeof errorBody.transaction_status !== 'string'
+  ) {
+    throw new MidtransApiError(
+      errorMessage(errorBody, fallbackMessage),
+      404,
+      errorBody.status_code,
+    );
   }
 
   return body as T;
@@ -149,6 +191,21 @@ export async function getMidtransTransactionStatus(
 ): Promise<MidtransTransactionStatus> {
   return midtransRequest<MidtransTransactionStatus>(
     `${apiBaseUrl()}/v2/${encodeURIComponent(orderId)}/status`,
+    { method: 'GET' },
+    'Gagal memeriksa status pembayaran.',
+  );
+}
+
+/**
+ * Snap exposes its own status endpoint keyed by token. DANA (and other BI SNAP
+ * channels) cannot be looked up by order_id through the Core API, so this is
+ * the fallback that still reports settlement for those transactions.
+ */
+export async function getSnapTransactionStatus(
+  token: string,
+): Promise<MidtransTransactionStatus> {
+  return midtransRequest<MidtransTransactionStatus>(
+    `${snapBaseUrl()}/snap/v1/transactions/${encodeURIComponent(token)}/status`,
     { method: 'GET' },
     'Gagal memeriksa status pembayaran.',
   );

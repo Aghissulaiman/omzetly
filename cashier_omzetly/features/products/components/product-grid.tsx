@@ -27,8 +27,32 @@ function ProductCard({ product }: { product: ProductView }) {
     .slice(0, 32) || product.id.slice(0, 12);
 
   return (
-    <article className="flex h-full flex-col rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition hover:border-brand-200 hover:shadow-md">
-      <div className="flex items-start justify-between gap-2">
+    <article className="flex h-full flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition hover:border-brand-200 hover:shadow-md">
+      <div className="relative aspect-[4/3] w-full overflow-hidden bg-slate-100">
+        {product.imageUrl ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={product.imageUrl}
+            alt={product.name}
+            className="h-full w-full object-cover"
+            loading="lazy"
+          />
+        ) : (
+          <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-slate-100 to-slate-200 text-slate-400">
+            <div className="text-center">
+              <ShoppingCart className="mx-auto h-8 w-8 opacity-40" aria-hidden="true" />
+              <p className="mt-2 text-[11px] font-medium">Belum ada gambar</p>
+            </div>
+          </div>
+        )}
+        <div className="absolute right-2 top-2">
+          <Badge tone={toneByAvailability[product.availability]}>
+            {productAvailabilityLabel[product.availability]}
+          </Badge>
+        </div>
+      </div>
+
+      <div className="flex flex-1 flex-col p-4">
         <div className="min-w-0">
           <h3 className="line-clamp-2 font-semibold leading-snug text-slate-900">
             {product.name}
@@ -41,60 +65,57 @@ function ProductCard({ product }: { product: ProductView }) {
             ) : null}
           </p>
         </div>
-        <Badge tone={toneByAvailability[product.availability]}>
-          {productAvailabilityLabel[product.availability]}
-        </Badge>
-      </div>
 
-      <p className="mt-3 text-lg font-bold text-slate-900">
-        {formatCurrency(product.price)}
-      </p>
+        <p className="mt-3 text-lg font-bold text-slate-900">
+          {formatCurrency(product.price)}
+        </p>
 
-      <p
-        className="mt-1 line-clamp-2 text-xs leading-relaxed text-slate-500"
-        title={product.recipeSummary ?? product.stockHint ?? undefined}
-      >
-        {product.stockHint ?? "Ketersediaan bahan belum diatur"}
-      </p>
-
-      <div className="mt-3">
-        <button
-          type="button"
-          onClick={() => setShowBarcode((v) => !v)}
-          className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 hover:text-slate-900"
+        <p
+          className="mt-1 line-clamp-2 text-xs leading-relaxed text-slate-500"
+          title={product.recipeSummary ?? product.stockHint ?? undefined}
         >
-          <Barcode className="h-3.5 w-3.5" />
-          {showBarcode ? "Sembunyikan barcode" : "Lihat barcode"}
-        </button>
-        {showBarcode ? (
-          <div className="mt-2 overflow-hidden rounded-xl border border-slate-200 bg-white p-2">
-            <BarcodeSvg value={barcodeValue} height={52} />
-            <p className="mt-1 break-all text-center text-[10px] text-slate-400">ID: {product.id}</p>
-          </div>
-        ) : null}
-      </div>
+          {product.stockHint ?? "Ketersediaan bahan belum diatur"}
+        </p>
 
-      <div className="mt-auto pt-4">
-        {canSell ? (
-          <ButtonLink
-            href={{ pathname: "/home", query: { product: product.id } }}
-            size="sm"
-            className="w-full"
-          >
-            <ShoppingCart className="h-4 w-4" aria-hidden="true" />
-            Tambah ke keranjang
-          </ButtonLink>
-        ) : (
+        <div className="mt-3">
           <button
             type="button"
-            disabled
-            className="inline-flex h-9 w-full cursor-not-allowed items-center justify-center gap-2 rounded-xl border border-slate-200 bg-slate-50 text-sm font-semibold text-slate-400"
+            onClick={() => setShowBarcode((v) => !v)}
+            className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 hover:text-slate-900"
           >
-            {product.availability === "inactive"
-              ? "Produk nonaktif"
-              : "Bahan habis"}
+            <Barcode className="h-3.5 w-3.5" />
+            {showBarcode ? "Sembunyikan barcode" : "Lihat barcode"}
           </button>
-        )}
+          {showBarcode ? (
+            <div className="mt-2 overflow-hidden rounded-xl border border-slate-200 bg-white p-2">
+              <BarcodeSvg value={barcodeValue} height={52} />
+              <p className="mt-1 break-all text-center text-[10px] text-slate-400">ID: {product.id}</p>
+            </div>
+          ) : null}
+        </div>
+
+        <div className="mt-auto pt-4">
+          {canSell ? (
+            <ButtonLink
+              href={{ pathname: "/home", query: { product: product.id } }}
+              size="sm"
+              className="w-full"
+            >
+              <ShoppingCart className="h-4 w-4" aria-hidden="true" />
+              Tambah ke keranjang
+            </ButtonLink>
+          ) : (
+            <button
+              type="button"
+              disabled
+              className="inline-flex h-9 w-full cursor-not-allowed items-center justify-center gap-2 rounded-xl border border-slate-200 bg-slate-50 text-sm font-semibold text-slate-400"
+            >
+              {product.availability === "inactive"
+                ? "Produk nonaktif"
+                : "Bahan habis"}
+            </button>
+          )}
+        </div>
       </div>
     </article>
   );

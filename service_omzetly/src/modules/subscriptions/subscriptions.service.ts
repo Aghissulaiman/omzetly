@@ -10,6 +10,8 @@ import {
   createSnapTransaction,
   expireMidtransTransaction,
   getMidtransTransactionStatus,
+  getSnapTransactionStatus,
+  isMidtransNotFound,
   midtransFinishUrl,
   verifyMidtransSignature,
   type SnapTransactionPayload,
@@ -70,6 +72,8 @@ type InvoiceStatusRow = {
   status: string;
   subscription_plan_id: string | null;
   subscription_period_days: number | null;
+  subscription_order_id: string | null;
+  subscription_snap_token: string | null;
 };
 
 export type SubscriptionPlan = {
@@ -493,7 +497,9 @@ async function findInvoiceByOrderId(
   const result = await db.query<InvoiceStatusRow>(
     `SELECT i.id, i.subscription_id, i.plan_id, i.period_days, i.amount, i.status,
             s.plan_id AS subscription_plan_id,
-            s.period_days AS subscription_period_days
+            s.period_days AS subscription_period_days,
+            s.midtrans_order_id AS subscription_order_id,
+            s.snap_token AS subscription_snap_token
      FROM ${table('invoices')} i
      LEFT JOIN ${table('subscriptions')} s ON s.id = i.subscription_id
      WHERE ${clauses.join(' AND ')}
@@ -566,6 +572,25 @@ type TransactionStatusInput = {
   status_code?: string;
   gross_amount?: string;
 };
+
+/**
+ * Resolve a transaction through the Core API and fall back to the Snap token
+ * when Midtrans cannot find it by order_id (DANA/BI SNAP transactions behave
+ * this way even after settlement).
+ */
+async function loadTransactionStatus(
+  invoice: InvoiceStatusRow,
+  orderId: string,
+): Promise<TransactionStatusInput> {
+  try {
+    return await getMidtransTransactionStatus(orderId);
+  } catch (error) {
+    const snapToken =
+      invoice.subscription_order_id === orderId ? invoice.subscription_snap_token : null;
+    if (!snapToken || !isMidtransNotFound(error)) throw error;
+    return getSnapTransactionStatus(snapToken);
+  }
+}
 
 async function applyTransactionStatus(
   db: PoolClient,
@@ -670,7 +695,7 @@ export async function checkStatus(input: { tenantId: string; orderId: string }) 
     return getCurrent(input.tenantId);
   }
 
-  const status = await getMidtransTransactionStatus(input.orderId);
+  const status = await loadTransactionStatus(invoice, input.orderId);
   await applyTransactionStatus(db, invoice, status);
   return getCurrent(input.tenantId);
 }
@@ -739,7 +764,9 @@ export async function cancelPending(tenantId: string) {
   let transactionStatus: string | undefined;
 
   try {
-    const status = await getMidtransTransactionStatus(orderId);
+    const status = invoice
+      ? await loadTransactionStatus(invoice, orderId)
+      : await getMidtransTransactionStatus(orderId);
     transactionStatus = status.transaction_status?.toLowerCase();
     if ((transactionStatus === 'settlement' || transactionStatus === 'capture') && invoice) {
       await applyTransactionStatus(db, invoice, status);
@@ -760,7 +787,13 @@ export async function cancelPending(tenantId: string) {
     transactionStatus === 'authorize' ||
     transactionStatus === undefined
   ) {
-    await expireMidtransTransaction(orderId);
+    try {
+      await expireMidtransTransaction(orderId);
+    } catch {
+      // A channel that cannot be looked up by order_id (e.g. DANA) may also
+      // reject the expire call. The local invoice is voided below so a late
+      // settlement cannot activate it.
+    }
   }
 
   await db.query(

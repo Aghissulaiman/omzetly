@@ -21,7 +21,8 @@ export function createApp() {
   app.set('trust proxy', env.TRUST_PROXY);
   app.use(helmet());
   app.use(cors({ origin: env.corsOrigins, credentials: true }));
-  app.use(express.json({ limit: '1mb' }));
+  // 8mb to allow base64 image uploads (product images up to 5MB).
+  app.use(express.json({ limit: '8mb' }));
   app.use(httpLogger);
 
   // Every route receives an isolated object for zod-validated input.

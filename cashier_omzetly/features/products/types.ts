@@ -10,6 +10,7 @@ export type ProductView = {
   name: string;
   sku: string | null;
   barcode: string | null;
+  imageUrl: string | null;
   categoryId: string | null;
   categoryName: string;
   price: number;

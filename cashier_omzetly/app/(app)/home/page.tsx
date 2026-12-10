@@ -19,6 +19,7 @@ type Product = {
   name: string;
   sku?: string | null;
   barcode?: string | null;
+  image_url?: string | null;
   sale_price?: string | number;
   is_active?: boolean;
   status?: string;
@@ -574,8 +575,12 @@ export default function PosPage() {
                   </Button>
                 </div>
                 {scanResult ? (
-                  <div className="flex items-center justify-between gap-3 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800">
-                    <span className="min-w-0 truncate">✓ {scanResult.name} langsung ditambahkan ke keranjang</span>
+                  <div className="flex items-center gap-3 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800">
+                    {scanResult.image_url ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={scanResult.image_url} alt="" className="h-10 w-10 shrink-0 rounded-md border border-emerald-200 bg-white object-cover" />
+                    ) : null}
+                    <span className="min-w-0 flex-1 truncate">✓ {scanResult.name} langsung ditambahkan ke keranjang</span>
                     <span className="shrink-0 font-semibold">{formatCurrency(scanResult.sale_price ?? 0)}</span>
                   </div>
                 ) : null}
@@ -594,9 +599,17 @@ export default function PosPage() {
                           setScanError(null);
                           focusBarcodeInput();
                         }}
-                        className="flex w-full items-center justify-between gap-3 border-b border-slate-100 px-3 py-2 text-left text-sm last:border-b-0 hover:bg-slate-50"
+                        className="flex w-full items-center gap-3 border-b border-slate-100 px-3 py-2 text-left text-sm last:border-b-0 hover:bg-slate-50"
                       >
-                        <span className="min-w-0">
+                        {p.image_url ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img src={p.image_url} alt="" className="h-10 w-10 shrink-0 rounded-md border border-slate-200 bg-white object-cover" />
+                        ) : (
+                          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md border border-slate-200 bg-slate-50 text-[10px] text-slate-400">
+                            IMG
+                          </div>
+                        )}
+                        <span className="min-w-0 flex-1">
                           <span className="block truncate font-medium text-slate-900">{p.name}</span>
                           <span className="block truncate text-[11px] text-slate-500">
                             {p.barcode ? `Barcode: ${p.barcode} · ` : ""}
@@ -634,14 +647,26 @@ export default function PosPage() {
                     key={product.id}
                     type="button"
                     onClick={() => addToCart(product)}
-                    className="rounded-xl border border-slate-200 bg-white p-4 text-left transition hover:border-brand-300 hover:bg-brand-50/40"
+                    className="overflow-hidden rounded-xl border border-slate-200 bg-white text-left transition hover:border-brand-300 hover:bg-brand-50/40"
                   >
-                    <div className="flex items-start justify-between gap-2">
-                      <p className="font-semibold text-slate-900 line-clamp-2">{product.name}</p>
-                      {product.sku ? <Badge tone="neutral">{product.sku}</Badge> : null}
+                    <div className="aspect-[4/3] w-full bg-slate-100">
+                      {product.image_url ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img src={product.image_url} alt={product.name} className="h-full w-full object-cover" loading="lazy" />
+                      ) : (
+                        <div className="flex h-full w-full items-center justify-center text-[11px] font-medium text-slate-400">
+                          Tanpa gambar
+                        </div>
+                      )}
                     </div>
-                    <p className="mt-3 text-lg font-bold text-brand-700">{formatCurrency(product.sale_price ?? 0)}</p>
-                    <p className="mt-1 text-xs text-slate-500">Klik untuk tambah ke keranjang</p>
+                    <div className="p-4">
+                      <div className="flex items-start justify-between gap-2">
+                        <p className="font-semibold text-slate-900 line-clamp-2">{product.name}</p>
+                        {product.sku ? <Badge tone="neutral">{product.sku}</Badge> : null}
+                      </div>
+                      <p className="mt-3 text-lg font-bold text-brand-700">{formatCurrency(product.sale_price ?? 0)}</p>
+                      <p className="mt-1 text-xs text-slate-500">Klik untuk tambah ke keranjang</p>
+                    </div>
                   </button>
                 ))}
               </div>

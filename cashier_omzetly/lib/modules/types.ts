@@ -7,7 +7,8 @@ export type FieldType =
   | "date"
   | "datetime"
   | "relation"
-  | "json";
+  | "json"
+  | "image";
 
 export type ResourceField = {
   name: string;
@@ -27,7 +28,7 @@ export type ResourceField = {
 export type ResourceColumn = {
   key: string;
   label: string;
-  format: "text" | "currency" | "date" | "badge" | "mono" | "barcode";
+  format: "text" | "currency" | "date" | "badge" | "mono" | "barcode" | "image";
   relationPath?: string;
 };
 

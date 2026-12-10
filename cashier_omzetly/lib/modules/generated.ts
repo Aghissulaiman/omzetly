@@ -408,6 +408,11 @@ export const resources: ResourceConfig[] = [
     "kind": "crud",
     "columns": [
       {
+        "key": "image_url",
+        "label": "Gambar",
+        "format": "image"
+      },
+      {
         "key": "name",
         "label": "Nama",
         "format": "text"
@@ -466,6 +471,12 @@ export const resources: ResourceConfig[] = [
         "label": "Nama",
         "type": "text",
         "required": true
+      },
+      {
+        "name": "imageUrl",
+        "label": "Gambar produk",
+        "type": "image",
+        "required": false
       },
       {
         "name": "categoryId",

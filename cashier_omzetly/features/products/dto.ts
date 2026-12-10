@@ -12,6 +12,7 @@ export type ProductDto = {
   sku?: string | null;
   barcode?: string | null;
   category_id?: string | null;
+  image_url?: string | null;
   sale_price?: string | number | null;
   is_active?: boolean | null;
   track_inventory?: boolean | null;

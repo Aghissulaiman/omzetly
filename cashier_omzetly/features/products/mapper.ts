@@ -154,6 +154,7 @@ export function mapProducts(
       name: product.name,
       sku: toText(product.sku) || null,
       barcode: toText(product.barcode) || null,
+      imageUrl: toText(product.image_url) || null,
       categoryId,
       categoryName:
         (categoryId ? categoryNames.get(categoryId) : "") || "Tanpa kategori",
