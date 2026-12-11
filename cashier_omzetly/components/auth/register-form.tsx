@@ -4,7 +4,6 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { motion } from "framer-motion";
-import { readApiErrorMessage } from "@/lib/api/error";
 import { supabase } from "@/lib/supabase/client";
 import {
   ArrowRight,
@@ -73,20 +72,14 @@ function validateRealEmail(email: string): string | null {
     return "Masukkan alamat email asli yang aktif agar dapat menerima kode OTP.";
   }
   const [local, domain] = normalized.split("@");
-  if (!local || !domain) {
-    return "Format email tidak valid. Masukkan alamat email yang benar.";
-  }
+  if (!local || !domain) return "Format email tidak valid. Masukkan alamat email yang benar.";
   if (DISPOSABLE_EMAIL_DOMAINS.has(domain)) {
     return "Masukkan alamat email asli yang aktif agar dapat menerima kode OTP.";
   }
-  // Tolak domain yang terlalu pendek/tidak realistis (mis. a@a.co) atau pola uji umum
   const domainParts = domain.split(".");
   const tld = domainParts[domainParts.length - 1] ?? "";
   const sld = domainParts[domainParts.length - 2] ?? "";
-  if (tld.length < 2 || sld.length < 2) {
-    return "Masukkan alamat email asli yang aktif agar dapat menerima kode OTP.";
-  }
-  if (local.length < 2) {
+  if (tld.length < 2 || sld.length < 2 || local.length < 2) {
     return "Masukkan alamat email asli yang aktif agar dapat menerima kode OTP.";
   }
   return null;
@@ -97,26 +90,9 @@ function toIndonesianAuthError(message: string): string {
   if (m.includes("user already registered") || m.includes("already been registered")) {
     return "Email sudah terdaftar. Silakan masuk atau gunakan email lain.";
   }
-  if (m.includes("password should be at least")) {
-    return "Password minimal 6 karakter.";
-  }
-  if (m.includes("invalid email")) {
-    return "Format email tidak valid.";
-  }
+  if (m.includes("invalid email")) return "Format email tidak valid.";
   if (m.includes("too many requests") || m.includes("rate limit")) {
     return "Terlalu banyak percobaan. Silakan tunggu beberapa saat lalu coba lagi.";
-  }
-  if (
-    m.includes("unable to validate email address") ||
-    m.includes("email address is invalid") ||
-    m.includes("email address not accepted") ||
-    m.includes("bounce") ||
-    m.includes("undeliver")
-  ) {
-    return "Alamat email tidak dapat menerima kode verifikasi. Periksa kembali alamat email Anda dan gunakan email aktif yang valid.";
-  }
-  if (m.includes("error sending") || m.includes("smtp") || m.includes("mail")) {
-    return "Kode verifikasi gagal dikirim ke email tersebut. Pastikan alamat email aktif dan benar, lalu coba lagi.";
   }
   return message || "Terjadi kesalahan. Silakan coba lagi.";
 }
@@ -143,7 +119,6 @@ export function RegisterForm() {
   const [showConfirm, setShowConfirm] = useState(false);
   const [agree, setAgree] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [cancelling, setCancelling] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
   const [error, setError] = useState("");
 
@@ -152,54 +127,21 @@ export function RegisterForm() {
     setError("");
 
     const normalizedEmail = email.trim().toLowerCase();
-    if (!displayName.trim()) {
-      setError("Nama lengkap wajib diisi.");
-      return;
-    }
+    if (!displayName.trim()) return setError("Nama lengkap wajib diisi.");
     const emailError = validateRealEmail(normalizedEmail);
-    if (emailError) {
-      setError(emailError);
-      return;
-    }
+    if (emailError) return setError(emailError);
     if (!phone.trim() || phone.trim().length < 8) {
-      setError("Nomor telepon/WhatsApp wajib diisi dengan benar.");
-      return;
+      return setError("Nomor telepon/WhatsApp wajib diisi dengan benar.");
     }
     if (!agree) {
-      setError("Centang persetujuan Syarat & Ketentuan dan Kebijakan Privasi.");
-      return;
+      return setError("Centang persetujuan Syarat & Ketentuan dan Kebijakan Privasi.");
     }
-    if (password.length < 8) {
-      setError("Password minimal 8 karakter.");
-      return;
-    }
-    if (password !== confirm) {
-      setError("Konfirmasi password tidak cocok.");
-      return;
-    }
+    if (password.length < 8) return setError("Password minimal 8 karakter.");
+    if (password !== confirm) return setError("Konfirmasi password tidak cocok.");
 
     try {
       setLoading(true);
-
-      // 1) Daftar via Supabase Auth (mengirim OTP 6 digit sesuai konfigurasi Supabase)
-      const { data, error: signUpError } = await supabase.auth.signUp({
-        email: normalizedEmail,
-        password,
-        options: {
-          data: {
-            display_name: displayName.trim(),
-            phone: phone.trim(),
-          },
-        },
-      });
-
-      if (signUpError) {
-        throw new Error(toIndonesianAuthError(signUpError.message));
-      }
-
-      // Jika Supabase mengembalikan user yang identitasnya sudah ada dan belum ada session,
-      // tetap lanjut ke verifikasi (Supabase bisa mengirim ulang OTP tergantung config).
-      // Simpan profil pending agar bisa disinkronkan ke DB aplikasi setelah OTP diverifikasi.
+      // Step 1: simpan data akun lokal dulu (tanpa OTP / tanpa signUp Supabase)
       const pending: PendingRegisterProfile = {
         displayName: displayName.trim(),
         email: normalizedEmail,
@@ -207,50 +149,11 @@ export function RegisterForm() {
         password,
       };
       sessionStorage.setItem(PENDING_REGISTER_KEY, JSON.stringify(pending));
-
-      // Jika user sudah terkonfirmasi (mis. confirm email dimatikan), langsung sinkronkan.
-      if (data.session && data.user?.email_confirmed_at) {
-        const syncRes = await fetch("/api/auth/register/complete", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(pending),
-        });
-        const syncData = await syncRes.json().catch(() => ({}));
-        if (!syncRes.ok) {
-          throw new Error(
-            readApiErrorMessage(syncData, "Gagal menyinkronkan data akun. Silakan coba lagi."),
-          );
-        }
-        window.location.assign("/home");
-        return;
-      }
-
-      const search = new URLSearchParams({ email: normalizedEmail });
-      router.push(`/register/verify?${search.toString()}`);
+      router.push("/register/onboarding");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Terjadi kesalahan. Silakan coba lagi.");
     } finally {
       setLoading(false);
-    }
-  }
-
-  async function handleCancel() {
-    if (cancelling) return;
-    const confirmed = window.confirm("Batalkan pendaftaran? Data akun yang belum diverifikasi akan dihapus.");
-    if (!confirmed) return;
-    try {
-      setCancelling(true);
-      sessionStorage.removeItem(PENDING_REGISTER_KEY);
-      if (email.trim()) {
-        await fetch("/api/auth/register/cancel", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ email: email.trim() }),
-        }).catch(() => undefined);
-      }
-      await supabase.auth.signOut().catch(() => undefined);
-    } finally {
-      window.location.assign("/login?register=cancelled");
     }
   }
 
@@ -319,7 +222,7 @@ export function RegisterForm() {
 
         <div>
           <label htmlFor="register-email" className="mb-1.5 block text-xs font-medium text-slate-700">
-            Email address
+            Email
           </label>
           <div className="relative">
             <Mail size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
@@ -348,7 +251,6 @@ export function RegisterForm() {
             <input
               id="register-phone"
               type="tel"
-              inputMode="tel"
               autoComplete="tel"
               required
               value={phone}
@@ -359,61 +261,57 @@ export function RegisterForm() {
           </div>
         </div>
 
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <div>
-            <label htmlFor="register-password" className="mb-1.5 block text-xs font-medium text-slate-700">
-              Password
-            </label>
-            <div className="relative">
-              <LockKeyhole size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-              <input
-                id="register-password"
-                type={showPassword ? "text" : "password"}
-                autoComplete="new-password"
-                minLength={8}
-                required
-                value={password}
-                onChange={(event) => setPassword(event.target.value)}
-                placeholder="Min. 8 karakter"
-                className="h-11 w-full rounded-lg border border-slate-200 bg-white pl-10 pr-10 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-blue-400 focus:ring-2 focus:ring-blue-100"
-              />
-              <button
-                type="button"
-                onClick={() => setShowPassword((value) => !value)}
-                aria-label={showPassword ? "Sembunyikan password" : "Tampilkan password"}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700"
-              >
-                {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
-              </button>
-            </div>
+        <div>
+          <label htmlFor="register-password" className="mb-1.5 block text-xs font-medium text-slate-700">
+            Password
+          </label>
+          <div className="relative">
+            <LockKeyhole size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+            <input
+              id="register-password"
+              type={showPassword ? "text" : "password"}
+              autoComplete="new-password"
+              required
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+              placeholder="Minimal 8 karakter"
+              className="h-11 w-full rounded-lg border border-slate-200 bg-white pl-10 pr-11 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-blue-400 focus:ring-2 focus:ring-blue-100"
+            />
+            <button
+              type="button"
+              onClick={() => setShowPassword((v) => !v)}
+              aria-label={showPassword ? "Sembunyikan password" : "Tampilkan password"}
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700"
+            >
+              {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+            </button>
           </div>
+        </div>
 
-          <div>
-            <label htmlFor="register-confirm" className="mb-1.5 block text-xs font-medium text-slate-700">
-              Konfirmasi password
-            </label>
-            <div className="relative">
-              <LockKeyhole size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-              <input
-                id="register-confirm"
-                type={showConfirm ? "text" : "password"}
-                autoComplete="new-password"
-                minLength={8}
-                required
-                value={confirm}
-                onChange={(event) => setConfirm(event.target.value)}
-                placeholder="Ulangi password"
-                className="h-11 w-full rounded-lg border border-slate-200 bg-white pl-10 pr-10 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-blue-400 focus:ring-2 focus:ring-blue-100"
-              />
-              <button
-                type="button"
-                onClick={() => setShowConfirm((value) => !value)}
-                aria-label={showConfirm ? "Sembunyikan konfirmasi password" : "Tampilkan konfirmasi password"}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700"
-              >
-                {showConfirm ? <EyeOff size={16} /> : <Eye size={16} />}
-              </button>
-            </div>
+        <div>
+          <label htmlFor="register-confirm" className="mb-1.5 block text-xs font-medium text-slate-700">
+            Konfirmasi password
+          </label>
+          <div className="relative">
+            <LockKeyhole size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+            <input
+              id="register-confirm"
+              type={showConfirm ? "text" : "password"}
+              autoComplete="new-password"
+              required
+              value={confirm}
+              onChange={(event) => setConfirm(event.target.value)}
+              placeholder="Ulangi password"
+              className="h-11 w-full rounded-lg border border-slate-200 bg-white pl-10 pr-11 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-blue-400 focus:ring-2 focus:ring-blue-100"
+            />
+            <button
+              type="button"
+              onClick={() => setShowConfirm((v) => !v)}
+              aria-label={showConfirm ? "Sembunyikan konfirmasi password" : "Tampilkan konfirmasi password"}
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700"
+            >
+              {showConfirm ? <EyeOff size={16} /> : <Eye size={16} />}
+            </button>
           </div>
         </div>
 
@@ -422,18 +320,11 @@ export function RegisterForm() {
             type="checkbox"
             checked={agree}
             onChange={(event) => setAgree(event.target.checked)}
-            className="mt-1 h-3.5 w-3.5 shrink-0 rounded border-slate-300 accent-blue-600"
+            className="mt-0.5 h-3.5 w-3.5 rounded border-slate-300 accent-blue-600"
           />
           <span>
-            Dengan melanjutkan, saya menyetujui{" "}
-            <Link href="/terms" target="_blank" className="font-semibold text-blue-600 hover:underline">
-              Syarat & Ketentuan
-            </Link>{" "}
-            serta{" "}
-            <Link href="/privacy" target="_blank" className="font-semibold text-blue-600 hover:underline">
-              Kebijakan Privasi
-            </Link>{" "}
-            Omzetly.
+            Saya setuju dengan <span className="font-medium text-blue-600">Syarat &amp; Ketentuan</span> dan{" "}
+            <span className="font-medium text-blue-600">Kebijakan Privasi</span>.
           </span>
         </label>
 
@@ -451,44 +342,34 @@ export function RegisterForm() {
           {loading ? (
             <>
               <LoaderCircle size={15} className="animate-spin" />
-              Membuat akun...
+              Memproses...
             </>
           ) : (
             <>
-              Daftar & Kirim OTP
+              Lanjut
               <ArrowRight size={14} />
             </>
           )}
         </button>
       </form>
 
-      <div className="space-y-3 border-t border-slate-100 pt-4 text-center text-[11px] text-slate-500">
-        <p>
-          Sudah punya akun?{" "}
-          <Link href="/login" className="font-semibold text-blue-600 hover:text-blue-700">
-            Masuk
-          </Link>
-        </p>
-        <button
-          type="button"
-          onClick={() => void handleCancel()}
-          disabled={cancelling}
-          className="mx-auto block text-slate-400 transition hover:text-rose-600 disabled:opacity-60"
-        >
-          {cancelling ? "Membatalkan pendaftaran..." : "Batalkan pendaftaran"}
-        </button>
-      </div>
+      <p className="text-center text-[11px] text-slate-500">
+        Sudah punya akun?{" "}
+        <Link href="/login" className="font-semibold text-blue-600 hover:text-blue-700">
+          Masuk
+        </Link>
+      </p>
     </motion.div>
   );
 }
 
 function GoogleIcon() {
   return (
-    <svg viewBox="0 0 48 48" className="h-4 w-4" aria-hidden="true">
-      <path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3A12 12 0 1 1 24 12a11.8 11.8 0 0 1 7.9 3l5.7-5.7A20 20 0 1 0 44 24c0-1.2-.1-2.4-.4-3.5Z" />
-      <path fill="#FF3D00" d="m6.3 14.7 6.6 4.8A12 12 0 0 1 24 12a11.8 11.8 0 0 1 7.9 3l5.7-5.7A20 20 0 0 0 6.3 14.7Z" />
-      <path fill="#4CAF50" d="M24 44a19.9 19.9 0 0 0 13.4-5.2l-6.2-5.2A11.9 11.9 0 0 1 12.8 29l-6.5 5A20 20 0 0 0 24 44Z" />
-      <path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3a12 12 0 0 1-4.1 5.6l6.2 5.2A20 20 0 0 0 44 24c0-1.2-.1-2.4-.4-3.5Z" />
+    <svg width="16" height="16" viewBox="0 0 18 18" aria-hidden="true">
+      <path fill="#4285F4" d="M17.64 9.2c0-.637-.057-1.251-.164-1.84H9v3.481h4.844a4.14 4.14 0 0 1-1.796 2.716v2.259h2.908c1.702-1.567 2.684-3.875 2.684-6.615Z" />
+      <path fill="#34A853" d="M9 18c2.43 0 4.467-.806 5.956-2.184l-2.908-2.259c-.806.54-1.837.86-3.048.86-2.344 0-4.328-1.584-5.036-3.711H.957v2.332A8.997 8.997 0 0 0 9 18Z" />
+      <path fill="#FBBC05" d="M3.964 10.706A5.41 5.41 0 0 1 3.682 9c0-.593.102-1.17.282-1.706V4.962H.957A8.996 8.996 0 0 0 0 9c0 1.452.348 2.827.957 4.038l3.007-2.332Z" />
+      <path fill="#EA4335" d="M9 3.58c1.321 0 2.508.454 3.44 1.345l2.582-2.582C13.463.891 11.426 0 9 0A8.997 8.997 0 0 0 .957 4.962L3.964 7.294C4.672 5.166 6.656 3.58 9 3.58Z" />
     </svg>
   );
 }

@@ -8,6 +8,7 @@ import {
   completeOAuthSchema,
   completeOnboardingSchema,
   completeRegistrationSchema,
+  finalizeRegistrationSchema,
   resendOtpSchema,
   startRegisterSchema,
   verifyOtpSchema,
@@ -69,6 +70,18 @@ onboardingRouter.post(
       req.validated.body as Parameters<typeof service.completeRegistration>[0],
     );
     ok(res, data);
+  }),
+);
+
+onboardingRouter.post(
+  '/register/finalize',
+  authLimiter,
+  validate(finalizeRegistrationSchema),
+  asyncHandler(async (req, res) => {
+    const data = await service.finalizeRegistration(
+      req.validated.body as Parameters<typeof service.finalizeRegistration>[0],
+    );
+    ok(res, data, undefined, 201);
   }),
 );
 

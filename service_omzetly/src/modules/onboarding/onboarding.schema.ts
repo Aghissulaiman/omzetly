@@ -60,3 +60,15 @@ export const completeOnboardingSchema = z.object({
   city: z.string().trim().max(120).optional().nullable(),
   employeeScale: z.string().trim().max(80).optional().nullable(),
 });
+
+export const finalizeRegistrationSchema = z.object({
+  account: z.object({
+    displayName: z.string().trim().min(2).max(120),
+    email: z.string().trim().email().max(160),
+    phone,
+    password: z.string().min(8, 'Password minimal 8 karakter').max(128),
+  }),
+  profile: completeOnboardingSchema,
+  selectedPlanId: z.string().uuid().optional().nullable(),
+});
+

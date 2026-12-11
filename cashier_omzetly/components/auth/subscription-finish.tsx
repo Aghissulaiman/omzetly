@@ -102,10 +102,10 @@ export function SubscriptionFinish({ orderId }: SubscriptionFinishProps) {
   useEffect(() => {
     if (state.kind !== "success") return;
     const timer = window.setTimeout(() => {
-      router.replace("/home");
-    }, 2600);
+      window.location.assign("/login?paid=1");
+    }, 2200);
     return () => window.clearTimeout(timer);
-  }, [router, state.kind]);
+  }, [state.kind]);
 
   return (
     <motion.div
@@ -162,7 +162,7 @@ export function SubscriptionFinish({ orderId }: SubscriptionFinishProps) {
           </div>
           <button
             type="button"
-            onClick={() => router.replace("/home")}
+            onClick={() => window.location.assign("/login?paid=1")}
             className="flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-blue-500 px-4 text-xs font-semibold text-white shadow-sm transition hover:bg-blue-600"
           >
             Masuk ke kasir

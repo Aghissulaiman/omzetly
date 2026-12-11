@@ -23,9 +23,9 @@ subscriptionsRouter.post(
   }),
 );
 
+// Public: dibutuhkan saat alur registrasi (sebelum akun/sesi dibuat)
 subscriptionsRouter.get(
   '/plans',
-  authenticate,
   asyncHandler(async (_req, res) => {
     ok(res, await service.listPlans());
   }),

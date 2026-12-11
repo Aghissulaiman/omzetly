@@ -75,8 +75,8 @@ export function VerifyEmailForm() {
       return;
     }
     const token = code.trim();
-    if (!/^\d{6}$/.test(token)) {
-      setError("Masukkan kode OTP 6 digit yang valid.");
+    if (!/^\d{6,8}$/.test(token)) {
+      setError("Masukkan kode OTP yang valid (6 digit).");
       return;
     }
 
@@ -208,10 +208,10 @@ export function VerifyEmailForm() {
               type="text"
               inputMode="numeric"
               autoComplete="one-time-code"
-              maxLength={6}
+              maxLength={8}
               required
               value={code}
-              onChange={(event) => setCode(event.target.value.replace(/\D/g, "").slice(0, 6))}
+              onChange={(event) => setCode(event.target.value.replace(/\D/g, "").slice(0, 8))}
               placeholder="000000"
               className="h-11 w-full rounded-lg border border-slate-200 bg-white pl-10 pr-3 text-center text-sm font-semibold tracking-[0.35em] text-slate-800 outline-none transition placeholder:font-normal placeholder:tracking-[0.35em] placeholder:text-slate-300 focus:border-blue-400 focus:ring-2 focus:ring-blue-100"
             />

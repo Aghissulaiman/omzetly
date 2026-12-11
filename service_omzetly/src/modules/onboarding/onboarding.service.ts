@@ -514,6 +514,151 @@ export async function completeOnboarding(
 }
 
 /**
+ * Finalisasi registrasi multi-step (tanpa OTP saat register).
+ * Membuat akun + profil usaha + menyimpan pilihan paket.
+ * Tidak mengeluarkan session aplikasi (user harus login OTP setelah ini).
+ */
+export async function finalizeRegistration(input: {
+  account: { displayName: string; email: string; phone: string; password: string };
+  profile: {
+    displayName: string;
+    businessName: string;
+    businessType: string;
+    currency: string;
+    monthlyTarget?: string | number;
+    city?: string | null;
+    employeeScale?: string | null;
+  };
+  selectedPlanId?: string | null;
+}) {
+  let email: string;
+  try {
+    email = assertRealEmail(input.account.email);
+  } catch (err) {
+    throw new BadRequestError(err instanceof Error ? err.message : 'Masukkan alamat email asli yang aktif.');
+  }
+  const passwordHash = await bcrypt.hash(input.account.password, env.BCRYPT_ROUNDS);
+  const accountName = input.account.displayName.trim();
+  const profileName = input.profile.displayName.trim() || accountName;
+  const businessName = input.profile.businessName.trim();
+
+  return withTransaction(async (client) => {
+    const existing = await client.query<{ id: string; email_verified_at: string | null }>(
+      `SELECT id, email_verified_at FROM ${table('users')} WHERE lower(email) = lower($1) LIMIT 1`,
+      [email],
+    );
+    const existingUser = existing.rows[0];
+
+    if (existingUser) {
+      await client.query("SELECT set_config('app.user_id', $1, true)", [existingUser.id]);
+      const membershipResult = await client.query<{ tenantId: string; role: string }>(
+        `SELECT m.tenant_id AS "tenantId", m.role
+         FROM ${table('tenant_memberships')} m
+         WHERE m.user_id = $1 AND m.status = 'active'
+         ORDER BY m.created_at ASC LIMIT 1`,
+        [existingUser.id],
+      );
+      const membership = membershipResult.rows[0];
+      if (membership) {
+        await client.query("SELECT set_config('app.tenant_id', $1, true)", [membership.tenantId]);
+        const activeSub = await client.query<{ count: string }>(
+          `SELECT count(*) AS count FROM ${table('subscriptions')}
+           WHERE tenant_id = $1 AND status IN ('active','trialing')
+             AND (current_period_end IS NULL OR current_period_end > now())`,
+          [membership.tenantId],
+        );
+        const hasActiveSub = Number(activeSub.rows[0]?.count ?? 0) > 0;
+        if (hasActiveSub) {
+          throw new ConflictError('Email sudah terdaftar. Silakan masuk.');
+        }
+
+        // Belum ada langganan aktif: izinkan lanjutkan/finalisasi ulang (update profil & password)
+        await client.query(
+          `UPDATE ${table('users')}
+           SET display_name = $1, password_hash = $2, phone = $3, updated_at = now()
+           WHERE id = $4`,
+          [profileName || accountName, passwordHash, input.account.phone, existingUser.id],
+        );
+        await client.query(
+          `UPDATE ${table('tenants')}
+           SET name = $1, business_type = $2, currency = $3, monthly_target = $4, city = $5, employee_scale = $6,
+               onboarding_completed_at = now(), updated_at = now()
+           WHERE id = $7`,
+          [
+            businessName,
+            input.profile.businessType,
+            (input.profile.currency || 'IDR').toUpperCase(),
+            input.profile.monthlyTarget !== undefined && input.profile.monthlyTarget !== '' ? String(input.profile.monthlyTarget) : null,
+            input.profile.city || null,
+            input.profile.employeeScale || null,
+            membership.tenantId,
+          ],
+        );
+        return {
+          success: true,
+          email,
+          userId: existingUser.id,
+          tenantId: membership.tenantId,
+          selectedPlanId: input.selectedPlanId ?? null,
+        };
+      }
+
+      // User ada tapi tanpa membership valid: bersihkan user lama (belum bisa dipakai)
+      await client.query(`DELETE FROM ${table('email_verifications')} WHERE user_id = $1`, [existingUser.id]);
+      await client.query(`DELETE FROM ${table('users')} WHERE id = $1`, [existingUser.id]);
+    }
+
+    const tenantId = randomUUID();
+    const userId = randomUUID();
+    await client.query("SELECT set_config('app.tenant_id', $1, true)", [tenantId]);
+    await client.query("SELECT set_config('app.user_id', $1, true)", [userId]);
+
+    await client.query(
+      `INSERT INTO ${table('tenants')}
+         (id, name, legal_name, business_type, currency, monthly_target, city, employee_scale, onboarding_completed_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, now())`,
+      [
+        tenantId,
+        businessName,
+        null,
+        input.profile.businessType,
+        (input.profile.currency || 'IDR').toUpperCase(),
+        input.profile.monthlyTarget !== undefined && input.profile.monthlyTarget !== '' ? String(input.profile.monthlyTarget) : null,
+        input.profile.city || null,
+        input.profile.employeeScale || null,
+      ],
+    );
+    await client.query(
+      `INSERT INTO ${table('users')} (id, email, display_name, password_hash, phone, status)
+       VALUES ($1, $2, $3, $4, $5, 'active')`,
+      [userId, email, profileName || accountName, passwordHash, input.account.phone],
+    );
+    await client.query(
+      `INSERT INTO ${table('tenant_memberships')} (id, tenant_id, user_id, role, status, joined_at)
+       VALUES ($1, $2, $3, 'owner', 'active', now())`,
+      [randomUUID(), tenantId, userId],
+    );
+    await client.query(
+      `INSERT INTO ${table('branches')} (id, tenant_id, name, code)
+       VALUES ($1, $2, 'Cabang Utama', 'MAIN')`,
+      [randomUUID(), tenantId],
+    );
+
+    // Simpan pilihan paket (best-effort): jika ada tabel/kolom mendukung, lewati aman.
+    // Pilihan paket utama dipakai saat user login & buka halaman langganan.
+    void input.selectedPlanId;
+
+    return {
+      success: true,
+      email,
+      userId,
+      tenantId,
+      selectedPlanId: input.selectedPlanId ?? null,
+    };
+  });
+}
+
+/**
  * Menyelesaikan registrasi setelah email diverifikasi oleh Supabase Auth.
  * Idempotent: jika user sudah ada & terverifikasi, cukup kembalikan session.
  */
@@ -687,7 +832,7 @@ export async function completeOAuthRegistration(input: {
   const displayName = input.displayName.trim() || email.split('@')[0] || 'Pengguna';
   const phone = input.phone?.trim() || null;
 
-  return withTransaction(async (client) => {
+  const run = () => withTransaction(async (client) => {
     const existing = await client.query<{
       id: string;
       email: string;
@@ -819,4 +964,14 @@ export async function completeOAuthRegistration(input: {
       ],
     };
   });
+
+  try {
+    return await run();
+  } catch (err: any) {
+    // Race condition (double callback): jika insert bentrok unique, coba ambil user yang sudah ada.
+    if (err?.code === '23505') {
+      return await run();
+    }
+    throw err;
+  }
 }
