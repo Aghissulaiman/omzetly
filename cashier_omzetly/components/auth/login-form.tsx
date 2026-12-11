@@ -45,8 +45,9 @@ export function LoginForm() {
   const [showPassword, setShowPassword] = useState(false);
   const [otp, setOtp] = useState("");
   const [cooldown, setCooldown] = useState(0);
+  const [otpExpiresIn, setOtpExpiresIn] = useState(0);
   const [loading, setLoading] = useState(false);
-  const [resending, setResending] = useState(false);
+  const [isSendingOtp, setIsSendingOtp] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -73,8 +74,10 @@ export function LoginForm() {
     if (qEmail) setEmail(qEmail.trim().toLowerCase());
 
     if (otpMode === "1" && qEmail) {
-      // Dari callback Google OAuth: OTP sudah dikirim, langsung tampilkan input OTP
+      // Dari callback Google OAuth: OTP sudah dikirim, langsung tampilkan input OTP (jangan kirim ulang)
       setStep("otp");
+      setCooldown(60);
+      setOtpExpiresIn(5 * 60);
       setNotice("Kode OTP 6 digit telah dikirim ke email Anda. Masukkan kode untuk melanjutkan.");
       setTimeout(() => otpRef.current?.focus(), 50);
       return;
@@ -97,6 +100,12 @@ export function LoginForm() {
     return () => clearTimeout(t);
   }, [cooldown]);
 
+  useEffect(() => {
+    if (otpExpiresIn <= 0) return;
+    const t = setTimeout(() => setOtpExpiresIn((v) => v - 1), 1000);
+    return () => clearTimeout(t);
+  }, [otpExpiresIn]);
+
   async function sendOtp(targetEmail: string) {
     const { error: otpError } = await supabase.auth.signInWithOtp({
       email: targetEmail,
@@ -114,10 +123,11 @@ export function LoginForm() {
       setError("Email dan password wajib diisi.");
       return;
     }
-    if (sendOtpGuardRef.current) return;
+    if (sendOtpGuardRef.current || isSendingOtp) return;
     sendOtpGuardRef.current = true;
     try {
       setLoading(true);
+      setIsSendingOtp(true);
 
       // Validasi kredensial dulu
       const { error: signInError } = await supabase.auth.signInWithPassword({
@@ -133,6 +143,7 @@ export function LoginForm() {
       setEmail(normalizedEmail);
       setOtp("");
       setCooldown(60);
+      setOtpExpiresIn(5 * 60);
       setStep("otp");
       setNotice("Kode OTP 6 digit telah dikirim ke email Anda.");
       setTimeout(() => otpRef.current?.focus(), 50);
@@ -140,6 +151,7 @@ export function LoginForm() {
       setError(err instanceof Error ? err.message : "Terjadi kesalahan. Silakan coba lagi.");
     } finally {
       setLoading(false);
+      setIsSendingOtp(false);
       sendOtpGuardRef.current = false;
     }
   }
@@ -194,20 +206,21 @@ export function LoginForm() {
   }
 
   async function handleResendOtp() {
-    if (resending || cooldown > 0) return;
+    if (isSendingOtp || cooldown > 0) return;
     setError("");
     setNotice("");
     try {
-      setResending(true);
+      setIsSendingOtp(true);
       await sendOtp(email.trim().toLowerCase());
       setCooldown(60);
+      setOtpExpiresIn(5 * 60);
       setOtp("");
       setNotice("Kode OTP baru telah dikirim ke email Anda.");
       otpRef.current?.focus();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Gagal mengirim ulang kode OTP.");
     } finally {
-      setResending(false);
+      setIsSendingOtp(false);
     }
   }
 
@@ -293,11 +306,19 @@ export function LoginForm() {
             </div>
 
             <div>
-              <label htmlFor="login-otp" className="mb-1.5 block text-xs font-medium text-slate-700">Kode OTP (6 digit)</label>
+              <div className="mb-1.5 flex items-center justify-between">
+                <label htmlFor="login-otp" className="block text-xs font-medium text-slate-700">Kode OTP (6 digit)</label>
+                <span className={`text-[10px] font-medium ${otpExpiresIn > 0 ? "text-slate-500" : "text-amber-600"}`}>
+                  Berlaku: {String(Math.floor(Math.max(0, otpExpiresIn) / 60)).padStart(2, "0")}:{String(Math.max(0, otpExpiresIn) % 60).padStart(2, "0")}
+                </span>
+              </div>
               <div className="relative">
                 <KeyRound size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
                 <input ref={otpRef} id="login-otp" type="text" inputMode="numeric" autoComplete="one-time-code" maxLength={8} required value={otp} onChange={(event) => setOtp(event.target.value.replace(/\D/g, "").slice(0, 8))} placeholder="000000" className="h-11 w-full rounded-lg border border-slate-200 bg-white pl-10 pr-3 text-center text-sm font-semibold tracking-[0.35em] text-slate-800 outline-none transition placeholder:font-normal placeholder:tracking-[0.35em] placeholder:text-slate-300 focus:border-blue-400 focus:ring-2 focus:ring-blue-100" />
               </div>
+              {otpExpiresIn === 0 && step === "otp" && (
+                <p className="mt-1.5 text-[10px] text-amber-600">Kode mungkin sudah kedaluwarsa. Anda masih bisa coba verifikasi, atau kirim ulang kode.</p>
+              )}
             </div>
 
             {notice && <Notice>{notice}</Notice>}
@@ -311,9 +332,9 @@ export function LoginForm() {
               <button type="button" onClick={() => { setStep("credentials"); setOtp(""); setError(""); setNotice(""); sendOtpGuardRef.current = false; }} className="inline-flex items-center gap-1.5 text-[11px] font-medium text-slate-500 hover:text-slate-700">
                 <ArrowLeft size={13} />Kembali
               </button>
-              <button type="button" onClick={() => void handleResendOtp()} disabled={resending || cooldown > 0} className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-blue-600 hover:text-blue-700 disabled:cursor-not-allowed disabled:text-slate-400">
-                <RefreshCw size={13} className={resending ? "animate-spin" : ""} />
-                {cooldown > 0 ? `Kirim ulang (${cooldown}d)` : resending ? "Mengirim..." : "Kirim ulang kode"}
+              <button type="button" onClick={() => void handleResendOtp()} disabled={isSendingOtp || cooldown > 0} className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-blue-600 hover:text-blue-700 disabled:cursor-not-allowed disabled:text-slate-400">
+                <RefreshCw size={13} className={isSendingOtp ? "animate-spin" : ""} />
+                {cooldown > 0 ? `Kirim ulang (${cooldown}d)` : isSendingOtp ? "Mengirim..." : "Kirim ulang kode"}
               </button>
             </div>
           </motion.form>
