@@ -5,7 +5,9 @@ import { authLimiter } from '../../middleware/rate-limit';
 import { validate } from '../../middleware/validate';
 import {
   cancelRegistrationSchema,
+  completeOAuthSchema,
   completeOnboardingSchema,
+  completeRegistrationSchema,
   resendOtpSchema,
   startRegisterSchema,
   verifyOtpSchema,
@@ -55,6 +57,59 @@ onboardingRouter.post(
   asyncHandler(async (req, res) => {
     const body = req.validated.body as { email: string };
     ok(res, await service.cancelRegistration(body.email));
+  }),
+);
+
+onboardingRouter.post(
+  '/register/complete',
+  authLimiter,
+  validate(completeRegistrationSchema),
+  asyncHandler(async (req, res) => {
+    const data = await service.completeRegistration(
+      req.validated.body as Parameters<typeof service.completeRegistration>[0],
+    );
+    ok(res, data);
+  }),
+);
+
+async function verifySupabaseToken(accessToken: string): Promise<{ email: string } | null> {
+  const supabaseUrl = process.env.SUPABASE_URL;
+  const anonKey = process.env.SUPABASE_ANON_KEY || process.env.SUPABASE_SECRET_KEY;
+  if (!supabaseUrl || !anonKey) return null;
+  const resp = await fetch(`${supabaseUrl}/auth/v1/user`, {
+    headers: { Authorization: `Bearer ${accessToken}`, apikey: anonKey },
+  });
+  if (!resp.ok) return null;
+  const data = (await resp.json().catch(() => null)) as { email?: string } | null;
+  if (!data?.email) return null;
+  return { email: data.email.toLowerCase() };
+}
+
+onboardingRouter.post(
+  '/oauth/complete',
+  authLimiter,
+  validate(completeOAuthSchema),
+  asyncHandler(async (req, res) => {
+    const body = req.validated.body as {
+      displayName: string;
+      email: string;
+      phone?: string | null;
+      supabaseAccessToken?: string;
+    };
+    if (body.supabaseAccessToken) {
+      const sbUser = await verifySupabaseToken(body.supabaseAccessToken);
+      if (!sbUser || sbUser.email !== body.email.trim().toLowerCase()) {
+        return res.status(401).json({
+          error: { message: 'Sesi Google tidak valid. Silakan coba lagi.' },
+        });
+      }
+    }
+    const data = await service.completeOAuthRegistration({
+      displayName: body.displayName,
+      email: body.email,
+      phone: body.phone ?? undefined,
+    });
+    ok(res, data);
   }),
 );
 

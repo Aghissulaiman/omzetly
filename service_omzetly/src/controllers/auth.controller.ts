@@ -69,6 +69,33 @@ export const switchTenant = asyncHandler(async (req, res) => {
   ok(res, await service.switchTenant(req.user!.id, tenantId));
 });
 
+async function verifySupabaseRecoveryToken(accessToken: string): Promise<{ email: string } | null> {
+  const supabaseUrl = process.env.SUPABASE_URL;
+  const anonKey = process.env.SUPABASE_ANON_KEY || process.env.SUPABASE_SECRET_KEY;
+  if (!supabaseUrl || !anonKey) return null;
+  const resp = await fetch(`${supabaseUrl}/auth/v1/user`, {
+    headers: { Authorization: `Bearer ${accessToken}`, apikey: anonKey },
+  });
+  if (!resp.ok) return null;
+  const data = (await resp.json().catch(() => null)) as { email?: string } | null;
+  if (!data?.email) return null;
+  return { email: data.email.toLowerCase() };
+}
+
+export const resetPassword = asyncHandler(async (req, res) => {
+  const body = req.validated.body as { email: string; password: string; supabaseAccessToken?: string };
+  if (body.supabaseAccessToken) {
+    const sbUser = await verifySupabaseRecoveryToken(body.supabaseAccessToken);
+    if (!sbUser || sbUser.email !== body.email.trim().toLowerCase()) {
+      return res.status(401).json({
+        error: { message: 'Sesi reset password tidak valid atau sudah kedaluwarsa. Ulangi proses lupa password.' },
+      });
+    }
+  }
+  const result = await service.resetPassword({ email: body.email, password: body.password });
+  ok(res, result);
+});
+
 export const logout = asyncHandler(async (req, res) => {
   res.clearCookie('omzetly_session', { path: '/' });
   res.redirect(302, '/');

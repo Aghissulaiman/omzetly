@@ -5,40 +5,63 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
 import { motion } from "framer-motion";
 import { readApiErrorMessage } from "@/lib/api/error";
+import { supabase } from "@/lib/supabase/client";
 import {
   ArrowRight,
   KeyRound,
   LoaderCircle,
   Mail,
   RefreshCw,
-  ShieldCheck,
 } from "lucide-react";
 import { AuthStepIndicator } from "./step-indicator";
+import { PENDING_REGISTER_KEY, type PendingRegisterProfile } from "./register-form";
+
+function toIndonesianAuthError(message: string): string {
+  const m = message.toLowerCase();
+  if (m.includes("token has expired") || m.includes("otp has expired") || m.includes("expired")) {
+    return "Kode OTP sudah kedaluwarsa. Silakan minta kode baru.";
+  }
+  if (m.includes("invalid") && (m.includes("otp") || m.includes("token"))) {
+    return "Kode OTP salah. Periksa kembali kode yang Anda masukkan.";
+  }
+  if (m.includes("too many requests") || m.includes("rate limit")) {
+    return "Terlalu banyak percobaan. Silakan tunggu beberapa saat lalu coba lagi.";
+  }
+  return message || "Terjadi kesalahan. Silakan coba lagi.";
+}
+
+function readPendingProfile(email: string): PendingRegisterProfile | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = sessionStorage.getItem(PENDING_REGISTER_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as PendingRegisterProfile;
+    if (!parsed?.email || parsed.email.toLowerCase() !== email.toLowerCase()) return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}
 
 export function VerifyEmailForm() {
   const router = useRouter();
   const params = useSearchParams();
 
-  const email = params.get("email") ?? "";
-  const initialDevCode = params.get("devCode") ?? "";
+  const email = (params.get("email") ?? "").trim().toLowerCase();
 
-  const [code, setCode] = useState(initialDevCode);
-  const [devCode, setDevCode] = useState(initialDevCode);
+  const [code, setCode] = useState("");
   const [cooldown, setCooldown] = useState(60);
   const [loading, setLoading] = useState(false);
   const [resending, setResending] = useState(false);
   const [cancelling, setCancelling] = useState(false);
   const [error, setError] = useState("");
   const [info, setInfo] = useState(
-    initialDevCode ? "Mode pengembangan: kode OTP otomatis diisi." : "",
+    "Kode OTP 6 digit telah dikirim ke email Anda. Masukkan kode untuk memverifikasi akun.",
   );
 
   useEffect(() => {
     if (cooldown <= 0) return;
-    const timer = window.setTimeout(
-      () => setCooldown((value) => value - 1),
-      1000,
-    );
+    const timer = window.setTimeout(() => setCooldown((value) => value - 1), 1000);
     return () => window.clearTimeout(timer);
   }, [cooldown]);
 
@@ -51,36 +74,59 @@ export function VerifyEmailForm() {
       setError("Email tidak ditemukan. Mulai ulang pendaftaran.");
       return;
     }
-    if (!/^[0-9]{6}$/.test(code.trim())) {
-      setError("Masukkan kode OTP 6 digit.");
+    const token = code.trim();
+    if (!/^\d{6}$/.test(token)) {
+      setError("Masukkan kode OTP 6 digit yang valid.");
+      return;
+    }
+
+    const pending = readPendingProfile(email);
+    if (!pending) {
+      setError("Data pendaftaran tidak ditemukan di perangkat ini. Silakan ulangi pendaftaran.");
       return;
     }
 
     try {
       setLoading(true);
-      const response = await fetch("/api/auth/register/verify", {
+
+      // 1) Verifikasi OTP Supabase (type: signup)
+      const { data, error: verifyError } = await supabase.auth.verifyOtp({
+        email,
+        token,
+        type: "signup",
+      });
+
+      if (verifyError) {
+        throw new Error(toIndonesianAuthError(verifyError.message));
+      }
+
+      const accessToken = data.session?.access_token;
+      if (!accessToken) {
+        throw new Error("Verifikasi berhasil, tetapi sesi Supabase tidak ditemukan. Silakan masuk.");
+      }
+
+      // 2) Sinkronkan data user ke database aplikasi + buat sesi aplikasi
+      const response = await fetch("/api/auth/register/complete", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, code: code.trim() }),
+        body: JSON.stringify({
+          ...pending,
+          supabaseAccessToken: accessToken,
+        }),
       });
-      const data = await response.json().catch(() => ({}));
 
+      const payload = await response.json().catch(() => ({}));
       if (!response.ok) {
         throw new Error(
-          readApiErrorMessage(data, "Kode OTP salah atau sudah kedaluwarsa."),
+          readApiErrorMessage(payload, "Gagal menyinkronkan akun ke sistem. Silakan coba lagi."),
         );
       }
 
-      const onboardingCompleted = Boolean(data?.user?.onboardingCompleted);
-      router.replace(
-        onboardingCompleted ? "/register/subscription" : "/register/onboarding",
-      );
+      sessionStorage.removeItem(PENDING_REGISTER_KEY);
+      // Arahkan ke /home (layout akan meneruskan ke onboarding/subscription bila perlu)
+      window.location.assign("/home");
     } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : "Verifikasi gagal. Silakan coba lagi.",
-      );
+      setError(err instanceof Error ? err.message : "Verifikasi gagal. Silakan coba lagi.");
     } finally {
       setLoading(false);
     }
@@ -93,33 +139,17 @@ export function VerifyEmailForm() {
 
     try {
       setResending(true);
-      const response = await fetch("/api/auth/register/resend", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email }),
+      const { error: resendError } = await supabase.auth.resend({
+        type: "signup",
+        email,
       });
-      const data = await response.json().catch(() => ({}));
+      if (resendError) throw new Error(toIndonesianAuthError(resendError.message));
 
-      if (!response.ok) {
-        throw new Error(
-          readApiErrorMessage(data, "Gagal mengirim ulang kode OTP."),
-        );
-      }
-
-      if (data.devCode) {
-        setDevCode(data.devCode);
-        setCode(data.devCode);
-      }
-      setCooldown(Number(data.resendAfterSeconds) || 60);
-      setInfo(
-        data.devCode
-          ? "Kode OTP baru dibuat (mode pengembangan)."
-          : "Kode OTP baru telah dikirim ke email Anda.",
-      );
+      setCooldown(60);
+      setCode("");
+      setInfo("Kode OTP baru telah dikirim ke email Anda.");
     } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Gagal mengirim ulang kode OTP.",
-      );
+      setError(err instanceof Error ? err.message : "Gagal mengirim ulang kode OTP.");
     } finally {
       setResending(false);
     }
@@ -127,50 +157,35 @@ export function VerifyEmailForm() {
 
   async function handleCancel() {
     if (cancelling) return;
-
-    const confirmed = window.confirm(
-      "Batalkan pendaftaran? Akun yang belum diverifikasi akan dihapus.",
-    );
+    const confirmed = window.confirm("Batalkan pendaftaran? Akun yang belum diverifikasi akan dihapus.");
     if (!confirmed) return;
-
     try {
       setCancelling(true);
+      sessionStorage.removeItem(PENDING_REGISTER_KEY);
       if (email) {
         await fetch("/api/auth/register/cancel", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ email }),
-        });
+        }).catch(() => undefined);
       }
-    } catch {
-      // Abaikan: pengguna tetap diarahkan keluar dari alur pendaftaran.
+      await supabase.auth.signOut().catch(() => undefined);
     } finally {
       window.location.assign("/login?register=cancelled");
     }
   }
 
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 12 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.35 }}
-      className="space-y-5"
-    >
+    <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35 }} className="space-y-5">
       <AuthStepIndicator step={2} label="Verifikasi email" />
 
       <form onSubmit={handleVerify} className="space-y-4">
         <div>
-          <label
-            htmlFor="verify-email"
-            className="mb-1.5 block text-xs font-medium text-slate-700"
-          >
+          <label htmlFor="verify-email" className="mb-1.5 block text-xs font-medium text-slate-700">
             Email address
           </label>
           <div className="relative">
-            <Mail
-              size={15}
-              className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
-            />
+            <Mail size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
             <input
               id="verify-email"
               type="email"
@@ -183,17 +198,11 @@ export function VerifyEmailForm() {
         </div>
 
         <div>
-          <label
-            htmlFor="verify-code"
-            className="mb-1.5 block text-xs font-medium text-slate-700"
-          >
+          <label htmlFor="verify-code" className="mb-1.5 block text-xs font-medium text-slate-700">
             Kode OTP
           </label>
           <div className="relative">
-            <KeyRound
-              size={15}
-              className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
-            />
+            <KeyRound size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
             <input
               id="verify-code"
               type="text"
@@ -202,40 +211,19 @@ export function VerifyEmailForm() {
               maxLength={6}
               required
               value={code}
-              onChange={(event) =>
-                setCode(event.target.value.replace(/\D/g, "").slice(0, 6))
-              }
+              onChange={(event) => setCode(event.target.value.replace(/\D/g, "").slice(0, 6))}
               placeholder="000000"
               className="h-11 w-full rounded-lg border border-slate-200 bg-white pl-10 pr-3 text-center text-sm font-semibold tracking-[0.35em] text-slate-800 outline-none transition placeholder:font-normal placeholder:tracking-[0.35em] placeholder:text-slate-300 focus:border-blue-400 focus:ring-2 focus:ring-blue-100"
             />
           </div>
           <p className="mt-1.5 text-[11px] leading-5 text-slate-400">
-            Masukkan 6 digit kode yang dikirim ke email Anda. Kode berlaku
-            selama 10 menit.
+            Masukkan 6 digit kode yang dikirim ke email Anda. Kode berlaku selama 10 menit.
           </p>
         </div>
 
-        {devCode && (
-          <div className="flex items-start gap-2 rounded-lg border border-amber-100 bg-amber-50 px-3 py-2.5 text-xs text-amber-700">
-            <ShieldCheck size={15} className="mt-0.5 shrink-0" />
-            <span>
-              Mode pengembangan: kode OTP Anda{" "}
-              <span className="font-semibold tracking-[0.2em]">{devCode}</span>
-            </span>
-          </div>
-        )}
-
-        {info && (
-          <div className="rounded-lg border border-blue-100 bg-blue-50 px-3 py-2.5 text-xs text-blue-700">
-            {info}
-          </div>
-        )}
-
+        {info && <div className="rounded-lg border border-blue-100 bg-blue-50 px-3 py-2.5 text-xs text-blue-700">{info}</div>}
         {error && (
-          <div
-            role="alert"
-            className="rounded-lg border border-red-100 bg-red-50 px-3 py-2.5 text-xs text-red-600"
-          >
+          <div role="alert" className="rounded-lg border border-red-100 bg-red-50 px-3 py-2.5 text-xs text-red-600">
             {error}
           </div>
         )}
@@ -265,25 +253,11 @@ export function VerifyEmailForm() {
             disabled={resending || cooldown > 0 || !email}
             className="flex items-center gap-1.5 font-semibold text-blue-600 transition hover:text-blue-700 disabled:cursor-not-allowed disabled:text-slate-400"
           >
-            <RefreshCw
-              size={12}
-              className={resending ? "animate-spin" : undefined}
-            />
-            {resending
-              ? "Mengirim..."
-              : cooldown > 0
-                ? `Kirim ulang (${cooldown}s)`
-                : "Kirim ulang kode"}
+            <RefreshCw size={12} className={resending ? "animate-spin" : undefined} />
+            {resending ? "Mengirim..." : cooldown > 0 ? `Kirim ulang (${cooldown}s)` : "Kirim ulang kode"}
           </button>
 
-          <Link
-            href={
-              email
-                ? `/register?email=${encodeURIComponent(email)}`
-                : "/register"
-            }
-            className="font-medium text-slate-400 transition hover:text-slate-700"
-          >
+          <Link href={email ? `/register?email=${encodeURIComponent(email)}` : "/register"} className="font-medium text-slate-400 transition hover:text-slate-700">
             Ubah data
           </Link>
         </div>
@@ -291,17 +265,13 @@ export function VerifyEmailForm() {
 
       <p className="flex items-start gap-2 text-[11px] leading-5 text-slate-400">
         <Mail size={13} className="mt-0.5 shrink-0" />
-        Tidak menerima email? Cek folder Spam atau Promotions, lalu coba kirim
-        ulang.
+        Tidak menerima email? Cek folder Spam atau Promotions, lalu coba kirim ulang.
       </p>
 
       <div className="space-y-3 border-t border-slate-100 pt-4 text-center text-[11px] text-slate-500">
         <p>
           Sudah punya akun?{" "}
-          <Link
-            href="/login"
-            className="font-semibold text-blue-600 hover:text-blue-700"
-          >
+          <Link href="/login" className="font-semibold text-blue-600 hover:text-blue-700">
             Masuk
           </Link>
         </p>

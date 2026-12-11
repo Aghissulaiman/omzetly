@@ -24,5 +24,12 @@ export const switchTenantSchema = z.object({
   tenantId: uuid,
 });
 
+export const resetPasswordSchema = z.object({
+  email: z.string().trim().email().max(160),
+  password: z.string().min(8, 'Password minimal 8 karakter').max(128),
+  supabaseAccessToken: z.string().min(1).optional(),
+});
+
 export type RegisterInput = z.infer<typeof registerSchema>;
 export type LoginInput = z.infer<typeof loginSchema>;
+export type ResetPasswordInput = z.infer<typeof resetPasswordSchema>;

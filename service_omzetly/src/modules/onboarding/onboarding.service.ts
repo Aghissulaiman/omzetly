@@ -3,6 +3,7 @@ import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { env } from '../../config/env';
 import { ConflictError, UnauthorizedError, BadRequestError } from '../../common/errors';
+import { assertRealEmail } from '../../common/email';
 import { sendVerificationCode } from '../../common/mailer';
 import { table } from '../../database/pool';
 import { withTransaction } from '../../database/transaction';
@@ -92,7 +93,12 @@ export async function startRegistration(input: {
   phone: string;
   password: string;
 }) {
-  const email = input.email.toLowerCase();
+  let email: string;
+  try {
+    email = assertRealEmail(input.email);
+  } catch (err) {
+    throw new BadRequestError(err instanceof Error ? err.message : 'Masukkan alamat email asli yang aktif agar dapat menerima kode OTP.');
+  }
   const passwordHash = await bcrypt.hash(input.password, env.BCRYPT_ROUNDS);
   const tenantId = randomUUID();
   const displayName = input.displayName.trim();
@@ -505,4 +511,312 @@ export async function completeOnboarding(
     },
     { tenantId, userId },
   );
+}
+
+/**
+ * Menyelesaikan registrasi setelah email diverifikasi oleh Supabase Auth.
+ * Idempotent: jika user sudah ada & terverifikasi, cukup kembalikan session.
+ */
+export async function completeRegistration(input: {
+  displayName: string;
+  email: string;
+  phone: string;
+  password: string;
+}) {
+  let email: string;
+  try {
+    email = assertRealEmail(input.email);
+  } catch (err) {
+    throw new BadRequestError(err instanceof Error ? err.message : 'Masukkan alamat email asli yang aktif agar dapat menerima kode OTP.');
+  }
+  const passwordHash = await bcrypt.hash(input.password, env.BCRYPT_ROUNDS);
+  const displayName = input.displayName.trim();
+
+  return withTransaction(async (client) => {
+    const existing = await client.query<{
+      id: string;
+      email: string;
+      display_name: string;
+      email_verified_at: string | null;
+    }>(
+      `SELECT id, email, display_name, email_verified_at FROM ${table('users')} WHERE lower(email) = lower($1) LIMIT 1`,
+      [email],
+    );
+    const existingUser = existing.rows[0];
+
+    if (existingUser) {
+      await client.query("SELECT set_config('app.user_id', $1, true)", [existingUser.id]);
+
+      // Update profil dasar + tandai terverifikasi (sumber kebenaran verifikasi: Supabase OTP)
+      await client.query(
+        `UPDATE ${table('users')}
+         SET display_name = $1, password_hash = $2, phone = $3,
+             email_verified_at = COALESCE(email_verified_at, now()), updated_at = now()
+         WHERE id = $4`,
+        [displayName, passwordHash, input.phone, existingUser.id],
+      );
+
+      const membershipResult = await client.query<{
+        tenantId: string;
+        tenantName: string;
+        role: Role;
+        onboardingCompleted: boolean;
+      }>(
+        `SELECT m.tenant_id AS "tenantId", t.name AS "tenantName", m.role,
+                (t.onboarding_completed_at IS NOT NULL) AS "onboardingCompleted"
+         FROM ${table('tenant_memberships')} m
+         JOIN ${table('tenants')} t ON t.id = m.tenant_id
+         WHERE m.user_id = $1 AND m.status = 'active'
+         ORDER BY m.created_at ASC`,
+        [existingUser.id],
+      );
+      const membership = membershipResult.rows[0];
+      if (!membership) throw new UnauthorizedError('Tidak ada keanggotaan aktif');
+      await client.query("SELECT set_config('app.tenant_id', $1, true)", [membership.tenantId]);
+
+      const tokens = await createTokens(client, {
+        userId: existingUser.id,
+        tenantId: membership.tenantId,
+        role: membership.role,
+        email,
+        displayName,
+      });
+
+      return {
+        success: true,
+        accessToken: tokens.accessToken,
+        refreshToken: tokens.refreshToken,
+        expiresIn: tokens.expiresIn,
+        user: {
+          id: existingUser.id,
+          email,
+          displayName,
+          role: membership.role,
+          tenantId: membership.tenantId,
+          tenantName: membership.tenantName,
+          onboardingCompleted: membership.onboardingCompleted,
+        },
+        tenants: membershipResult.rows.map((m) => ({
+          tenantId: m.tenantId,
+          tenantName: m.tenantName,
+          role: m.role,
+          status: 'active',
+          onboardingCompleted: m.onboardingCompleted,
+        })),
+      };
+    }
+
+    // User baru: buat tenant + user + membership + branch
+    const tenantId = randomUUID();
+    const userId = randomUUID();
+    await client.query("SELECT set_config('app.tenant_id', $1, true)", [tenantId]);
+    await client.query("SELECT set_config('app.user_id', $1, true)", [userId]);
+
+    await client.query(
+      `INSERT INTO ${table('tenants')} (id, name, legal_name, business_type)
+       VALUES ($1, $2, $3, $4)`,
+      [tenantId, displayName, null, null],
+    );
+    await client.query(
+      `INSERT INTO ${table('users')} (id, email, display_name, password_hash, phone, status, email_verified_at)
+       VALUES ($1, $2, $3, $4, $5, 'active', now())`,
+      [userId, email, displayName, passwordHash, input.phone],
+    );
+    await client.query(
+      `INSERT INTO ${table('tenant_memberships')} (id, tenant_id, user_id, role, status, joined_at)
+       VALUES ($1, $2, $3, 'owner', 'active', now())`,
+      [randomUUID(), tenantId, userId],
+    );
+    await client.query(
+      `INSERT INTO ${table('branches')} (id, tenant_id, name, code)
+       VALUES ($1, $2, 'Cabang Utama', 'MAIN')`,
+      [randomUUID(), tenantId],
+    );
+
+    const tokens = await createTokens(client, {
+      userId,
+      tenantId,
+      role: 'owner',
+      email,
+      displayName,
+    });
+
+    return {
+      success: true,
+      accessToken: tokens.accessToken,
+      refreshToken: tokens.refreshToken,
+      expiresIn: tokens.expiresIn,
+      user: {
+        id: userId,
+        email,
+        displayName,
+        role: 'owner' as Role,
+        tenantId,
+        tenantName: displayName,
+        onboardingCompleted: false,
+      },
+      tenants: [
+        {
+          tenantId,
+          tenantName: displayName,
+          role: 'owner' as Role,
+          status: 'active',
+          onboardingCompleted: false,
+        },
+      ],
+    };
+  });
+}
+
+/**
+ * Sinkronisasi user OAuth (Google) ke DB aplikasi.
+ * Idempotent: jika user sudah ada, update profil & verifikasi lalu kembalikan session.
+ * Jika belum ada, buat tenant + user (tanpa password) lalu kembalikan session.
+ */
+export async function completeOAuthRegistration(input: {
+  displayName: string;
+  email: string;
+  phone?: string;
+}) {
+  let email: string;
+  try {
+    email = assertRealEmail(input.email);
+  } catch (err) {
+    throw new BadRequestError(err instanceof Error ? err.message : 'Masukkan alamat email asli yang aktif agar dapat menerima kode OTP.');
+  }
+  const displayName = input.displayName.trim() || email.split('@')[0] || 'Pengguna';
+  const phone = input.phone?.trim() || null;
+
+  return withTransaction(async (client) => {
+    const existing = await client.query<{
+      id: string;
+      email: string;
+      display_name: string;
+    }>(
+      `SELECT id, email, display_name FROM ${table('users')} WHERE lower(email) = lower($1) LIMIT 1`,
+      [email],
+    );
+    const existingUser = existing.rows[0];
+
+    if (existingUser) {
+      await client.query("SELECT set_config('app.user_id', $1, true)", [existingUser.id]);
+      await client.query(
+        `UPDATE ${table('users')}
+         SET display_name = COALESCE(NULLIF($1, ''), display_name),
+             phone = COALESCE($2, phone),
+             email_verified_at = COALESCE(email_verified_at, now()),
+             updated_at = now()
+         WHERE id = $3`,
+        [displayName, phone, existingUser.id],
+      );
+
+      const membershipResult = await client.query<{
+        tenantId: string;
+        tenantName: string;
+        role: Role;
+        onboardingCompleted: boolean;
+      }>(
+        `SELECT m.tenant_id AS "tenantId", t.name AS "tenantName", m.role,
+                (t.onboarding_completed_at IS NOT NULL) AS "onboardingCompleted"
+         FROM ${table('tenant_memberships')} m
+         JOIN ${table('tenants')} t ON t.id = m.tenant_id
+         WHERE m.user_id = $1 AND m.status = 'active'
+         ORDER BY m.created_at ASC`,
+        [existingUser.id],
+      );
+      const membership = membershipResult.rows[0];
+      if (!membership) throw new UnauthorizedError('Tidak ada keanggotaan aktif');
+      await client.query("SELECT set_config('app.tenant_id', $1, true)", [membership.tenantId]);
+
+      const tokens = await createTokens(client, {
+        userId: existingUser.id,
+        tenantId: membership.tenantId,
+        role: membership.role,
+        email,
+        displayName: existingUser.display_name || displayName,
+      });
+
+      return {
+        success: true,
+        accessToken: tokens.accessToken,
+        refreshToken: tokens.refreshToken,
+        expiresIn: tokens.expiresIn,
+        user: {
+          id: existingUser.id,
+          email,
+          displayName: existingUser.display_name || displayName,
+          role: membership.role,
+          tenantId: membership.tenantId,
+          tenantName: membership.tenantName,
+          onboardingCompleted: membership.onboardingCompleted,
+        },
+        tenants: membershipResult.rows.map((m) => ({
+          tenantId: m.tenantId,
+          tenantName: m.tenantName,
+          role: m.role,
+          status: 'active',
+          onboardingCompleted: m.onboardingCompleted,
+        })),
+      };
+    }
+
+    const tenantId = randomUUID();
+    const userId = randomUUID();
+    await client.query("SELECT set_config('app.tenant_id', $1, true)", [tenantId]);
+    await client.query("SELECT set_config('app.user_id', $1, true)", [userId]);
+
+    await client.query(
+      `INSERT INTO ${table('tenants')} (id, name, legal_name, business_type)
+       VALUES ($1, $2, $3, $4)`,
+      [tenantId, displayName, null, null],
+    );
+    await client.query(
+      `INSERT INTO ${table('users')} (id, email, display_name, password_hash, phone, status, email_verified_at)
+       VALUES ($1, $2, $3, NULL, $4, 'active', now())`,
+      [userId, email, displayName, phone],
+    );
+    await client.query(
+      `INSERT INTO ${table('tenant_memberships')} (id, tenant_id, user_id, role, status, joined_at)
+       VALUES ($1, $2, $3, 'owner', 'active', now())`,
+      [randomUUID(), tenantId, userId],
+    );
+    await client.query(
+      `INSERT INTO ${table('branches')} (id, tenant_id, name, code)
+       VALUES ($1, $2, 'Cabang Utama', 'MAIN')`,
+      [randomUUID(), tenantId],
+    );
+
+    const tokens = await createTokens(client, {
+      userId,
+      tenantId,
+      role: 'owner',
+      email,
+      displayName,
+    });
+
+    return {
+      success: true,
+      accessToken: tokens.accessToken,
+      refreshToken: tokens.refreshToken,
+      expiresIn: tokens.expiresIn,
+      user: {
+        id: userId,
+        email,
+        displayName,
+        role: 'owner' as Role,
+        tenantId,
+        tenantName: displayName,
+        onboardingCompleted: false,
+      },
+      tenants: [
+        {
+          tenantId,
+          tenantName: displayName,
+          role: 'owner' as Role,
+          status: 'active',
+          onboardingCompleted: false,
+        },
+      ],
+    };
+  });
 }

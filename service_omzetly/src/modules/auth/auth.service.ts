@@ -4,7 +4,8 @@ import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { env } from '../../config/env';
 import type { Role } from '../../config/constants';
-import { ConflictError, UnauthorizedError } from '../../common/errors';
+import { ConflictError, UnauthorizedError, BadRequestError } from '../../common/errors';
+import { assertRealEmail } from '../../common/email';
 import { table } from '../../database/pool';
 import { withTransaction } from '../../database/transaction';
 import type { LoginInput, RegisterInput } from './auth.schema';
@@ -133,6 +134,12 @@ async function findMemberships(
 }
 
 export async function register(input: RegisterInput) {
+  let email: string;
+  try {
+    email = assertRealEmail(input.email);
+  } catch (err) {
+    throw new BadRequestError(err instanceof Error ? err.message : 'Masukkan alamat email asli yang aktif agar dapat menerima kode OTP.');
+  }
   const tenantId = randomUUID();
   const userId = randomUUID();
   const passwordHash = await hashPassword(input.password);
@@ -141,7 +148,7 @@ export async function register(input: RegisterInput) {
     async (client) => {
       const existing = await client.query(
         `SELECT 1 FROM ${table('users')} WHERE lower(email) = lower($1)`,
-        [input.email],
+        [email],
       );
       if (existing.rowCount) throw new ConflictError('Email is already registered');
 
@@ -153,7 +160,7 @@ export async function register(input: RegisterInput) {
       await client.query(
         `INSERT INTO ${table('users')} (id, email, display_name, password_hash, email_verified_at)
        VALUES ($1, $2, $3, $4, now())`,
-        [userId, input.email.toLowerCase(), input.displayName, passwordHash],
+        [userId, email, input.displayName, passwordHash],
       );
       await client.query(
         `INSERT INTO ${table('tenant_memberships')} (id, tenant_id, user_id, role, status, joined_at)
@@ -170,7 +177,7 @@ export async function register(input: RegisterInput) {
         userId,
         tenantId,
         role: 'owner',
-        email: input.email.toLowerCase(),
+        email,
         displayName: input.displayName,
       };
       const tokens = await issueTokens(client, identity);
@@ -466,4 +473,34 @@ export async function impersonate(targetUserId: string, tenantId?: string) {
     },
     { tenantId, userId: targetUserId },
   );
+}
+
+export async function resetPassword(input: { email: string; password: string }) {
+  const passwordHash = await hashPassword(input.password);
+  return withTransaction(async (client) => {
+    const result = await client.query<{ id: string }>(
+      `SELECT id FROM ${table('users')} WHERE lower(email) = lower($1) LIMIT 1`,
+      [input.email],
+    );
+    const user = result.rows[0];
+    if (!user) {
+      throw new UnauthorizedError('Email tidak terdaftar.');
+    }
+
+    await client.query(
+      `UPDATE ${table('users')}
+       SET password_hash = $1, email_verified_at = COALESCE(email_verified_at, now()), updated_at = now()
+       WHERE id = $2`,
+      [passwordHash, user.id],
+    );
+
+    // Revoke refresh tokens for safety
+    await client.query(
+      `UPDATE ${table('auth_refresh_tokens')} SET revoked_at = now()
+       WHERE user_id = $1 AND revoked_at IS NULL`,
+      [user.id],
+    );
+
+    return { success: true };
+  });
 }

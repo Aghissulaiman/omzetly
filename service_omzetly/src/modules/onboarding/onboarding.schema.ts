@@ -34,6 +34,20 @@ export const cancelRegistrationSchema = z.object({
   email: z.string().trim().email().max(160),
 });
 
+export const completeRegistrationSchema = z.object({
+  displayName: z.string().trim().min(2).max(120),
+  email: z.string().trim().email().max(160),
+  phone,
+  password: z.string().min(8, 'Password minimal 8 karakter').max(128),
+});
+
+export const completeOAuthSchema = z.object({
+  displayName: z.string().trim().min(1).max(120),
+  email: z.string().trim().email().max(160),
+  phone: z.string().trim().max(30).optional().nullable(),
+  supabaseAccessToken: z.string().min(1).optional(),
+});
+
 export const completeOnboardingSchema = z.object({
   displayName: z.string().trim().min(2).max(120),
   businessName: z.string().trim().min(2).max(120),
