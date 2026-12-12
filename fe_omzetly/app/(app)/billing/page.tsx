@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useMemo, useState, type FormEvent } from "react";
-import Link from "next/link";
 import {
   Badge,
   Button,
@@ -10,12 +9,15 @@ import {
   CardDescription,
   CardHeader,
   CardTitle,
+  EmptyState,
   Input,
   Label,
+  Select,
 } from "@/components/ui";
+import { Banner, KpiCard, PageHeader } from "@/components/layout/page-primitives";
 import { redirectToLogin } from "@/lib/api/proxy";
 import { formatCurrency, formatDate } from "@/lib/format";
-import { Clock3, Plus, ReceiptText, RefreshCw } from "lucide-react";
+import { Clock3, Eye, ReceiptText, RefreshCw, X } from "lucide-react";
 
 type BillingPlan = {
   id: string;
@@ -70,6 +72,22 @@ type SubscriptionRow = {
   daysRemaining: number | null;
 };
 
+type AdminRole = "superadmin" | "admin" | "support" | "finance" | "viewer";
+
+function toAdminRole(value?: string | null): AdminRole {
+  const v = (value ?? "").toLowerCase();
+  if (v === "superadmin" || v === "super_admin" || v === "platform_admin") return "superadmin";
+  if (v === "admin" || v === "owner") return "admin";
+  if (v === "support" || v === "cs") return "support";
+  if (v === "finance" || v === "billing") return "finance";
+  if (v === "viewer" || v === "auditor") return "viewer";
+  return "admin";
+}
+
+function canManageBilling(role: AdminRole) {
+  return role === "superadmin" || role === "finance";
+}
+
 type BillingSummary = {
   mrr: number;
   arr: number;
@@ -116,6 +134,7 @@ async function api<T>(path: string, init?: RequestInit): Promise<T> {
       "Content-Type": "application/json",
       ...(init?.headers ?? {}),
     },
+    credentials: "include",
     cache: "no-store",
   });
   const payload = (await res.json().catch(() => null)) as {
@@ -133,6 +152,48 @@ async function api<T>(path: string, init?: RequestInit): Promise<T> {
   return payload.data as T;
 }
 
+type ApiPlan = {
+  id: string; code: string; name: string; description: string | null;
+  price_monthly: number; duration_days: number; features: string[] | null;
+  is_active: boolean; is_featured: boolean; sort_order: number;
+  subscriber_count?: number; created_at: string; updated_at: string;
+};
+type ApiInvoice = {
+  id: string; number: string; tenant_name: string; plan_name: string | null; plan_code?: string | null;
+  amount: number; status: string; issued_at: string; due_at: string | null; paid_at: string | null;
+  midtrans_order_id: string | null;
+};
+type ApiSubscription = {
+  id: string; tenant_name: string; plan_name: string; price_amount: number | null;
+  status: string; started_at: string; current_period_end: string | null;
+};
+
+function mapPlan(row: ApiPlan): BillingPlan {
+  return {
+    id: row.id, code: row.code, name: row.name, description: row.description,
+    priceMonthly: Number(row.price_monthly ?? 0), durationDays: Number(row.duration_days ?? 30),
+    features: Array.isArray(row.features) ? row.features : [],
+    isActive: !!row.is_active, isFeatured: !!row.is_featured, sortOrder: Number(row.sort_order ?? 0),
+    subscriberCount: Number(row.subscriber_count ?? 0), createdAt: row.created_at, updatedAt: row.updated_at,
+  };
+}
+function mapInvoice(row: ApiInvoice): InvoiceRow {
+  return {
+    id: row.id, number: row.number, tenantName: row.tenant_name, planName: row.plan_name ?? null,
+    planCode: row.plan_code ?? null, amount: Number(row.amount ?? 0), status: row.status,
+    issuedAt: row.issued_at, dueAt: row.due_at, paidAt: row.paid_at, midtransOrderId: row.midtrans_order_id,
+  };
+}
+function mapSubscription(row: ApiSubscription): SubscriptionRow {
+  const end = row.current_period_end ? new Date(row.current_period_end).getTime() : NaN;
+  const daysRemaining = Number.isFinite(end) ? Math.ceil((end - Date.now()) / 86_400_000) : null;
+  return {
+    id: row.id, tenantName: row.tenant_name, planName: row.plan_name,
+    priceAmount: row.price_amount == null ? null : Number(row.price_amount),
+    status: row.status, startedAt: row.started_at, currentPeriodEnd: row.current_period_end, daysRemaining,
+  };
+}
+
 export default function BillingPage() {
   const [summary, setSummary] = useState<BillingSummary | null>(null);
   const [plans, setPlans] = useState<BillingPlan[]>([]);
@@ -143,6 +204,10 @@ export default function BillingPage() {
   const [notice, setNotice] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [role, setRole] = useState<AdminRole>("admin");
+  const [invoiceStatus, setInvoiceStatus] = useState<string>("all");
+  const [selectedInvoice, setSelectedInvoice] = useState<InvoiceRow | null>(null);
+  const [actionBusy, setActionBusy] = useState<string | null>(null);
   const [form, setForm] = useState<FormState>({
     code: "",
     name: "",
@@ -160,15 +225,15 @@ export default function BillingPage() {
     setError(null);
     try {
       const [summ, planList, invoiceList, subList] = await Promise.all([
-        api<BillingSummary>("/api/backend/billing/summary"),
-        api<BillingPlan[]>("/api/backend/billing/plans"),
-        api<InvoiceRow[]>("/api/backend/billing/invoices?limit=100"),
-        api<SubscriptionRow[]>("/api/backend/billing/subscriptions?limit=100"),
+        api<BillingSummary>("/api/backend/platform/billing/summary"),
+        api<ApiPlan[]>("/api/backend/platform/billing/plans"),
+        api<ApiInvoice[]>("/api/backend/platform/billing/invoices?limit=100"),
+        api<ApiSubscription[]>("/api/backend/platform/billing/subscriptions?limit=100"),
       ]);
       setSummary(summ);
-      setPlans(planList ?? []);
-      setInvoices(invoiceList ?? []);
-      setSubscriptions(subList ?? []);
+      setPlans((planList ?? []).map(mapPlan));
+      setInvoices((invoiceList ?? []).map(mapInvoice));
+      setSubscriptions((subList ?? []).map(mapSubscription));
     } catch (e) {
       setError(e instanceof Error ? e.message : "Gagal memuat data billing.");
     } finally {
@@ -178,12 +243,18 @@ export default function BillingPage() {
 
   useEffect(() => {
     let active = true;
-    void load().then(() => {
-      if (active) setLoading(false);
-    });
-    return () => {
-      active = false;
-    };
+    void (async () => {
+      try {
+        const res = await fetch("/api/auth/session", { cache: "no-store", credentials: "include" });
+        const data = (await res.json().catch(() => null)) as { user?: { role?: string } } | null;
+        if (active && data?.user?.role) setRole(toAdminRole(data.user.role));
+      } catch { /* fallback */ }
+    })();
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
+    void load();
   }, []);
 
   function resetForm() {
@@ -237,13 +308,13 @@ export default function BillingPage() {
       };
 
       if (editingId) {
-        await api(`/api/backend/billing/plans/${editingId}`, {
+        await api(`/api/backend/platform/billing/plans/${editingId}`, {
           method: "PATCH",
           body: JSON.stringify(body),
         });
         setNotice("Paket berhasil diperbarui.");
       } else {
-        await api("/api/backend/billing/plans", {
+        await api("/api/backend/platform/billing/plans", {
           method: "POST",
           body: JSON.stringify(body),
         });
@@ -261,7 +332,7 @@ export default function BillingPage() {
   async function handleToggleActive(plan: BillingPlan) {
     setError(null);
     try {
-      await api(`/api/backend/billing/plans/${plan.id}`, {
+      await api(`/api/backend/platform/billing/plans/${plan.id}`, {
         method: "PATCH",
         body: JSON.stringify({ isActive: !plan.isActive }),
       });
@@ -279,153 +350,163 @@ export default function BillingPage() {
     [plans],
   );
 
+  const filteredInvoices = useMemo(() => {
+    return invoices.filter((inv) => invoiceStatus === "all" || inv.status === invoiceStatus);
+  }, [invoices, invoiceStatus]);
+
+  async function runInvoiceAction(invoice: InvoiceRow, action: "mark_paid" | "void" | "refund") {
+    if (!canManageBilling(role)) {
+      setError("Aksi invoice hanya tersedia untuk role superadmin/finance.");
+      return;
+    }
+    const nextStatus = action === "mark_paid" ? "paid" : action === "refund" ? "refunded" : "void";
+    setActionBusy(`${action}:${invoice.id}`);
+    setError(null);
+    setNotice(null);
+    try {
+      await api(`/api/backend/platform/billing/invoices/${invoice.id}`, {
+        method: "PATCH",
+        body: JSON.stringify({ status: nextStatus }),
+      });
+      setNotice(`Invoice ${invoice.number} berhasil diproses (${action.replace("_", " ")}).`);
+      await load();
+      setSelectedInvoice((cur) => (cur && cur.id === invoice.id ? { ...cur, status: nextStatus } : cur));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Gagal memproses aksi invoice.");
+    } finally {
+      setActionBusy(null);
+    }
+  }
+
   const mrr = summary?.mrr ?? 0;
   const paidRevenue = summary?.paidRevenue ?? 0;
   const outstanding = summary?.outstanding ?? 0;
 
   return (
-    <div className="space-y-5">
-      <div>
-        <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-brand-600">
-          Langganan & Keuangan
-        </p>
-        <h1 className="mt-1 text-2xl font-bold tracking-tight text-slate-900">
-          Paket & invoice
-        </h1>
-        <p className="mt-2 max-w-2xl text-sm text-slate-600">
-          Pantau pendapatan langganan, kelola paket, invoice, dan riwayat
-          pembayaran.
-        </p>
-      </div>
+    <div className="space-y-6">
+      <PageHeader
+        eyebrow="Langganan & keuangan"
+        title="Paket & invoice"
+        description="Pantau pendapatan langganan, kelola paket, invoice, dan riwayat pembayaran."
+        actions={
+          <Button type="button" variant="secondary" onClick={() => void load()} disabled={loading}>
+            <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} /> Refresh
+          </Button>
+        }
+      />
 
-      {error && (
-        <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
-          {error}
-        </div>
-      )}
-      {notice && (
-        <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700">
-          {notice}
-        </div>
-      )}
+      {error && <Banner tone="danger">{error}</Banner>}
+      {notice && <Banner tone="success">{notice}</Banner>}
 
       {/* Kartu ringkasan */}
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
-        <Card>
-          <CardContent className="pt-5">
-            <p className="text-xs font-medium uppercase tracking-wide text-slate-500">
-              Pendapatan bulanan
-            </p>
-            <p className="mt-1 text-2xl font-bold text-brand-700">
-              {formatCurrency(mrr)}
-            </p>
-            <p className="mt-1 text-xs text-slate-500">
-              MRR dari langganan aktif
-            </p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="pt-5">
-            <p className="text-xs font-medium uppercase tracking-wide text-slate-500">
-              Pendapatan tahunan
-            </p>
-            <p className="mt-1 text-2xl font-bold text-slate-900">
-              {formatCurrency(summary?.arr ?? 0)}
-            </p>
-            <p className="mt-1 text-xs text-slate-500">MRR × 12</p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="pt-5">
-            <p className="text-xs font-medium uppercase tracking-wide text-slate-500">
-              Langganan aktif
-            </p>
-            <p className="mt-1 text-2xl font-bold text-slate-900">
-              {summary?.activeSubscriptions ?? 0}
-            </p>
-            <p className="mt-1 text-xs text-slate-500">
-              {summary?.trialingSubscriptions ?? 0} coba gratis
-            </p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="pt-5">
-            <p className="text-xs font-medium uppercase tracking-wide text-slate-500">
-              Tertunggak
-            </p>
-            <p className="mt-1 text-2xl font-bold text-amber-700">
-              {formatCurrency(outstanding)}
-            </p>
-            <p className="mt-1 text-xs text-slate-500">
-              Belum dibayar + dibatalkan
-            </p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="pt-5">
-            <p className="text-xs font-medium uppercase tracking-wide text-slate-500">
-              Paket aktif
-            </p>
-            <p className="mt-1 text-2xl font-bold text-slate-900">
-              {activePlanCount}
-            </p>
-            <p className="mt-1 text-xs text-slate-500">
-              Dari {plans.length} paket
-            </p>
-          </CardContent>
-        </Card>
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
+        <KpiCard
+          label="Pendapatan bulanan"
+          value={formatCurrency(mrr)}
+          hint="MRR dari langganan aktif"
+          tone="brand"
+        />
+        <KpiCard
+          label="Pendapatan tahunan"
+          value={formatCurrency(summary?.arr ?? 0)}
+          hint="MRR × 12"
+          tone="violet"
+        />
+        <KpiCard
+          label="Langganan aktif"
+          value={summary?.activeSubscriptions ?? 0}
+          hint={`${summary?.trialingSubscriptions ?? 0} coba gratis`}
+          tone="emerald"
+        />
+        <KpiCard
+          label="Tertunggak"
+          value={formatCurrency(outstanding)}
+          hint="Belum dibayar + dibatalkan"
+          tone="amber"
+        />
+        <KpiCard
+          label="Paket aktif"
+          value={activePlanCount}
+          hint={`Dari ${plans.length} paket`}
+          tone="sky"
+        />
       </div>
 
-      <div className="grid gap-4 xl:grid-cols-[1.4fr_0.8fr]">
+      <div className="grid gap-5 xl:grid-cols-[1.4fr_0.8fr]">
         {/* Daftar invoice */}
         <Card>
-          <CardHeader>
-            <div className="flex items-center justify-between gap-3">
+          <CardHeader className="space-y-4">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex items-center gap-2">
                 <ReceiptText className="h-4 w-4 text-slate-500" />
                 <CardTitle>Invoice terbaru</CardTitle>
               </div>
-              <Badge tone="neutral">{invoices.length} invoice</Badge>
+              <Badge tone="neutral">{filteredInvoices.length} invoice</Badge>
+            </div>
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+              <Select
+                className="sm:w-56"
+                value={invoiceStatus}
+                onChange={(e) => setInvoiceStatus(e.target.value)}
+                aria-label="Filter status invoice"
+              >
+                <option value="all">Semua status</option>
+                <option value="paid">Lunas</option>
+                <option value="unpaid">Belum dibayar</option>
+                <option value="pending">Pending</option>
+                <option value="void">Dibatalkan</option>
+                <option value="refunded">Dikembalikan</option>
+                <option value="draft">Draft</option>
+              </Select>
+              {!canManageBilling(role) ? (
+                <p className="text-xs text-slate-500">Aksi refund/void/mark paid butuh role superadmin/finance.</p>
+              ) : null}
             </div>
           </CardHeader>
           <CardContent>
             {loading ? (
               <p className="text-sm text-slate-500">Memuat...</p>
-            ) : invoices.length === 0 ? (
-              <p className="text-sm text-slate-500">Belum ada invoice.</p>
+            ) : filteredInvoices.length === 0 ? (
+              <EmptyState icon={<ReceiptText className="h-6 w-6" />} title="Invoice tidak ditemukan" description="Coba ubah filter status." />
             ) : (
               <div className="overflow-x-auto">
-                <table className="w-full min-w-[700px] text-left text-sm">
+                <table className="w-full min-w-[760px] text-left text-sm">
                   <thead>
                     <tr className="border-b border-slate-200 text-xs uppercase tracking-wide text-slate-500">
-                      <th className="py-2 pr-3">Invoice</th>
-                      <th className="py-2 pr-3">Tenant</th>
-                      <th className="py-2 pr-3">Paket</th>
-                      <th className="py-2 pr-3 text-right">Jumlah</th>
-                      <th className="py-2 pr-3">Status</th>
-                      <th className="py-2 text-right">Tanggal</th>
+                      <th className="py-3 pr-3">Invoice</th>
+                      <th className="py-3 pr-3">Tenant</th>
+                      <th className="py-3 pr-3">Paket</th>
+                      <th className="py-3 pr-3 text-right">Jumlah</th>
+                      <th className="py-3 pr-3">Status</th>
+                      <th className="py-3 pr-3">Tanggal</th>
+                      <th className="py-3 text-right">Aksi</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
-                    {invoices.map((inv) => (
-                      <tr key={inv.id}>
-                        <td className="py-2.5 pr-3 font-medium text-slate-900">
+                    {filteredInvoices.map((inv) => (
+                      <tr key={inv.id} className="hover:bg-slate-50/60">
+                        <td className="py-3.5 pr-3 font-medium text-slate-900">
                           {inv.number}
                         </td>
-                        <td className="py-2.5 pr-3 text-slate-600">
+                        <td className="py-3.5 pr-3 text-slate-600">
                           {inv.tenantName}
                         </td>
-                        <td className="py-2.5 pr-3 text-slate-600">
+                        <td className="py-3.5 pr-3 text-slate-600">
                           {inv.planName ?? "-"}
                         </td>
-                        <td className="py-2.5 pr-3 text-right font-medium">
+                        <td className="py-3.5 pr-3 text-right font-medium">
                           {formatCurrency(inv.amount)}
                         </td>
-                        <td className="py-2.5 pr-3">
+                        <td className="py-3.5 pr-3">
                           {statusBadge(inv.status)}
                         </td>
-                        <td className="py-2.5 text-right text-slate-500">
+                        <td className="py-3.5 pr-3 text-slate-500">
                           {formatDate(inv.issuedAt)}
+                        </td>
+                        <td className="py-3.5 text-right">
+                          <button type="button" onClick={() => setSelectedInvoice(inv)} className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50">
+                            <Eye className="h-3.5 w-3.5" /> Detail
+                          </button>
                         </td>
                       </tr>
                     ))}
@@ -437,7 +518,7 @@ export default function BillingPage() {
         </Card>
 
         {/* Manajemen paket */}
-        <div className="space-y-4">
+        <div className="space-y-5">
           <Card>
             <CardHeader>
               <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
@@ -761,6 +842,48 @@ export default function BillingPage() {
           )}
         </CardContent>
       </Card>
+
+      {selectedInvoice ? (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4" role="dialog" aria-modal="true" aria-label="Detail invoice">
+          <div className="w-full max-w-2xl rounded-2xl border border-slate-200 bg-white shadow-xl">
+            <div className="flex items-start justify-between gap-4 border-b border-slate-200 px-5 py-4">
+              <div>
+                <p className="text-lg font-semibold text-slate-900">Detail invoice</p>
+                <p className="mt-1 text-sm text-slate-500">{selectedInvoice.number}</p>
+              </div>
+              <button type="button" onClick={() => setSelectedInvoice(null)} className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100" aria-label="Tutup">
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+            <div className="space-y-4 px-5 py-4">
+              <div className="flex flex-wrap gap-2">{statusBadge(selectedInvoice.status)}{selectedInvoice.planName ? <Badge tone="info">{selectedInvoice.planName}</Badge> : null}</div>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div><p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Tenant</p><p className="mt-1 text-sm text-slate-900">{selectedInvoice.tenantName}</p></div>
+                <div><p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Jumlah</p><p className="mt-1 text-sm font-semibold text-slate-900">{formatCurrency(selectedInvoice.amount)}</p></div>
+                <div><p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Diterbitkan</p><p className="mt-1 text-sm text-slate-700">{formatDate(selectedInvoice.issuedAt)}</p></div>
+                <div><p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Jatuh tempo</p><p className="mt-1 text-sm text-slate-700">{selectedInvoice.dueAt ? formatDate(selectedInvoice.dueAt) : "-"}</p></div>
+                <div><p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Dibayar</p><p className="mt-1 text-sm text-slate-700">{selectedInvoice.paidAt ? formatDate(selectedInvoice.paidAt) : "-"}</p></div>
+                <div><p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Midtrans Order ID</p><p className="mt-1 break-all font-mono text-xs text-slate-600">{selectedInvoice.midtransOrderId ?? "-"}</p></div>
+              </div>
+              <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+                <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Aksi admin</p>
+                <p className="mt-1 text-xs text-slate-500">Guard UI: hanya superadmin/finance. Backend tetap wajib validasi role.</p>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <Button type="button" size="sm" disabled={!canManageBilling(role) || actionBusy !== null || selectedInvoice.status === "paid"} onClick={() => void runInvoiceAction(selectedInvoice, "mark_paid")}>
+                    {actionBusy === `mark_paid:${selectedInvoice.id}` ? "Memproses..." : "Mark paid"}
+                  </Button>
+                  <Button type="button" size="sm" variant="secondary" disabled={!canManageBilling(role) || actionBusy !== null || selectedInvoice.status === "void"} onClick={() => void runInvoiceAction(selectedInvoice, "void")}>
+                    {actionBusy === `void:${selectedInvoice.id}` ? "Memproses..." : "Void"}
+                  </Button>
+                  <Button type="button" size="sm" variant="ghost" disabled={!canManageBilling(role) || actionBusy !== null || selectedInvoice.status === "refunded"} onClick={() => void runInvoiceAction(selectedInvoice, "refund")}>
+                    {actionBusy === `refund:${selectedInvoice.id}` ? "Memproses..." : "Refund"}
+                  </Button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }

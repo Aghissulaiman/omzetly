@@ -6,16 +6,11 @@ import { usePathname } from "next/navigation";
 import { Badge } from "@/components/ui";
 import { initials, roleLabel } from "@/lib/format";
 
-type SessionUser = {
+export type SessionMenuUser = {
   displayName: string;
   tenantName: string;
   role: string;
 };
-
-type SessionState =
-  | { status: "loading" }
-  | { status: "anonymous" }
-  | { status: "authenticated"; user: SessionUser };
 
 type NotificationItem = {
   id: string;
@@ -45,9 +40,8 @@ const INITIAL_NOTIFICATIONS: NotificationItem[] = [
   },
 ];
 
-export function SessionMenu() {
+export function SessionMenu({ user }: { user: SessionMenuUser }) {
   const pathname = usePathname();
-  const [state, setState] = useState<SessionState>({ status: "loading" });
   const [isProfileOpen, setIsProfileOpen] = useState(false);
   const [isNotifOpen, setIsNotifOpen] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
@@ -58,39 +52,6 @@ export function SessionMenu() {
   const wrapperRef = useRef<HTMLDivElement>(null);
 
   const unreadCount = notifications.filter((item) => item.unread).length;
-
-  useEffect(() => {
-    let active = true;
-
-    async function loadSession() {
-      try {
-        const res = await fetch("/api/auth/session", {
-          method: "GET",
-          credentials: "include",
-          cache: "no-store",
-        });
-        const data = (await res.json().catch(() => null)) as {
-          authenticated?: boolean;
-          user?: SessionUser;
-        } | null;
-
-        if (!active) return;
-
-        if (res.ok && data?.authenticated && data.user?.displayName) {
-          setState({ status: "authenticated", user: data.user });
-        } else {
-          setState({ status: "anonymous" });
-        }
-      } catch {
-        if (active) setState({ status: "anonymous" });
-      }
-    }
-
-    void loadSession();
-    return () => {
-      active = false;
-    };
-  }, [pathname]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -165,26 +126,6 @@ export function SessionMenu() {
     }
   };
 
-  if (state.status !== "authenticated") {
-    return (
-      <div className="flex items-center gap-3">
-        <span className="hidden text-xs text-slate-500 sm:inline">
-          {state.status === "loading" ? "Memuat sesi..." : "Belum terhubung"}
-        </span>
-        {state.status !== "loading" ? (
-          <Link
-            href="/login"
-            className="text-sm underline text-brand-600 hover:text-brand-800"
-          >
-            Masuk
-          </Link>
-        ) : null}
-      </div>
-    );
-  }
-
-  const { user } = state;
-
   return (
     <div ref={wrapperRef} className="my-1 flex items-center gap-2.5">
       {/* Tombol Lonceng Notifikasi (Full Rounded) */}
@@ -218,7 +159,7 @@ export function SessionMenu() {
         {isNotifOpen && (
           <div
             role="menu"
-            className="absolute right-0 z-50 mt-2.5 w-72 origin-top-right rounded-3xl border border-slate-200/80 bg-white p-2.5 shadow-lg ring-1 ring-black/5 sm:w-80"
+            className="absolute right-0 z-50 mt-2.5 w-72 origin-top-right rounded-2xl border border-slate-200 bg-white p-2 shadow-lg ring-1 ring-black/5 sm:w-80"
           >
             <div className="flex items-center justify-between px-3 py-1.5">
               <div className="flex items-center gap-2">
@@ -326,7 +267,7 @@ export function SessionMenu() {
         {isProfileOpen && (
           <div
             role="menu"
-            className="absolute right-0 z-50 mt-2.5 w-64 origin-top-right rounded-3xl border border-slate-200/80 bg-white p-2 shadow-lg ring-1 ring-black/5"
+            className="absolute right-0 z-50 mt-2.5 w-64 origin-top-right rounded-2xl border border-slate-200 bg-white p-2 shadow-lg ring-1 ring-black/5"
           >
             <div className="px-3.5 py-2.5">
               <div className="flex items-center justify-between gap-2">
@@ -349,7 +290,7 @@ export function SessionMenu() {
                 href={"/modules/tenants-me" as never}
                 role="menuitem"
                 onClick={() => setIsProfileOpen(false)}
-                className="flex items-center gap-3 rounded-full px-3.5 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-100 hover:text-slate-900"
+                className="flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-100 hover:text-slate-900"
               >
                 <svg
                   className="h-4 w-4 text-slate-500"
@@ -370,7 +311,7 @@ export function SessionMenu() {
                 href={"/settings" as never}
                 role="menuitem"
                 onClick={() => setIsProfileOpen(false)}
-                className="flex items-center gap-3 rounded-full px-3.5 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-100 hover:text-slate-900"
+                className="flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-100 hover:text-slate-900"
               >
                 <svg
                   className="h-4 w-4 text-slate-500"
@@ -391,7 +332,7 @@ export function SessionMenu() {
                 href={"/#faq" as never}
                 role="menuitem"
                 onClick={() => setIsProfileOpen(false)}
-                className="flex items-center gap-3 rounded-full px-3.5 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-100 hover:text-slate-900"
+                className="flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-100 hover:text-slate-900"
               >
                 <svg
                   className="h-4 w-4 text-slate-500"
@@ -417,7 +358,7 @@ export function SessionMenu() {
               role="menuitem"
               disabled={isLoggingOut}
               onClick={handleLogout}
-              className="flex w-full items-center gap-3 rounded-full px-3.5 py-2 text-left text-sm font-medium text-rose-600 transition hover:bg-rose-50 disabled:opacity-50"
+              className="flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left text-sm font-medium text-rose-600 transition hover:bg-rose-50 disabled:opacity-50"
             >
               <svg
                 className="h-4 w-4 text-rose-500"

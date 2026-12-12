@@ -1,47 +1,41 @@
 import { cookies, headers } from "next/headers";
+import { connection } from "next/server";
+import {
+  SESSION_COOKIE,
+  SESSION_MAX_AGE,
+  isPlatformSession,
+  parseSessionCookie,
+  type Session,
+  type SessionTenant,
+  type SessionUser,
+} from "./auth/session-cookie";
 
-export const SESSION_COOKIE = "omzetly_session";
-export const SESSION_MAX_AGE = 60 * 60 * 24 * 7;
-
-export type SessionUser = {
-  id: string;
-  email: string;
-  displayName: string;
-  role: string;
-  tenantId: string;
-  tenantName: string;
-  scope?: 'tenant' | 'platform';
+export {
+  SESSION_COOKIE,
+  SESSION_MAX_AGE,
+  isPlatformSession,
+  parseSessionCookie,
 };
 
-export type SessionTenant = {
-  tenantId: string;
-  tenantName: string;
-  role: string;
-};
+export type { Session, SessionTenant, SessionUser };
 
-export type Session = {
-  accessToken: string;
-  refreshToken: string;
-  expiresIn: string;
-  user: SessionUser;
-  tenants: SessionTenant[];
-};
-
+/** Sesi apa pun yang strukturnya valid dan token aksesnya belum kedaluwarsa. */
 export async function readSession(): Promise<Session | null> {
+  // Pemeriksaan expiry memakai Date.now(). Tanpa `connection()`, Next.js
+  // mengeksekusinya saat prerender dan menggagalkan build
+  // ("blocking-prerender-current-time"). Paksa berjalan per request.
+  await connection();
   const raw = (await cookies()).get(SESSION_COOKIE)?.value;
-  if (!raw) return null;
+  return parseSessionCookie(raw);
+}
 
-  try {
-    const session = JSON.parse(raw) as Session;
-    if (!session.accessToken || !session.user?.id) return null;
-    if (!session.user?.tenantId && session.user?.scope !== 'platform') return null;
-    if (session.user?.scope !== 'platform' && !session.user?.tenantName) {
-      return null;
-    }
-    return session;
-  } catch {
-    return null;
-  }
+/**
+ * Sesi admin console: wajib valid DAN milik platform admin. Semua halaman
+ * admin memakai helper ini supaya cookie tenant tidak pernah membuka UI admin.
+ */
+export async function readPlatformSession(): Promise<Session | null> {
+  const session = await readSession();
+  return isPlatformSession(session) ? session : null;
 }
 
 export async function saveSession(session: Session, remember = true): Promise<void> {

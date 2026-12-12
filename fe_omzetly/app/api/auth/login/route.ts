@@ -9,12 +9,18 @@ type BeLoginPayload = {
     email?: string;
     displayName?: string;
     role?: string;
+    platformRole?: string;
     tenantId?: string;
     tenantName?: string;
     scope?: "tenant" | "platform";
     accessToken?: string;
     refreshToken?: string;
     expiresIn?: string;
+    tokens?: {
+      accessToken?: string;
+      refreshToken?: string;
+      expiresIn?: string;
+    };
     tenants?: Array<{
       tenantId: string;
       tenantName: string;
@@ -26,6 +32,7 @@ type BeLoginPayload = {
       email?: string;
       displayName?: string;
       role?: string;
+      platformRole?: string;
       tenantId?: string;
       tenantName?: string;
     };
@@ -77,31 +84,63 @@ export async function POST(request: Request) {
       return Response.json({ error: { message } }, { status: beRes.status || 500 });
     }
 
-    // Backend wraps response as { success, data: { user: {...}, tokens, tenants } }
+    // Backend bisa mengirim token langsung di `data` atau di `data.tokens`.
+    // Bentuk yang tidak terbaca membuat cookie tersimpan tanpa accessToken:
+    // proxy menganggap user belum login, sedangkan halaman login menganggap
+    // sudah login -> loop /login <-> /home.
     const rawData = beLogin.data;
     const userObj = rawData?.user ?? {};
-    const user = rawData?.user?.id
-      ? {
-          id: userObj.id,
-          email: userObj.email ?? "",
-          displayName: userObj.displayName ?? "",
-          role: userObj.role ?? "",
-          tenantId: userObj.tenantId ?? "",
-          tenantName: userObj.tenantName ?? "",
-          scope: rawData.scope ?? undefined,
-        }
-      : null;
-    const accessToken = rawData?.accessToken ?? "";
-    const refreshToken = rawData?.refreshToken ?? "";
-    const expiresIn = rawData?.expiresIn ?? "";
-    const tenants = rawData?.tenants ?? [];
+    const nestedTokens = rawData?.tokens ?? {};
 
-    if (!user?.id) {
+    if (!userObj.id) {
       return Response.json(
         { error: { message: "Login gagal: data user dari backend tidak lengkap." } },
         { status: 502 },
       );
     }
+
+    const accessToken = rawData?.accessToken ?? nestedTokens.accessToken ?? "";
+    const refreshToken = rawData?.refreshToken ?? nestedTokens.refreshToken ?? "";
+    const expiresIn = rawData?.expiresIn ?? nestedTokens.expiresIn ?? "";
+
+    if (!accessToken) {
+      return Response.json(
+        { error: { message: "Login gagal: token akses tidak diterima dari backend." } },
+        { status: 502 },
+      );
+    }
+
+    const platformRole = (userObj.platformRole ?? "").trim();
+    const scope =
+      rawData?.scope ??
+      (userObj.role === "platform_admin" || platformRole ? "platform" : undefined);
+
+    // Jangan pernah menyimpan sesi tenant ke cookie console admin.
+    if (scope !== "platform" && userObj.role !== "platform_admin" && !platformRole) {
+      return Response.json(
+        {
+          error: {
+            message:
+              "Akun ini bukan admin platform. Gunakan akun admin yang terdaftar.",
+          },
+        },
+        { status: 403 },
+      );
+    }
+
+    const user = {
+      id: userObj.id,
+      email: userObj.email ?? "",
+      displayName: userObj.displayName ?? "",
+      // Gunakan role platform sebenarnya (superadmin/admin/support/finance)
+      // agar menu RBAC tidak memberi semua orang akses superadmin.
+      role: platformRole || userObj.role || "platform_admin",
+      platformRole: platformRole || undefined,
+      tenantId: userObj.tenantId ?? "",
+      tenantName: userObj.tenantName ?? "",
+      scope: "platform" as const,
+    };
+    const tenants = rawData?.tenants ?? [];
 
     const session = toSession({
       accessToken,
@@ -109,7 +148,7 @@ export async function POST(request: Request) {
       expiresIn,
       user,
       tenants,
-      scope: rawData?.scope ?? user.scope,
+      scope: "platform",
     } as Parameters<typeof toSession>[0]);
 
     await saveSession(session, body.rememberMe !== false);

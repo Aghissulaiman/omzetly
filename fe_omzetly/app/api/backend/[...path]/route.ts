@@ -1,12 +1,12 @@
 import { BACKEND_API_URL } from "@/lib/env";
-import { readSession } from "@/lib/session";
+import { readPlatformSession } from "@/lib/session";
 
 type RouteContext = { params: Promise<{ path: string[] }> };
 
 type HttpMethod = "GET" | "POST" | "PATCH" | "PUT" | "DELETE";
 
 async function proxy(request: Request, context: RouteContext, method: HttpMethod) {
-  const session = await readSession();
+  const session = await readPlatformSession();
   if (!session) {
     return Response.json({ error: { message: "Belum masuk. Silakan login." } }, { status: 401 });
   }

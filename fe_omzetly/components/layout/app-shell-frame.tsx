@@ -3,6 +3,7 @@
 import { Suspense, useState, type ReactNode } from "react";
 import { Menu } from "lucide-react";
 import { MobileSidebar, Sidebar } from "./sidebar";
+import type { AdminRole } from "./nav-config";
 
 function SidebarFallback() {
   return (
@@ -13,9 +14,11 @@ function SidebarFallback() {
 export function AppShellFrame({
   children,
   sessionMenu,
+  role,
 }: {
   children: ReactNode;
   sessionMenu: ReactNode;
+  role: AdminRole;
 }) {
   const [mobileOpen, setMobileOpen] = useState(false);
 
@@ -23,14 +26,14 @@ export function AppShellFrame({
     <div className="min-h-screen bg-slate-50 text-slate-950">
       <div className="flex min-h-screen">
         <Suspense fallback={<SidebarFallback />}>
-          <Sidebar />
+          <Sidebar role={role} />
         </Suspense>
         <Suspense fallback={null}>
-          <MobileSidebar open={mobileOpen} onClose={() => setMobileOpen(false)} />
+          <MobileSidebar open={mobileOpen} onClose={() => setMobileOpen(false)} role={role} />
         </Suspense>
 
         <div className="flex min-w-0 flex-1 flex-col">
-          <header className="sticky top-0 z-20 flex h-16 items-center justify-between gap-4 border-b border-slate-200 bg-white/90 px-4 backdrop-blur sm:px-6 lg:px-10">
+          <header className="sticky top-0 z-20 flex h-16 items-center justify-between gap-4 border-b border-slate-200 bg-white/90 px-4 backdrop-blur sm:px-6 lg:px-8">
             <div className="flex min-w-0 items-center gap-3">
               <button
                 type="button"
@@ -43,20 +46,18 @@ export function AppShellFrame({
                 <Menu className="h-5 w-5" aria-hidden="true" />
               </button>
               <div className="min-w-0">
-                <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-brand-600">
-                  Omzetly Admin
-                </p>
                 <p className="truncate text-sm font-semibold text-slate-900">
                   Console admin
                 </p>
+                <p className="text-xs text-slate-500">Platform Omzetly</p>
               </div>
             </div>
 
             {sessionMenu}
           </header>
 
-          <main className="flex-1 px-4 py-6 sm:px-6 lg:px-10 lg:py-8">
-            {children}
+          <main className="flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+            <div className="mx-auto w-full max-w-[1600px]">{children}</div>
           </main>
         </div>
       </div>

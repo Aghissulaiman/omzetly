@@ -1,12 +1,7 @@
-// import { AuthShell, RegisterForm } from "@/components/auth";
-// import { getCopyrightYear } from "@/lib/copyright";
+import { redirect } from "next/navigation";
 
-// export default async function RegisterPage() {
-//   const year = await getCopyrightYear();
+export default function RegisterPage() {
+  // Self-register tidak dipakai pada console admin. Akses akun admin dikelola internal.
+  redirect("/login");
+}
 
-//   return (
-//     <AuthShell mode="register" year={year}>
-//       <RegisterForm />
-//     </AuthShell>
-//   );
-// }

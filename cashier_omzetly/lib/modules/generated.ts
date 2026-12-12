@@ -430,7 +430,7 @@ export const resources: ResourceConfig[] = [
       {
         "key": "stock_quantity",
         "label": "Stok",
-        "format": "text"
+        "format": "number"
       },
       {
         "key": "cost_price",

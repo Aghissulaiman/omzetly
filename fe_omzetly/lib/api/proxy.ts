@@ -1,20 +1,48 @@
 export type ApiErrorShape = { error?: { message?: string; code?: string } };
 
+let redirecting = false;
+
 /**
  * Client-side fallback for an expired/invalid backend session. The server
  * cookie can still exist while the access token has expired, so a 401 from
- * the backend must send the user back through the login flow.
+ * the backend must clear that cookie *before* going to /login. Otherwise the
+ * login page reads the stale cookie, considers the user authenticated, and
+ * sends them straight back to the page that just returned 401 — an infinite
+ * /login <-> protected-page loop.
  */
 export function redirectToLogin(): void {
-  if (typeof window === "undefined") return;
+  if (typeof window === "undefined" || redirecting) return;
   if (window.location.pathname === "/login") return;
 
+  redirecting = true;
+
   const url = new URL("/login", window.location.origin);
-  url.searchParams.set(
-    "next",
-    `${window.location.pathname}${window.location.search}`,
-  );
-  window.location.replace(url.toString());
+  const next = `${window.location.pathname}${window.location.search}`;
+  if (next !== "/login") url.searchParams.set("next", next);
+
+  const goToLogin = () => {
+    window.location.replace(url.toString());
+  };
+
+  try {
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => controller.abort(), 1_500);
+
+    void fetch("/api/auth/session", {
+      method: "DELETE",
+      credentials: "include",
+      cache: "no-store",
+      keepalive: true,
+      signal: controller.signal,
+    })
+      .catch(() => null)
+      .finally(() => {
+        window.clearTimeout(timer);
+        goToLogin();
+      });
+  } catch {
+    goToLogin();
+  }
 }
 
 export function proxyPath(path: string): string {

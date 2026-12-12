@@ -317,8 +317,8 @@ export function AuthShell({ children, mode, year }: AuthShellProps) {
               </h2>
               <p className="mt-2 text-xs leading-5 text-slate-500 sm:text-sm">
                 {mode === "login"
-                  ? "Masuk dan lanjutkan kelola bisnis Anda bersama Omzetly."
-                  : "Mulai kelola bisnis lebih mudah bersama Omzetly."}
+                  ? "Masuk untuk mengelola console admin Omzetly."
+                  : "Akses akun admin dikelola oleh tim internal Omzetly."}
               </p>
             </div>
 

@@ -650,8 +650,12 @@ export function ResourceManager({
               rows={displayedRows}
               columns={config.columns}
               relations={relations}
+              canView={config.key === "products"}
               canEdit={config.supports.edit}
               canDelete={config.supports.remove}
+              onView={(row) => {
+                if (row.id) router.push(`/products/${row.id}` as never);
+              }}
               onEdit={openEdit}
               onDelete={(row) => void handleDelete(row)}
             />

@@ -420,6 +420,8 @@ productsRouter.use(
         const entry = byProduct.get(recipe.product_id) ?? { ingredients: [], summary: [] };
         entry.ingredients.push({
           ingredientId: recipe.ingredient_id,
+          ingredientName: recipe.ingredient_name,
+          unit: recipe.base_unit_symbol,
           quantity: recipe.quantity,
           expectedYield: recipe.expected_yield,
           validFrom: dateOnly(recipe.valid_from),

@@ -1,95 +1,93 @@
-# Omzetly Frontend
+# Omzetly Admin Console (`fe_omzetly`)
 
-Aplikasi web untuk pengguna Omzetly: landing page, register/login, dashboard, dan halaman semua modul usaha. Frontend ini memakai backend Express di `../service_omzetly`.
+Frontend web untuk **admin platform Omzetly** (console internal). Aplikasi ini dipakai untuk memantau operasional platform, mengelola tiket support, akun/tenant, billing, broadcast pengumuman, audit admin, serta pengaturan platform.
+
+> Catatan: aplikasi owner/tenant-facing yang terpisah ada di `../cashier_omzetly`. `fe_omzetly` ini berfokus pada kebutuhan admin platform.
 
 ## Menjalankan
 
-Backend dan frontend memakai port berbeda:
+Backend dan frontend memakai port berbeda.
 
 ```bash
-# Terminal 1 — backend (port 3000)
+# Terminal 1 - backend (port 3000)
 cd ../service_omzetly
 npm run dev
 
-# Terminal 2 — frontend (port 3001)
+# Terminal 2 - frontend admin console (port 3001)
 cd ../fe_omzetly
 cp .env.example .env.local   # jika belum ada
 npm run dev
 ```
 
-Frontend otomatis memilih port kosong mulai dari `3001`. Jika `3001` sudah dipakai,
-port berikutnya yang tersedia (mis. `3002`) akan dipakai dan URL aktualnya dicetak di terminal.
+Frontend otomatis memilih port kosong mulai dari `3001`. Jika `3001` sudah dipakai, port berikutnya yang tersedia akan dipakai dan URL aktualnya dicetak di terminal.
 
 Buka:
 
-- `http://localhost:3001/` — landing page
-- `http://localhost:3001/register` — daftar workspace baru
-- `http://localhost:3001/login` — masuk
-- `http://localhost:3001/home` — dashboard pengguna
-- `http://localhost:3001/modules/products` — contoh halaman modul
-- `http://localhost:3000/api-docs/` — Swagger backend
+- `http://localhost:3001/` - redirect ke halaman login admin
+- `http://localhost:3001/login` - masuk console admin
+- `http://localhost:3001/home` - ringkasan platform
+- `http://localhost:3001/tickets` - tiket support (filter, assign, thread/catatan internal)
+- `http://localhost:3001/announcements` - pengumuman massal (buat, target, jadwal, preview, riwayat)
+- `http://localhost:3001/audit` - audit log admin (filter, detail perubahan, export CSV)
+- `http://localhost:3001/settings` - pengaturan platform/paket/feature flags
+- `http://localhost:3000/api-docs/` - Swagger backend
 
-Demo login: `owner@omzetly.demo` / `Password123!`.
+## Alur utama (admin console)
 
-## Alur utama
+1. **Login** (`/login`) menyimpan token di cookie `httpOnly` `omzetly_admin_session` melalui route handler Next.js. Cookie ini terpisah dari cookie sesi tenant `omzetly_session` milik `cashier_omzetly`, sehingga kedua aplikasi tidak saling menimpa sesi.
+2. **Guard session**: area `/ (app)` hanya bisa diakses jika session valid; tanpa session user diarahkan ke `/login`.
+3. **RBAC navigasi**: menu disaring berdasarkan role admin (pola sama dengan `cashier_omzetly`: config nav + filter by role). Role yang didukung UI: `superadmin`, `admin`, `support`, `finance`, `viewer`.
+4. **Tickets**: filter status/prioritas, assign admin, ubah status, balas customer, dan catatan internal.
+5. **Announcements**: buat pengumuman, target audiens, simpan draft/jadwalkan/kirim sekarang, preview, riwayat status.
+6. **Audit**: filter log, lihat detail before/after/meta, export CSV dari hasil filter.
+7. **Settings**: tab konfigurasi platform, paket, dan feature flags.
 
-1. **Landing page** menjelaskan produk untuk pemilik usaha, bukan dokumentasi teknis.
-2. **Register** membuat tenant/workspace dan user owner melalui `POST /auth/register`, lalu langsung masuk.
-3. **Login** menyimpan token di cookie `httpOnly` `omzetly_session` melalui route handler Next.js.
-4. **Dashboard `/home`** menampilkan omzet, transaksi, produk terlaris, penjualan terbaru, dan stok menipis.
-5. **Semua modul** tersedia di `/modules/[key]` dengan tabel, pencarian, pagination, dan form tambah/ubah/hapus sesuai permission backend.
+## Public flow
+
+- `/` -> redirect ke `/login`.
+- `/register` -> redirect ke `/login` (self-register tidak digunakan untuk console admin).
+- `/forgot-password` tetap tersedia sebagai halaman publik.
 
 ## Konfigurasi
 
-| Variabel          | Default                        | Keterangan                             |
-| ----------------- | ------------------------------ | -------------------------------------- |
-| `BACKEND_API_URL` | `http://localhost:3000/api/v1` | Base URL API backend, tanpa `/` akhir  |
+| Variabel | Default | Keterangan |
+| --- | --- | --- |
+| `BACKEND_API_URL` | `http://localhost:3000/api/v1` | Base URL API backend, tanpa `/` akhir |
 
-## Struktur folder
+## Struktur folder (ringkas)
 
 ```text
 app/
-├── (public)/
-│   ├── page.tsx                   # landing page
-│   ├── login/page.tsx
-│   └── register/page.tsx
-├── (app)/
-│   ├── layout.tsx                 # AppShell untuk area login
-│   ├── home/page.tsx              # dashboard pengguna
-│   └── modules/[key]/page.tsx     # semua modul, dipetakan dari OpenAPI
-├── api/
-│   ├── auth/login/route.ts        # login → backend + cookie httpOnly
-│   ├── auth/register/route.ts     # register → backend + cookie httpOnly
-│   ├── auth/logout/route.ts       # logout + hapus cookie
-│   └── backend/[...path]/route.ts # proxy berotentikasi ke backend
-├── layout.tsx
-└── globals.css
+  (public)/                # login / public flow
+  (app)/                   # area admin console (session-guarded)
+    home/                  # ringkasan platform
+    tickets/               # tiket support
+    announcements/         # pengumuman massal
+    audit/                 # audit log admin
+    settings/              # pengaturan platform/paket/feature flags
+    accounts/              # user & tenant
+    billing/               # paket & invoice
+    roles/                 # izin peran
+    modules/[key]/         # modul generik (resource OpenAPI)
+  api/                     # auth handlers + proxy backend
 
 components/
-├── auth/                          # auth shell, login form, register form
-├── homepage/                      # hero, dashboard panels, quick actions
-├── landing/                       # header, features, steps, CTA, footer
-├── layout/                        # app shell, sidebar, topbar, session menu
-├── modules/                       # module loader, table, form, manager
-└── ui/                            # primitive UI: Button, Card, Input, Badge, dll.
+  auth/                    # shell/form auth
+  layout/                  # app shell, sidebar, nav-config (RBAC)
+  settings/                # settings view (platform/plans/feature flags)
+  ui/                      # primitive UI
 
 lib/
-├── api/                           # backend client, dashboard aggregation, proxy helper
-├── auth/                          # normalisasi payload auth
-├── modules/                       # generated.ts + types.ts
-├── format.ts
-├── session.ts
-└── env.ts
-
-scripts/
-└── generate-resources.mjs         # generate daftar modul dari docs/openapi.json backend
+  api/                     # proxy/helper API
+  auth/                    # normalisasi payload auth
+  modules/                 # generated resources dari OpenAPI
+  session.ts               # session cookie httpOnly
 ```
 
 ## Catatan teknis
 
-- `cacheComponents` aktif. Akses `cookies()` dan `fetch` berada di dalam `<Suspense>`.
+- `cacheComponents` aktif. Akses `cookies()` dan `fetch` dinamis berada di dalam `<Suspense>`.
 - Token tidak dikirim ke browser JS. Route handler Next.js menyimpan token di cookie `httpOnly`, `sameSite=lax`.
-- Form modul dibangkitkan dari skema request OpenAPI backend. Jalankan `npm run generate:modules` setelah `docs/openapi.json` backend berubah.
-- Angka `NUMERIC` dari backend diterima sebagai string desimal dan diformat di `lib/format.ts`.
-- `typedRoutes` aktif; tautan modul dinamis divalidasi dengan cast pada daftar statis sidebar.
+- RBAC UI mengikuti pola `cashier_omzetly` (metadata role di `nav-config` + filtering nav). Otorisasi final tetap wajib ditegakkan di backend.
+- Beberapa modul admin (tickets/announcements/audit/settings) sudah UI-ready dan mencoba memanggil endpoint admin backend; bila endpoint belum tersedia, UI menampilkan fallback data demo/local dengan aman.
 - Jalankan `npm run typecheck`, `npm run lint`, dan `npm run build` sebelum commit.

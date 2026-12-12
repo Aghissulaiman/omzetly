@@ -15,7 +15,14 @@ import {
   X,
 } from "lucide-react";
 import { cn } from "@/lib/cn";
-import { isGroupActive, isItemActive, navGroups, type NavGroup } from "./nav-config";
+import {
+  filterNavGroups,
+  isGroupActive,
+  isItemActive,
+  navGroups,
+  type AdminRole,
+  type NavGroup,
+} from "./nav-config";
 
 const noScrollbar =
   "[scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden";
@@ -266,9 +273,11 @@ function NavGroupItem({
 function SidebarNav({
   collapsed = false,
   onNavigate,
+  role,
 }: {
   collapsed?: boolean;
   onNavigate?: () => void;
+  role: AdminRole;
 }) {
   const pathname = usePathname();
   // Store the navigation context alongside the hovered group so navigating or
@@ -282,6 +291,7 @@ function SidebarNav({
     utama: true,
     penjualan: true,
   }));
+  const visibleGroups = filterNavGroups(navGroups, role);
 
   function toggle(id: string, current: boolean) {
     setOpenGroups((prev) => ({ ...prev, [id]: !current }));
@@ -296,12 +306,7 @@ function SidebarNav({
       )}
       aria-label="Navigasi aplikasi"
     >
-      {!collapsed && (
-        <p className="px-3 pb-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-400">
-          Menu
-        </p>
-      )}
-      {navGroups.map((group) => (
+      {visibleGroups.map((group) => (
         <NavGroupItem
           key={group.id}
           group={group}
@@ -339,7 +344,7 @@ function SidebarBrand({ collapsed = false }: { collapsed?: boolean }) {
       {!collapsed && (
         <div className="min-w-0">
           <p className="text-sm font-bold tracking-tight text-slate-950">Omzetly</p>
-          <p className="truncate text-xs text-slate-500">Workspace usaha</p>
+          <p className="truncate text-xs text-slate-500">Admin</p>
         </div>
       )}
     </div>
@@ -348,31 +353,17 @@ function SidebarBrand({ collapsed = false }: { collapsed?: boolean }) {
 
 function SidebarFooter({ collapsed = false }: { collapsed?: boolean }) {
   if (collapsed) {
-    return (
-      <div className="flex justify-center border-t border-slate-100 p-2">
-        <span
-          title="Arahkan kursor ke ikon untuk melihat submenu"
-          className="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-100 text-slate-500"
-        >
-          <HelpCircle className="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
-        </span>
-      </div>
-    );
+    return <div className="border-t border-slate-100" />;
   }
 
   return (
-    <div className="border-t border-slate-100 px-4 py-3.5">
-      <div className="rounded-xl bg-slate-50 px-3 py-2.5">
-        <p className="text-xs font-medium text-slate-700">Butuh bantuan?</p>
-        <p className="mt-0.5 text-xs leading-relaxed text-slate-500">
-          Pilih kategori menu, lalu buka modul yang ingin dikelola.
-        </p>
-      </div>
+    <div className="border-t border-slate-100 px-4 py-3">
+      <p className="text-xs text-slate-400">Console admin · v1.0</p>
     </div>
   );
 }
 
-export function Sidebar() {
+export function Sidebar({ role }: { role: AdminRole }) {
   const [collapsed, setCollapsed] = useState(false);
 
   return (
@@ -409,7 +400,7 @@ export function Sidebar() {
       </div>
 
       <div className="border-t border-slate-100" />
-      <SidebarNav collapsed={collapsed} />
+      <SidebarNav collapsed={collapsed} role={role} />
       <SidebarFooter collapsed={collapsed} />
     </aside>
   );
@@ -418,9 +409,11 @@ export function Sidebar() {
 export function MobileSidebar({
   open,
   onClose,
+  role,
 }: {
   open: boolean;
   onClose: () => void;
+  role: AdminRole;
 }) {
   const pathname = usePathname();
 
@@ -460,7 +453,7 @@ export function MobileSidebar({
           </button>
         </div>
         <div className="border-t border-slate-100" />
-        <SidebarNav onNavigate={onClose} />
+        <SidebarNav onNavigate={onClose} role={role} />
         <SidebarFooter />
       </aside>
     </div>

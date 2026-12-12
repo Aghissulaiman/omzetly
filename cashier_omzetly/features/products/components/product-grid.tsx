@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { Barcode, ShoppingCart } from "lucide-react";
+import type { Route } from "next";
+import { Barcode, Eye, ShoppingCart } from "lucide-react";
 import { Badge, ButtonLink, Skeleton } from "@/components/ui";
 import { BarcodeSvg } from "@/components/ui/barcode";
 import { formatCurrency } from "@/lib/format";
@@ -94,7 +95,16 @@ function ProductCard({ product }: { product: ProductView }) {
           ) : null}
         </div>
 
-        <div className="mt-auto pt-4">
+        <div className="mt-auto space-y-2 pt-4">
+          <ButtonLink
+            href={`/products/${product.id}` as Route}
+            size="sm"
+            variant="secondary"
+            className="w-full"
+          >
+            <Eye className="h-4 w-4" aria-hidden="true" />
+            Lihat detail
+          </ButtonLink>
           {canSell ? (
             <ButtonLink
               href={{ pathname: "/home", query: { product: product.id } }}

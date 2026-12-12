@@ -148,6 +148,17 @@ function Cell({
           <img src={display} alt="" className="h-full w-full object-cover" loading="lazy" />
         </div>
       );
+    case "number": {
+      const n = Number(display);
+      if (!Number.isFinite(n)) return <span title={display}>{display}</span>;
+      const formatted = Number.isInteger(n)
+        ? String(n)
+        : n
+            .toFixed(4)
+            .replace(/\.0+$/, "")
+            .replace(/(\.\d*?)0+$/, "$1");
+      return <span className="tabular-nums" title={display}>{formatted}</span>;
+    }
     default:
       return <span title={display}>{display}</span>;
   }
@@ -252,7 +263,10 @@ export function ResourceTable({
             <tr
               key={String(row.id ?? index)}
               style={noTap}
-              className="outline-none focus:outline-none focus-visible:outline-none hover:bg-slate-50/60"
+              onClick={showView ? () => onView?.(row) : undefined}
+              className={`outline-none focus:outline-none focus-visible:outline-none hover:bg-slate-50/60 ${
+                showView ? "cursor-pointer" : ""
+              }`}
             >
               {columns.map((column) => (
                 <td
@@ -263,7 +277,10 @@ export function ResourceTable({
                 </td>
               ))}
               {showActions ? (
-                <td className="border-b border-slate-100 px-3 py-3 text-right align-middle last:pr-0 outline-none focus:outline-none focus-visible:outline-none">
+                <td
+                  className="border-b border-slate-100 px-3 py-3 text-right align-middle last:pr-0 outline-none focus:outline-none focus-visible:outline-none"
+                  onClick={(event) => event.stopPropagation()}
+                >
                   <div className="flex justify-end gap-1">
                     {showView ? (
                       <IconActionButton

@@ -3,7 +3,7 @@ import { ButtonLink, Card, CardContent } from "@/components/ui";
 import { fetchResourceItem, fetchResourceList } from "@/lib/api/resources";
 import type { ResourceConfig } from "@/lib/modules/types";
 import { resourceByKey } from "@/lib/modules/generated";
-import { readSession } from "@/lib/session";
+import { readPlatformSession } from "@/lib/session";
 import { ModuleHeader } from "./module-header";
 import { ResourceManager } from "./resource-manager";
 import { TenantProfile } from "./tenant-profile";
@@ -37,7 +37,7 @@ export async function ModuleLoader({ params }: { params: Promise<{ key: string }
   const config = resourceByKey.get(key);
   if (!config) notFound();
 
-  const session = await readSession();
+  const session = await readPlatformSession();
   if (!session) redirect("/login");
 
   const result = await loadResource(config, session.accessToken);

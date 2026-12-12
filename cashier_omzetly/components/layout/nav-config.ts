@@ -82,7 +82,7 @@ export const navGroups: NavGroup[] = [
   },
   {
     id: "kasir",
-    title: "Kasir",
+    title: "Kasir & Pesanan",
     items: [
       {
         href: "/home",
@@ -97,74 +97,64 @@ export const navGroups: NavGroup[] = [
         allowedRoles: OP_STAFF,
       },
       {
+        href: "/reservations",
+        label: "Reservasi",
+        minPlan: "advance",
+        allowedRoles: OP_STAFF,
+      },
+      {
         href: "/sales",
-        label: "Riwayat",
+        label: "Riwayat Penjualan",
         minPlan: "lite",
         allowedRoles: OP_STAFF.concat("viewer"),
       },
       {
         href: "/stock",
-        label: "Stok",
+        label: "Cek Stok Cepat",
         minPlan: "lite",
         allowedRoles: STOCK_STAFF.concat("cashier", "viewer"),
       },
     ],
   },
   {
-    id: "toko",
-    title: "Toko",
+    id: "operasional",
+    title: "Operasional & Inventori",
     items: [
       {
-        href: "/store",
-        label: "Toko",
-        minPlan: "lite",
-        allowedRoles: OWNER_ADMIN_MANAGER,
-      },
-      {
-        href: "/printer",
-        label: "Printer",
-        minPlan: "lite",
-        allowedRoles: OWNER_ADMIN_MANAGER.concat("cashier"),
-      },
-      {
-        href: "/reservations",
-        label: "Reservasi",
+        href: "/modules/goods-receipts",
+        label: "Penerimaan barang",
         minPlan: "advance",
-        allowedRoles: OWNER_ADMIN_MANAGER.concat("cashier"),
+        allowedRoles: STOCK_STAFF,
       },
       {
-        href: "/chat",
-        label: "Chat",
+        href: "/modules/purchase-orders",
+        label: "Purchase order",
         minPlan: "advance",
-        allowedRoles: OWNER_ADMIN_MANAGER.concat("cashier"),
-      },
-    ],
-  },
-  {
-    id: "penjualan",
-    title: "Penjualan",
-    minPlan: "advance",
-    items: [
-      {
-        href: "/modules/sales",
-        label: "Penjualan",
-        allowedRoles: OP_STAFF.concat("viewer"),
+        allowedRoles: STOCK_STAFF,
       },
       {
-        href: "/modules/reports-daily",
-        label: "Omzet harian",
-        allowedRoles: OP_STAFF.concat("viewer"),
+        href: "/modules/inventory-balances",
+        label: "Saldo stok",
+        minPlan: "advance",
+        allowedRoles: STOCK_STAFF,
       },
       {
-        href: "/modules/reports-top-products",
-        label: "Produk terlaris",
-        allowedRoles: REPORT_READERS,
+        href: "/modules/inventory-movements",
+        label: "Mutasi stok",
+        minPlan: "advance",
+        allowedRoles: STOCK_STAFF,
+      },
+      {
+        href: "/modules/waste-events",
+        label: "Waste",
+        minPlan: "advance",
+        allowedRoles: STOCK_STAFF,
       },
     ],
   },
   {
     id: "master-data",
-    title: "Master data",
+    title: "Master Data",
     items: [
       {
         href: "/modules/products",
@@ -179,14 +169,14 @@ export const navGroups: NavGroup[] = [
         allowedRoles: ["owner", "admin", "manager", "inventory_staff"],
       },
       {
-        href: "/modules/ingredients",
-        label: "Ingredient",
+        href: "/modules/recipes",
+        label: "Resep",
         minPlan: "advance",
         allowedRoles: ["owner", "admin", "manager", "inventory_staff"],
       },
       {
-        href: "/modules/recipes",
-        label: "Resep",
+        href: "/modules/ingredients",
+        label: "Ingredient",
         minPlan: "advance",
         allowedRoles: ["owner", "admin", "manager", "inventory_staff"],
       },
@@ -203,14 +193,14 @@ export const navGroups: NavGroup[] = [
         allowedRoles: ["owner", "admin", "manager", "inventory_staff"],
       },
       {
-        href: "/modules/locations",
-        label: "Lokasi",
+        href: "/modules/suppliers",
+        label: "Supplier",
         minPlan: "advance",
         allowedRoles: ["owner", "admin", "manager", "inventory_staff"],
       },
       {
-        href: "/modules/suppliers",
-        label: "Supplier",
+        href: "/modules/locations",
+        label: "Lokasi",
         minPlan: "advance",
         allowedRoles: ["owner", "admin", "manager", "inventory_staff"],
       },
@@ -220,29 +210,60 @@ export const navGroups: NavGroup[] = [
         minPlan: "advance",
         allowedRoles: OWNER_ADMIN_MANAGER,
       },
+      // Dipindahkan dari "Operasional & Inventori" ke sini
       {
-        href: "/modules/inventory-balances",
-        label: "Stok",
+        href: "/modules/reports-low-stock",
+        label: "Stok menipis",
         minPlan: "lite",
         allowedRoles: STOCK_STAFF,
       },
     ],
   },
   {
-    id: "operasional",
-    title: "Operasional",
+    id: "laporan",
+    title: "Laporan & Analitik",
     items: [
       {
-        href: "/modules/purchase-orders",
-        label: "Purchase order",
-        minPlan: "advance",
-        allowedRoles: STOCK_STAFF,
+        href: "/reports",
+        label: "Laporan Utama",
+        minPlan: "lite",
+        allowedRoles: REPORT_READERS,
       },
       {
-        href: "/modules/goods-receipts",
-        label: "Penerimaan barang",
+        href: "/modules/reports-daily",
+        label: "Omzet harian",
         minPlan: "advance",
-        allowedRoles: STOCK_STAFF,
+        allowedRoles: OP_STAFF.concat("viewer"),
+      },
+      {
+        href: "/modules/reports-top-products",
+        label: "Produk terlaris",
+        minPlan: "advance",
+        allowedRoles: REPORT_READERS,
+      },
+      {
+        href: "/modules/sales",
+        label: "Detail Penjualan",
+        minPlan: "advance",
+        allowedRoles: OP_STAFF.concat("viewer"),
+      },
+      {
+        href: "/modules/reports-product-margin",
+        label: "Margin produk",
+        minPlan: "advance",
+        allowedRoles: REPORT_READERS,
+      },
+      {
+        href: "/modules/reports-inventory-valuation",
+        label: "Valuasi stok",
+        minPlan: "advance",
+        allowedRoles: REPORT_READERS,
+      },
+      {
+        href: "/cash-flow",
+        label: "Arus kas",
+        minPlan: "lite",
+        allowedRoles: REPORT_READERS,
       },
       {
         href: "/modules/expenses",
@@ -257,50 +278,8 @@ export const navGroups: NavGroup[] = [
         allowedRoles: OWNER_ADMIN_MANAGER,
       },
       {
-        href: "/modules/waste-events",
-        label: "Waste",
-        minPlan: "advance",
-        allowedRoles: STOCK_STAFF,
-      },
-      {
-        href: "/modules/inventory-movements",
-        label: "Mutasi stok",
-        minPlan: "advance",
-        allowedRoles: STOCK_STAFF,
-      },
-      {
-        href: "/modules/inventory-balances",
-        label: "Saldo stok",
-        minPlan: "advance",
-        allowedRoles: STOCK_STAFF,
-      },
-      {
-        href: "/modules/reports-low-stock",
-        label: "Stok menipis",
-        minPlan: "lite",
-        allowedRoles: STOCK_STAFF,
-      },
-    ],
-  },
-  {
-    id: "laporan",
-    title: "Laporan & insight",
-    items: [
-      {
-        href: "/cash-flow",
-        label: "Arus kas",
-        minPlan: "lite",
-        allowedRoles: REPORT_READERS,
-      },
-      {
         href: "/forecast",
         label: "Forecast",
-        minPlan: "lite",
-        allowedRoles: REPORT_READERS,
-      },
-      {
-        href: "/reports",
-        label: "Laporan",
         minPlan: "lite",
         allowedRoles: REPORT_READERS,
       },
@@ -309,18 +288,6 @@ export const navGroups: NavGroup[] = [
         label: "Kalkulator",
         minPlan: "lite",
         allowedRoles: OWNER_ADMIN_MANAGER,
-      },
-      {
-        href: "/modules/reports-product-margin",
-        label: "Margin produk",
-        minPlan: "advance",
-        allowedRoles: REPORT_READERS,
-      },
-      {
-        href: "/modules/reports-inventory-valuation",
-        label: "Valuasi stok",
-        minPlan: "advance",
-        allowedRoles: REPORT_READERS,
       },
       {
         href: "/modules/recommendations",
@@ -367,11 +334,32 @@ export const navGroups: NavGroup[] = [
     ],
   },
   {
+    id: "toko",
+    title: "Sistem & Pengaturan",
+    items: [
+      {
+        href: "/store",
+        label: "Profil Toko",
+        minPlan: "lite",
+        allowedRoles: OWNER_ADMIN_MANAGER,
+      },
+      {
+        href: "/printer",
+        label: "Printer",
+        minPlan: "lite",
+        allowedRoles: OWNER_ADMIN_MANAGER.concat("cashier"),
+      },
+      {
+        href: "/chat",
+        label: "Chat",
+        minPlan: "advance",
+        allowedRoles: OWNER_ADMIN_MANAGER.concat("cashier"),
+      },
+    ],
+  },
+  {
     id: "pengaturan",
     title: "Pengaturan",
-    // Konten pengaturan sekarang dibuka dari menu profil. Grup ini tetap
-    // disimpan agar aturan paket/role untuk /settings, /roles, dan modul
-    // profil tenant tidak hilang.
     hidden: true,
     items: [
       {
@@ -447,9 +435,6 @@ export function navRequirementForPath(
   );
   if (matches.length === 0) return null;
 
-  // Path paling spesifik menang. Bila ada duplikat (mis. inventory-balances
-  // muncul di Master data dan Operasional), pilih paket paling ringan agar
-  // menu LITE tetap bisa membuka halaman tersebut.
   matches.sort(
     (a, b) =>
       b.href.length - a.href.length ||

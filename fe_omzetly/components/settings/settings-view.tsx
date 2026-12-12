@@ -1,10 +1,10 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState } from "react";
+import { Flag, Palette, Settings2, Shield, SlidersHorizontal } from "lucide-react";
 import {
   Badge,
   Button,
-  ButtonLink,
   Card,
   CardContent,
   CardDescription,
@@ -12,435 +12,316 @@ import {
   CardTitle,
   Input,
   Label,
-  Select,
 } from "@/components/ui";
 import { redirectToLogin } from "@/lib/api/proxy";
-import { initials, roleLabel } from "@/lib/format";
 import { ThemeSettings } from "./theme-settings";
 
-type SessionUser = {
-  displayName: string;
-  tenantName: string;
-  role: string;
-  email?: string;
+type TabKey = "platform" | "plans" | "flags" | "theme";
+
+type PlatformConfig = {
+  platformName: string;
+  supportEmail: string;
+  defaultTimezone: string;
+  defaultCurrency: string;
+  maintenanceMode: boolean;
+  allowRegistration: boolean;
 };
 
-type SessionState =
-  | { status: "loading" }
-  | { status: "anonymous" }
-  | { status: "authenticated"; user: SessionUser };
-
-type TenantRow = {
-  id?: string;
-  name?: string;
-  legal_name?: string | null;
-  business_type?: string | null;
-  timezone?: string | null;
-  currency?: string | null;
-  status?: string | null;
-};
-
-type TenantForm = {
+type PlanConfig = {
+  code: "lite" | "advance";
   name: string;
-  legalName: string;
-  businessType: string;
-  timezone: string;
-  currency: string;
+  priceMonthly: number;
+  description: string;
+  isActive: boolean;
 };
 
-const BUSINESS_TYPES = [
-  { value: "restaurant", label: "Restoran" },
-  { value: "cafe", label: "Kafe / Coffee shop" },
-  { value: "bakery", label: "Bakery" },
-  { value: "retail", label: "Retail / Toko" },
-  { value: "catering", label: "Katering" },
-  { value: "other", label: "Lainnya" },
-];
-
-const TIMEZONES = [
-  { value: "Asia/Jakarta", label: "WIB (Asia/Jakarta)" },
-  { value: "Asia/Makassar", label: "WITA (Asia/Makassar)" },
-  { value: "Asia/Jayapura", label: "WIT (Asia/Jayapura)" },
-];
-
-const CURRENCIES = [
-  { value: "IDR", label: "IDR — Rupiah" },
-  { value: "USD", label: "USD — US Dollar" },
-  { value: "SGD", label: "SGD — Singapore Dollar" },
-  { value: "MYR", label: "MYR — Ringgit" },
-];
-
-const emptyForm: TenantForm = {
-  name: "",
-  legalName: "",
-  businessType: "",
-  timezone: "Asia/Jakarta",
-  currency: "IDR",
+type FeatureFlag = {
+  key: string;
+  label: string;
+  description: string;
+  enabled: boolean;
 };
 
-function toForm(tenant: TenantRow): TenantForm {
-  return {
-    name: tenant.name ?? "",
-    legalName: tenant.legal_name ?? "",
-    businessType: tenant.business_type ?? "",
-    timezone: tenant.timezone ?? "Asia/Jakarta",
-    currency: tenant.currency ?? "IDR",
-  };
-}
+const DEFAULT_PLATFORM: PlatformConfig = {
+  platformName: "Omzetly",
+  supportEmail: "support@omzetly.id",
+  defaultTimezone: "Asia/Jakarta",
+  defaultCurrency: "IDR",
+  maintenanceMode: false,
+  allowRegistration: true,
+};
 
-async function apiRequest<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(path, {
-    ...init,
-    cache: "no-store",
-    headers: {
-      "Content-Type": "application/json",
-      ...(init?.headers ?? {}),
-    },
-  });
+const DEFAULT_PLANS: PlanConfig[] = [
+  { code: "lite", name: "Lite", priceMonthly: 49000, description: "Paket dasar untuk operasional kasir dan stok sederhana.", isActive: true },
+  { code: "advance", name: "Advance", priceMonthly: 149000, description: "Paket lengkap untuk operasional, laporan, dan traceability.", isActive: true },
+];
 
-  if (res.status === 401) {
-    redirectToLogin();
-    throw new Error("Sesi berakhir. Silakan masuk kembali.");
-  }
+const DEFAULT_FLAGS: FeatureFlag[] = [
+  { key: "reports_v2", label: "Reports v2", description: "Tampilan laporan baru untuk admin dan owner.", enabled: true },
+  { key: "ticket_thread", label: "Ticket thread", description: "Thread balasan dan catatan internal pada tiket support.", enabled: true },
+  { key: "announcement_scheduler", label: "Announcement scheduler", description: "Jadwalkan pengumuman massal ke audiens tertentu.", enabled: true },
+  { key: "tenant_impersonation", label: "Tenant impersonation", description: "Izinkan admin support login sebagai user untuk investigasi.", enabled: false },
+  { key: "maintenance_banner", label: "Maintenance banner", description: "Tampilkan banner maintenance ke seluruh pengguna.", enabled: false },
+];
 
-  const payload = (await res.json().catch(() => null)) as
-    | { success?: boolean; data?: T; error?: { message?: string } }
-    | null;
-
-  if (!res.ok || payload?.success === false) {
-    throw new Error(payload?.error?.message ?? `Request gagal (${res.status})`);
-  }
-
-  return (payload?.data ?? payload) as T;
-}
-
-function AccountCard({ user }: { user: SessionUser }) {
-  return (
-    <Card id="akun" className="scroll-mt-24 overflow-hidden">
-      <div className="relative border-b border-slate-100 bg-gradient-to-br from-brand-50 via-white to-white px-5 py-6">
-        <div className="pointer-events-none absolute -right-16 -top-16 h-40 w-40 rounded-full bg-brand-100/70 blur-3xl" />
-        <div className="relative flex items-start gap-4">
-          <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-brand-600 text-lg font-semibold text-white shadow-sm">
-            {initials(user.displayName || "Omzetly")}
-          </div>
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
-              <h2 className="truncate text-xl font-semibold text-slate-950">
-                {user.displayName || "—"}
-              </h2>
-              <Badge tone="info">{roleLabel(user.role)}</Badge>
-            </div>
-            <p className="mt-1 truncate text-sm text-slate-600">
-              {user.email ?? "Email belum tersedia"}
-            </p>
-            <p className="mt-0.5 truncate text-xs text-slate-500">
-              {user.tenantName}
-            </p>
-          </div>
-        </div>
-      </div>
-      <CardContent>
-        <p className="text-xs leading-relaxed text-slate-500">
-          Profil akun mengikuti sesi login Anda. Untuk mengganti nama tampilan
-          atau email, hubungi owner workspace. Untuk mengatur anggota tim dan
-          izin peran, gunakan tautan cepat di bawah.
-        </p>
-      </CardContent>
-    </Card>
-  );
+async function api<T>(path: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(path, { ...init, cache: "no-store", headers: { "Content-Type": "application/json", ...(init?.headers ?? {}) } });
+  if (res.status === 401) { redirectToLogin(); throw new Error("Sesi berakhir."); }
+  const payload = (await res.json().catch(() => null)) as { success?: boolean; data?: T; error?: { message?: string } } | null;
+  if (!res.ok || payload?.success === false) throw new Error(payload?.error?.message ?? `Request gagal (${res.status})`);
+  return (payload?.data ?? (payload as unknown as T)) as T;
 }
 
 export function SettingsView() {
-  const [session, setSession] = useState<SessionState>({ status: "loading" });
-  const [tenant, setTenant] = useState<TenantRow | null>(null);
-  const [form, setForm] = useState<TenantForm>(emptyForm);
-  const [loadingTenant, setLoadingTenant] = useState(true);
-  const [saving, setSaving] = useState(false);
+  const [tab, setTab] = useState<TabKey>("platform");
+  const [platform, setPlatform] = useState<PlatformConfig>(DEFAULT_PLATFORM);
+  const [plans, setPlans] = useState<PlanConfig[]>(DEFAULT_PLANS);
+  const [flags, setFlags] = useState<FeatureFlag[]>(DEFAULT_FLAGS);
+  const [source, setSource] = useState<"demo" | "api">("demo");
+  const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<{ tone: "success" | "warning"; message: string } | null>(
-    null,
-  );
+  const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     let active = true;
-
-    async function loadSession() {
+    void (async () => {
       try {
-        const res = await fetch("/api/auth/session", {
-          credentials: "include",
-          cache: "no-store",
-        });
-        const data = (await res.json().catch(() => null)) as {
-          authenticated?: boolean;
-          user?: SessionUser;
-        } | null;
-
+        const data = await api<{ platform?: PlatformConfig; plans?: PlanConfig[]; flags?: FeatureFlag[] }>("/api/backend/admin/settings");
         if (!active) return;
-        if (res.ok && data?.authenticated && data.user) {
-          setSession({ status: "authenticated", user: data.user });
-        } else {
-          setSession({ status: "anonymous" });
-        }
+        if (data.platform) setPlatform({ ...DEFAULT_PLATFORM, ...data.platform });
+        if (Array.isArray(data.plans) && data.plans.length) setPlans(data.plans);
+        if (Array.isArray(data.flags) && data.flags.length) setFlags(data.flags);
+        setSource("api");
       } catch {
-        if (active) setSession({ status: "anonymous" });
+        // Gunakan default lokal bila endpoint belum tersedia.
       }
-    }
-
-    void loadSession();
-    return () => {
-      active = false;
-    };
+    })();
+    return () => { active = false; };
   }, []);
 
-  useEffect(() => {
-    let active = true;
-
-    async function loadTenant() {
-      try {
-        const data = await apiRequest<TenantRow>("/api/backend/tenants/me");
-        if (!active) return;
-        setTenant(data);
-        setForm(toForm(data));
-      } catch (err) {
-        if (!active) return;
-        setError(err instanceof Error ? err.message : "Gagal memuat data usaha.");
-      } finally {
-        if (active) setLoadingTenant(false);
-      }
-    }
-
-    void loadTenant();
-    return () => {
-      active = false;
-    };
-  }, []);
-
-  function update<K extends keyof TenantForm>(key: K, value: TenantForm[K]) {
-    setForm((current) => ({ ...current, [key]: value }));
-    setNotice(null);
-  }
-
-  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (saving) return;
-
-    if (form.name.trim().length < 2) {
-      setNotice({ tone: "warning", message: "Nama usaha minimal 2 karakter." });
-      return;
-    }
-
-    setSaving(true);
-    setError(null);
-    setNotice(null);
-
+  async function savePlatform() {
+    setSaving(true); setError(null); setNotice(null);
     try {
-      const payload = {
-        name: form.name.trim(),
-        legalName: form.legalName.trim(),
-        businessType: form.businessType.trim(),
-        timezone: form.timezone,
-        currency: form.currency,
-      };
-      const data = await apiRequest<TenantRow>("/api/backend/tenants/me", {
-        method: "PATCH",
-        body: JSON.stringify(payload),
-      });
-      setTenant(data);
-      setForm(toForm(data));
-      setNotice({ tone: "success", message: "Pengaturan usaha berhasil disimpan." });
-    } catch (err) {
-      setNotice({
-        tone: "warning",
-        message: err instanceof Error ? err.message : "Gagal menyimpan pengaturan.",
-      });
-    } finally {
-      setSaving(false);
-    }
+      await api("/api/backend/admin/settings/platform", { method: "PUT", body: JSON.stringify(platform) });
+      setNotice("Konfigurasi platform disimpan.");
+      setSource("api");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Gagal menyimpan konfigurasi platform.");
+    } finally { setSaving(false); }
   }
+
+  async function savePlans() {
+    setSaving(true); setError(null); setNotice(null);
+    try {
+      await api("/api/backend/admin/settings/plans", { method: "PUT", body: JSON.stringify({ plans }) });
+      setNotice("Konfigurasi paket disimpan.");
+      setSource("api");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Gagal menyimpan konfigurasi paket.");
+    } finally { setSaving(false); }
+  }
+
+  async function saveFlags() {
+    setSaving(true); setError(null); setNotice(null);
+    try {
+      await api("/api/backend/admin/settings/feature-flags", { method: "PUT", body: JSON.stringify({ flags }) });
+      setNotice("Feature flags disimpan.");
+      setSource("api");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Gagal menyimpan feature flags.");
+    } finally { setSaving(false); }
+  }
+
+  function updatePlan(code: PlanConfig["code"], patch: Partial<PlanConfig>) {
+    setPlans((prev) => prev.map((p) => (p.code === code ? { ...p, ...patch } : p)));
+  }
+  function toggleFlag(key: string) {
+    setFlags((prev) => prev.map((f) => (f.key === key ? { ...f, enabled: !f.enabled } : f)));
+  }
+
+  const tabs: { key: TabKey; label: string; icon: typeof Settings2 }[] = [
+    { key: "platform", label: "Konfigurasi platform", icon: SlidersHorizontal },
+    { key: "plans", label: "Paket", icon: Settings2 },
+    { key: "flags", label: "Feature flags", icon: Flag },
+    { key: "theme", label: "Tema tampilan", icon: Palette },
+  ];
 
   return (
-    <div className="mx-auto w-full max-w-5xl space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-950">Pengaturan</h1>
-          <p className="mt-1 text-sm text-slate-500">
-            Kelola akun dan informasi usaha Anda di satu tempat.
-          </p>
-        </div>
-        <ButtonLink href="/home" variant="secondary" size="sm">
-          Kembali ke dashboard
-        </ButtonLink>
+    <div className="space-y-5">
+      <div>
+        <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-brand-600">Keamanan & Audit</p>
+        <h1 className="mt-1 text-2xl font-bold tracking-tight text-slate-900">Pengaturan platform</h1>
+        <p className="mt-2 max-w-2xl text-sm text-slate-600">Kelola konfigurasi platform admin, paket langganan, dan feature flags.</p>
       </div>
 
-      {session.status === "authenticated" ? (
-        <AccountCard user={session.user} />
-      ) : (
+      {source === "demo" ? (
+        <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+          Menampilkan konfigurasi default lokal karena endpoint settings admin belum terhubung. Perubahan akan dicoba disimpan ke backend saat tombol simpan ditekan.
+        </div>
+      ) : null}
+      {notice ? <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{notice}</div> : null}
+      {error ? <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">{error}</div> : null}
+
+      <div className="flex flex-wrap gap-2">
+        {tabs.map((t) => {
+          const Icon = t.icon;
+          const active = tab === t.key;
+          return (
+            <button key={t.key} type="button" onClick={() => setTab(t.key)} className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-medium transition ${active ? "bg-brand-600 text-white shadow-sm" : "border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"}`}>
+              <Icon className="h-4 w-4" /> {t.label}
+            </button>
+          );
+        })}
+      </div>
+
+      {tab === "platform" ? (
         <Card>
-          <CardContent>
-            <p className="text-sm text-slate-500">
-              {session.status === "loading" ? "Memuat profil akun..." : "Belum masuk."}
-            </p>
+          <CardHeader>
+            <CardTitle>Konfigurasi platform</CardTitle>
+            <CardDescription>Pengaturan umum yang berlaku untuk console admin dan perilaku platform.</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="space-y-2">
+                <Label htmlFor="platform-name">Nama platform</Label>
+                <Input id="platform-name" value={platform.platformName} onChange={(e) => setPlatform((p) => ({ ...p, platformName: e.target.value }))} />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="support-email">Email support</Label>
+                <Input id="support-email" type="email" value={platform.supportEmail} onChange={(e) => setPlatform((p) => ({ ...p, supportEmail: e.target.value }))} />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="default-timezone">Timezone default</Label>
+                <select id="default-timezone" className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm" value={platform.defaultTimezone} onChange={(e) => setPlatform((p) => ({ ...p, defaultTimezone: e.target.value }))}>
+                  <option value="Asia/Jakarta">WIB (Asia/Jakarta)</option>
+                  <option value="Asia/Makassar">WITA (Asia/Makassar)</option>
+                  <option value="Asia/Jayapura">WIT (Asia/Jayapura)</option>
+                </select>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="default-currency">Mata uang default</Label>
+                <select id="default-currency" className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm" value={platform.defaultCurrency} onChange={(e) => setPlatform((p) => ({ ...p, defaultCurrency: e.target.value }))}>
+                  <option value="IDR">IDR - Rupiah</option>
+                  <option value="USD">USD - US Dollar</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className="flex items-start gap-3 rounded-xl border border-slate-200 p-4">
+                <input type="checkbox" className="mt-1 h-4 w-4" checked={platform.allowRegistration} onChange={(e) => setPlatform((p) => ({ ...p, allowRegistration: e.target.checked }))} />
+                <div>
+                  <p className="text-sm font-medium text-slate-900">Izinkan registrasi baru</p>
+                  <p className="mt-0.5 text-xs text-slate-500">Pengguna baru dapat mendaftar workspace/tenant.</p>
+                </div>
+              </label>
+              <label className="flex items-start gap-3 rounded-xl border border-slate-200 p-4">
+                <input type="checkbox" className="mt-1 h-4 w-4" checked={platform.maintenanceMode} onChange={(e) => setPlatform((p) => ({ ...p, maintenanceMode: e.target.checked }))} />
+                <div>
+                  <p className="text-sm font-medium text-slate-900">Mode maintenance</p>
+                  <p className="mt-0.5 text-xs text-slate-500">Batasi akses pengguna saat pemeliharaan platform.</p>
+                </div>
+              </label>
+            </div>
+
+            <div className="flex justify-end">
+              <Button type="button" onClick={() => void savePlatform()} disabled={saving}>{saving ? "Menyimpan..." : "Simpan konfigurasi"}</Button>
+            </div>
           </CardContent>
         </Card>
-      )}
+      ) : null}
 
-      <ThemeSettings />
-
-      <Card>
-        <CardHeader>
-          <CardTitle>Informasi usaha</CardTitle>
-          <CardDescription>
-            Data ini dipakai pada laporan, struk, dan preferensi mata uang.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <form onSubmit={handleSubmit} className="space-y-5">
-            {loadingTenant ? (
-              <p className="text-sm text-slate-500">Memuat data usaha...</p>
-            ) : (
-              <>
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <div className="space-y-1.5">
-                    <Label htmlFor="tenant-name">Nama usaha</Label>
-                    <Input
-                      id="tenant-name"
-                      value={form.name}
-                      onChange={(event) => update("name", event.target.value)}
-                      placeholder="Contoh: Kopi Omzetly"
-                      required
-                      minLength={2}
-                      maxLength={120}
-                    />
+      {tab === "plans" ? (
+        <Card>
+          <CardHeader>
+            <CardTitle>Konfigurasi paket</CardTitle>
+            <CardDescription>Atur paket yang tersedia untuk tenant. Perubahan harga/detail paket sebaiknya tersinkron dengan billing backend.</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            {plans.map((plan) => (
+              <div key={plan.code} className="rounded-xl border border-slate-200 p-4">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <p className="text-base font-semibold text-slate-900">{plan.name}</p>
+                      <Badge tone={plan.isActive ? "success" : "neutral"}>{plan.isActive ? "Aktif" : "Nonaktif"}</Badge>
+                      <Badge tone="info">{plan.code.toUpperCase()}</Badge>
+                    </div>
+                    <p className="mt-1 text-sm text-slate-500">{plan.description}</p>
                   </div>
-                  <div className="space-y-1.5">
-                    <Label htmlFor="tenant-legal">Nama legal (opsional)</Label>
-                    <Input
-                      id="tenant-legal"
-                      value={form.legalName}
-                      onChange={(event) => update("legalName", event.target.value)}
-                      placeholder="PT / CV / usaha perorangan"
-                      maxLength={160}
-                    />
+                  <label className="inline-flex items-center gap-2 text-sm text-slate-700">
+                    <input type="checkbox" className="h-4 w-4" checked={plan.isActive} onChange={(e) => updatePlan(plan.code, { isActive: e.target.checked })} />
+                    Paket aktif
+                  </label>
+                </div>
+                <div className="mt-4 grid gap-4 sm:grid-cols-2">
+                  <div className="space-y-2">
+                    <Label htmlFor={`plan-name-${plan.code}`}>Nama paket</Label>
+                    <Input id={`plan-name-${plan.code}`} value={plan.name} onChange={(e) => updatePlan(plan.code, { name: e.target.value })} />
                   </div>
-                  <div className="space-y-1.5">
-                    <Label htmlFor="tenant-type">Jenis usaha</Label>
-                    <Select
-                      id="tenant-type"
-                      value={form.businessType}
-                      onChange={(event) => update("businessType", event.target.value)}
-                    >
-                      <option value="">Pilih jenis usaha</option>
-                      {BUSINESS_TYPES.map((option) => (
-                        <option key={option.value} value={option.value}>
-                          {option.label}
-                        </option>
-                      ))}
-                    </Select>
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label htmlFor="tenant-timezone">Zona waktu</Label>
-                    <Select
-                      id="tenant-timezone"
-                      value={form.timezone}
-                      onChange={(event) => update("timezone", event.target.value)}
-                    >
-                      {TIMEZONES.map((option) => (
-                        <option key={option.value} value={option.value}>
-                          {option.label}
-                        </option>
-                      ))}
-                    </Select>
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label htmlFor="tenant-currency">Mata uang</Label>
-                    <Select
-                      id="tenant-currency"
-                      value={form.currency}
-                      onChange={(event) => update("currency", event.target.value)}
-                    >
-                      {CURRENCIES.map((option) => (
-                        <option key={option.value} value={option.value}>
-                          {option.label}
-                        </option>
-                      ))}
-                    </Select>
+                  <div className="space-y-2">
+                    <Label htmlFor={`plan-price-${plan.code}`}>Harga bulanan (IDR)</Label>
+                    <Input id={`plan-price-${plan.code}`} type="number" min={0} value={plan.priceMonthly} onChange={(e) => updatePlan(plan.code, { priceMonthly: Number(e.target.value || 0) })} />
                   </div>
                 </div>
-
-                {tenant?.id ? (
-                  <p className="rounded-xl bg-slate-50 px-3 py-2 font-mono text-[11px] text-slate-400">
-                    ID usaha: {tenant.id}
-                  </p>
-                ) : null}
-
-                {error ? (
-                  <p className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">
-                    {error}
-                  </p>
-                ) : null}
-
-                {notice ? (
-                  <p
-                    className={
-                      notice.tone === "success"
-                        ? "rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-700"
-                        : "rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-700"
-                    }
-                  >
-                    {notice.message}
-                  </p>
-                ) : null}
-
-                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4">
-                  <p className="text-xs text-slate-500">
-                    Perubahan langsung tersimpan ke server.
-                  </p>
-                  <Button type="submit" disabled={saving}>
-                    {saving ? "Menyimpan..." : "Simpan pengaturan"}
-                  </Button>
+                <div className="mt-4 space-y-2">
+                  <Label htmlFor={`plan-desc-${plan.code}`}>Deskripsi</Label>
+                  <Input id={`plan-desc-${plan.code}`} value={plan.description} onChange={(e) => updatePlan(plan.code, { description: e.target.value })} />
                 </div>
-              </>
-            )}
-          </form>
-        </CardContent>
-      </Card>
+              </div>
+            ))}
+            <div className="flex justify-end">
+              <Button type="button" onClick={() => void savePlans()} disabled={saving}>{saving ? "Menyimpan..." : "Simpan paket"}</Button>
+            </div>
+          </CardContent>
+        </Card>
+      ) : null}
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Tautan cepat</CardTitle>
-          <CardDescription>
-            Kelola profil, anggota tim, dan izin peran workspace.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <ButtonLink
-              href={"/modules/tenants-me" as never}
-              variant="secondary"
-              className="justify-start"
-            >
-              Profil usaha
-            </ButtonLink>
-            <ButtonLink
-              href={"/modules/tenants-members" as never}
-              variant="secondary"
-              className="justify-start"
-            >
-              Anggota tim
-            </ButtonLink>
-            <ButtonLink
-              href={"/modules/branches" as never}
-              variant="secondary"
-              className="justify-start"
-            >
-              Cabang
-            </ButtonLink>
-            <ButtonLink href="/roles" variant="secondary" className="justify-start">
-              Izin peran
-            </ButtonLink>
-          </div>
-        </CardContent>
-      </Card>
+      {tab === "flags" ? (
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2"><Shield className="h-4 w-4" /> Feature flags</CardTitle>
+            <CardDescription>Nyalakan/matikan fitur platform secara bertahap. Gunakan dengan hati-hati karena berdampak ke pengguna.</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            {flags.map((flag) => (
+              <div key={flag.key} className="flex items-start justify-between gap-4 rounded-xl border border-slate-200 p-4">
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <p className="text-sm font-semibold text-slate-900">{flag.label}</p>
+                    <Badge tone={flag.enabled ? "success" : "neutral"}>{flag.enabled ? "ON" : "OFF"}</Badge>
+                    <span className="font-mono text-[11px] text-slate-400">{flag.key}</span>
+                  </div>
+                  <p className="mt-1 text-sm text-slate-600">{flag.description}</p>
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={flag.enabled}
+                  aria-label={`Toggle ${flag.label}`}
+                  onClick={() => toggleFlag(flag.key)}
+                  className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition ${flag.enabled ? "bg-brand-600" : "bg-slate-300"}`}
+                >
+                  <span className={`inline-block h-5 w-5 transform rounded-full bg-white transition ${flag.enabled ? "translate-x-5" : "translate-x-1"}`} />
+                </button>
+              </div>
+            ))}
+            <div className="flex justify-end pt-2">
+              <Button type="button" onClick={() => void saveFlags()} disabled={saving}>{saving ? "Menyimpan..." : "Simpan feature flags"}</Button>
+            </div>
+          </CardContent>
+        </Card>
+      ) : null}
+
+      {tab === "theme" ? (
+        <div className="space-y-4">
+          <ThemeSettings />
+          <p className="text-xs text-slate-500">
+            Pengaturan tema disimpan di perangkat ini dan langsung berlaku di
+            seluruh halaman console admin.
+          </p>
+        </div>
+      ) : null}
     </div>
   );
 }
