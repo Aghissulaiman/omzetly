@@ -14,6 +14,7 @@ import {
   RefreshCw,
 } from "lucide-react";
 import { AuthStepIndicator } from "./step-indicator";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { PENDING_REGISTER_KEY, type PendingRegisterProfile } from "./register-form";
 
 function toIndonesianAuthError(message: string): string {
@@ -54,6 +55,7 @@ export function VerifyEmailForm() {
   const [loading, setLoading] = useState(false);
   const [resending, setResending] = useState(false);
   const [cancelling, setCancelling] = useState(false);
+  const [cancelOpen, setCancelOpen] = useState(false);
   const [error, setError] = useState("");
   const [info, setInfo] = useState(
     "Kode OTP 6 digit telah dikirim ke email Anda. Masukkan kode untuk memverifikasi akun.",
@@ -157,8 +159,6 @@ export function VerifyEmailForm() {
 
   async function handleCancel() {
     if (cancelling) return;
-    const confirmed = window.confirm("Batalkan pendaftaran? Akun yang belum diverifikasi akan dihapus.");
-    if (!confirmed) return;
     try {
       setCancelling(true);
       sessionStorage.removeItem(PENDING_REGISTER_KEY);
@@ -277,13 +277,26 @@ export function VerifyEmailForm() {
         </p>
         <button
           type="button"
-          onClick={() => void handleCancel()}
+          onClick={() => setCancelOpen(true)}
           disabled={cancelling}
           className="mx-auto block text-slate-400 transition hover:text-rose-600 disabled:opacity-60"
         >
           {cancelling ? "Membatalkan pendaftaran..." : "Batalkan pendaftaran"}
         </button>
       </div>
+
+      <ConfirmDialog
+        open={cancelOpen}
+        title="Batalkan pendaftaran?"
+        description="Akun yang belum diverifikasi akan dihapus dan Anda kembali ke halaman masuk."
+        confirmLabel="Ya, batalkan"
+        loading={cancelling}
+        onConfirm={() => {
+          setCancelOpen(false);
+          void handleCancel();
+        }}
+        onCancel={() => setCancelOpen(false)}
+      />
     </motion.div>
   );
 }

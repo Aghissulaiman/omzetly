@@ -23,6 +23,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import {
   subscriptionApi,
   type CheckoutResult,
@@ -146,6 +147,7 @@ export function SubscriptionView() {
   const [state, setState] = useState<LoadState>({ kind: "loading" });
   const [busyPlanId, setBusyPlanId] = useState<string | null>(null);
   const [checking, setChecking] = useState(false);
+  const [cancelOpen, setCancelOpen] = useState(false);
   const [notice, setNotice] = useState<{
     tone: "success" | "warning";
     message: string;
@@ -467,7 +469,7 @@ export function SubscriptionView() {
                         type="button"
                         variant="ghost"
                         size="sm"
-                        onClick={handleCancelPending}
+                        onClick={() => setCancelOpen(true)}
                         disabled={checking}
                       >
                         Batalkan transaksi
@@ -546,6 +548,19 @@ export function SubscriptionView() {
           Kembali ke pengaturan
         </Link>
       </div>
+
+      <ConfirmDialog
+        open={cancelOpen}
+        title="Batalkan transaksi pending?"
+        description="Transaksi pembayaran yang belum selesai akan dibatalkan. Anda bisa memilih paket dan memulai pembayaran lagi kapan saja."
+        confirmLabel="Ya, batalkan"
+        loading={checking}
+        onConfirm={() => {
+          setCancelOpen(false);
+          void handleCancelPending();
+        }}
+        onCancel={() => setCancelOpen(false)}
+      />
     </div>
   );
 }

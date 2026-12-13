@@ -16,6 +16,7 @@ import {
   Skeleton,
 } from "@/components/ui";
 import { apiGet, apiSend } from "@/lib/api/browser";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { errorMessage } from "@/lib/errors";
 import { formatDateTime, formatNumber } from "@/lib/format";
 import { useInitialLoad } from "@/lib/use-initial-load";
@@ -73,6 +74,7 @@ export default function ReservationsPage() {
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [cancelTarget, setCancelTarget] = useState<Reservation | null>(null);
   const [form, setForm] = useState({
     branchId: "",
     customerName: "",
@@ -371,7 +373,7 @@ export default function ReservationsPage() {
                           <Button
                             variant="secondary"
                             size="sm"
-                            onClick={() => void updateStatus(reservation, "cancelled")}
+                            onClick={() => setCancelTarget(reservation)}
                             disabled={busy}
                           >
                             Batalkan
@@ -389,6 +391,26 @@ export default function ReservationsPage() {
           </CardContent>
         </Card>
       </div>
+
+      <ConfirmDialog
+        open={Boolean(cancelTarget)}
+        title="Batalkan reservasi?"
+        description={
+          cancelTarget
+            ? `Reservasi untuk "${cancelTarget.customer_name}" akan ditandai dibatalkan dan tidak bisa dikembalikan.`
+            : ""
+        }
+        confirmLabel="Ya, batalkan"
+        loading={Boolean(cancelTarget && busyId === cancelTarget.id)}
+        onConfirm={() => {
+          if (!cancelTarget) return;
+          const target = cancelTarget;
+          void updateStatus(target, "cancelled").finally(() =>
+            setCancelTarget(null),
+          );
+        }}
+        onCancel={() => setCancelTarget(null)}
+      />
     </div>
   );
 }

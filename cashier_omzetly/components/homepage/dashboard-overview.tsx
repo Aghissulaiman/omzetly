@@ -460,6 +460,11 @@ export function DashboardOverview() {
         <>
           <StatGrid metrics={view.metrics} />
 
+          <div className="grid gap-4 xl:grid-cols-[1.2fr_0.8fr]">
+            <LowStockAlerts rows={view.lowStock} />
+            <QuickActions />
+          </div>
+
           <div className="grid gap-4 xl:grid-cols-[1.6fr_1fr]">
             <RevenueTrend
               points={view.trendPoints}
@@ -490,11 +495,6 @@ export function DashboardOverview() {
               rangeLabel={rangeLabel}
               total={view.salesTotal}
             />
-          </div>
-
-          <div className="grid gap-4 xl:grid-cols-[1.2fr_0.8fr]">
-            <LowStockAlerts rows={view.lowStock} />
-            <QuickActions />
           </div>
         </>
       )}

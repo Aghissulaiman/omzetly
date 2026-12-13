@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useMemo, useState } from "react";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { useRouter } from "next/navigation";
 import { ClipboardList, RefreshCw } from "lucide-react";
 import {
@@ -79,6 +80,7 @@ export default function OrdersPage() {
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [cancelTarget, setCancelTarget] = useState<SaleRow | null>(null);
 
   const branchMap = useMemo(
     () => new Map(branches.map((branch) => [branch.id, branch])),
@@ -154,14 +156,19 @@ export default function OrdersPage() {
     }
   }
 
-  async function cancelOrder(id: string) {
-    if (!window.confirm("Batalkan pesanan ini? Pesanan akan dipindahkan ke status dibatalkan.")) {
-      return;
-    }
+  function requestCancelOrder(sale: SaleRow) {
+    setError(null);
+    setCancelTarget(sale);
+  }
+
+  async function confirmCancelOrder() {
+    if (!cancelTarget) return;
+    const id = cancelTarget.id;
     setBusyId(id);
     setError(null);
     try {
       await apiSend(`/sales/${id}/cancel`, "POST");
+      setCancelTarget(null);
       await load();
     } catch (cause) {
       setError(errorMessage(cause, "Gagal membatalkan pesanan."));
@@ -258,7 +265,7 @@ export default function OrdersPage() {
                     </Button>
                     <Button
                       variant="secondary"
-                      onClick={() => void cancelOrder(sale.id)}
+                      onClick={() => requestCancelOrder(sale)}
                       disabled={busy}
                     >
                       Batalkan
@@ -270,6 +277,20 @@ export default function OrdersPage() {
           })}
         </div>
       )}
+
+      <ConfirmDialog
+        open={Boolean(cancelTarget)}
+        title="Batalkan pesanan?"
+        description={
+          cancelTarget
+            ? `Pesanan ${cancelTarget.receipt_number || cancelTarget.id} akan dipindahkan ke status dibatalkan.`
+            : ""
+        }
+        confirmLabel="Ya, batalkan"
+        loading={Boolean(cancelTarget && busyId === cancelTarget.id)}
+        onConfirm={() => void confirmCancelOrder()}
+        onCancel={() => setCancelTarget(null)}
+      />
     </div>
   );
 }

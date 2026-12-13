@@ -161,16 +161,127 @@ const importRowSchema = z.object({
   imageUrl: z.string().trim().url().max(1000).nullish(),
   isActive: z.boolean().optional(),
   trackInventory: z.boolean().optional(),
+  ingredients: z.array(ingredientSchema).optional(),
 });
 
 const importSchema = z.object({
-  rows: z.array(importRowSchema).min(1).max(500),
+  rows: z.array(z.unknown()).min(1).max(500),
 });
 
-function toDecimalString(value: unknown, fallback: string): string {
+const IMPORT_FIELD_LABELS: Record<string, string> = {
+  name: 'Nama',
+  sku: 'SKU',
+  barcode: 'Barcode',
+  categoryName: 'Kategori',
+  categoryId: 'Kategori',
+  costPrice: 'Harga modal',
+  salePrice: 'Harga jual',
+  stockQuantity: 'Stok',
+  description: 'Deskripsi',
+  imageUrl: 'Gambar produk',
+  isActive: 'Aktif',
+  trackInventory: 'Lacak stok',
+  ingredients: 'Bahan produk',
+  ingredientId: 'Bahan',
+  quantity: 'Jumlah',
+  expectedYield: 'Hasil yang diharapkan',
+  validFrom: 'Berlaku dari',
+  validUntil: 'Berlaku sampai',
+};
+
+function formatImportField(path: PropertyKey[]): string {
+  if (path[0] === 'ingredients' && typeof path[1] === 'number') {
+    const item = `${IMPORT_FIELD_LABELS.ingredients} item ${path[1] + 1}`;
+    const rest = path
+      .slice(2)
+      .map((part) =>
+        typeof part === 'number'
+          ? `item ${part + 1}`
+          : (IMPORT_FIELD_LABELS[String(part)] ?? String(part)),
+      )
+      .join(' > ');
+    return rest ? `${item}: ${rest}` : item;
+  }
+  return path
+    .map((part) =>
+      typeof part === 'number'
+        ? `item ${part + 1}`
+        : (IMPORT_FIELD_LABELS[String(part)] ?? String(part)),
+    )
+    .join(' > ');
+}
+
+function translateImportMessage(message: string): string {
+  const lower = message.toLowerCase();
+  if (lower.includes('received undefined')) return 'wajib diisi';
+  if (lower.includes('invalid uuid') || lower.includes('valid uuid')) {
+    return 'format ID tidak valid';
+  }
+  if (lower.includes('greater than zero')) return 'harus lebih dari 0';
+  if (lower.includes('decimal') || lower.includes('expected number')) {
+    return 'harus berupa angka yang valid';
+  }
+  if (lower.includes('invalid url') || lower.includes('valid url')) {
+    return 'URL tidak valid';
+  }
+  if (lower.includes('yyyy-mm-dd')) return 'format tanggal harus YYYY-MM-DD';
+  if (lower.includes('too small') || lower.includes('at least')) return 'wajib diisi';
+  if (lower.includes('too big') || lower.includes('at most')) return 'terlalu panjang';
+  return message;
+}
+
+function describeImportError(error: z.ZodError): string {
+  const issue = error.issues[0];
+  if (!issue) return 'Data tidak valid.';
+  const field = formatImportField(issue.path);
+  const message = translateImportMessage(issue.message);
+  return field ? `${field}: ${message}` : message;
+}
+
+/** Normalizes Indonesian/English numeric formats into a plain decimal string. */
+function normalizeImportDecimal(raw: string): string {
+  let value = raw.trim().replace(/^(rp|idr)\.?\s*/i, '').replace(/\s+/g, '');
+  if (!value) return '';
+  let sign = '';
+  if (value.startsWith('-') || value.startsWith('+')) {
+    sign = value[0] === '-' ? '-' : '';
+    value = value.slice(1);
+  }
+  value = value.replace(/(rp|idr)\.?$/i, '');
+  if (!value) return '';
+
+  const hasComma = value.includes(',');
+  const hasDot = value.includes('.');
+  if (hasComma && hasDot) {
+    return (
+      sign +
+      (value.lastIndexOf(',') > value.lastIndexOf('.')
+        ? value.replace(/\./g, '').replace(',', '.')
+        : value.replace(/,/g, ''))
+    );
+  }
+  if (hasComma) {
+    if ((value.match(/,/g) ?? []).length > 1 && /^\d{1,3}(,\d{3})+$/.test(value)) {
+      return sign + value.replace(/,/g, '');
+    }
+    return sign + value.replace(',', '.');
+  }
+  if (hasDot) {
+    if (/^\d{1,3}(\.\d{3})+$/.test(value)) return sign + value.replace(/\./g, '');
+    return sign + value;
+  }
+  return sign + value;
+}
+
+function toDecimalString(value: unknown, fallback: string, label: string): string {
   if (value === undefined || value === null || value === '') return fallback;
-  const n = typeof value === 'number' ? value : Number(String(value).replace(',', '.'));
-  if (!Number.isFinite(n) || n < 0) return fallback;
+  const raw = typeof value === 'number' ? String(value) : String(value).trim();
+  if (!raw) return fallback;
+  const normalized = normalizeImportDecimal(raw);
+  const n = Number(normalized);
+  if (!Number.isFinite(n) || n < 0) {
+    throw new UnprocessableError(`${label} harus berupa angka yang valid.`);
+  }
   return String(n);
 }
 
@@ -225,7 +336,24 @@ productsRouter.post(
     const errors: Array<{ row: number; name: string; message: string }> = [];
 
     for (let i = 0; i < body.rows.length; i++) {
-      const row = body.rows[i]!;
+      const rawRow = body.rows[i];
+      const parsed = importRowSchema.safeParse(rawRow);
+      if (!parsed.success) {
+        const rawName =
+          rawRow && typeof rawRow === 'object'
+            ? (rawRow as Record<string, unknown>).name
+            : undefined;
+        errors.push({
+          row: i + 1,
+          name:
+            typeof rawName === 'string' && rawName.trim()
+              ? rawName.trim()
+              : `Baris ${i + 1}`,
+          message: describeImportError(parsed.error),
+        });
+        continue;
+      }
+      const row = parsed.data;
       try {
         let categoryId = row.categoryId ?? null;
         if (!categoryId && row.categoryName) {
@@ -264,9 +392,9 @@ productsRouter.post(
 
         const sku = row.sku?.trim() || slugSku(row.name, i);
         const barcode = barcodeValue(row.barcode) ?? sku;
-        const costPrice = toDecimalString(row.costPrice, '0');
-        const salePrice = toDecimalString(row.salePrice, '0');
-        const stockQuantity = toDecimalString(row.stockQuantity, '0');
+        const costPrice = toDecimalString(row.costPrice, '0', 'Harga modal');
+        const salePrice = toDecimalString(row.salePrice, '0', 'Harga jual');
+        const stockQuantity = toDecimalString(row.stockQuantity, '0', 'Stok');
         const imageUrl = imageUrlValue(row.imageUrl) ?? null;
 
         const existingProduct = await db.query<{ id: string }>(
@@ -299,12 +427,19 @@ productsRouter.post(
               barcode,
             ],
           );
+          if (row.ingredients && row.ingredients.length > 0) {
+            await replaceProductIngredients(
+              existingProduct.rows[0].id,
+              row.ingredients,
+            );
+          }
           updated++;
         } else {
-          await db.query(
+          const inserted = await db.query<{ id: string }>(
             `INSERT INTO ${table('products')}
               (tenant_id, category_id, sku, barcode, name, description, cost_price, sale_price, stock_quantity, image_url, is_active, track_inventory)
-             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`,
+             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
+             RETURNING id`,
             [
               tenantId,
               categoryId,
@@ -320,6 +455,9 @@ productsRouter.post(
               row.trackInventory ?? true,
             ],
           );
+          if (row.ingredients && row.ingredients.length > 0) {
+            await replaceProductIngredients(inserted.rows[0]!.id, row.ingredients);
+          }
           created++;
         }
       } catch (error) {

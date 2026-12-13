@@ -30,6 +30,7 @@ import {
   Label,
   Select,
 } from "@/components/ui";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { apiGet, apiSend } from "@/lib/api/browser";
 import {
   getCashierBarcodeEnabled,
@@ -341,6 +342,7 @@ export function SettingsView() {
   const [qrisUrlDraft, setQrisUrlDraft] = useState("");
   const [qrisError, setQrisError] = useState<string | null>(null);
   const [qrisNotice, setQrisNotice] = useState<string | null>(null);
+  const [qrisRemoveOpen, setQrisRemoveOpen] = useState(false);
   const qrisInputRef = useRef<HTMLInputElement>(null);
 
   // Preferensi lokal (barcode + QRIS) — hanya dijalankan di client.
@@ -1036,7 +1038,7 @@ export function SettingsView() {
                           variant="ghost"
                           size="sm"
                           className="text-rose-600 hover:bg-rose-50"
-                          onClick={removeQris}
+                          onClick={() => setQrisRemoveOpen(true)}
                         >
                           Hapus
                         </Button>
@@ -1134,6 +1136,18 @@ export function SettingsView() {
           <QuickLinksAside tenant={tenant} form={form} />
         </div>
       ) : null}
+
+      <ConfirmDialog
+        open={qrisRemoveOpen}
+        title="Hapus gambar QRIS?"
+        description="Gambar QRIS yang tersimpan di perangkat ini akan dihapus dan halaman pembayaran kembali memakai barcode."
+        confirmLabel="Ya, hapus"
+        onConfirm={() => {
+          removeQris();
+          setQrisRemoveOpen(false);
+        }}
+        onCancel={() => setQrisRemoveOpen(false)}
+      />
     </div>
   );
 }

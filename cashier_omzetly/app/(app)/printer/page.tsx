@@ -2,6 +2,7 @@
 
 import { useCallback, useState } from "react";
 import { Printer, Plus, RefreshCw, Trash2 } from "lucide-react";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import {
   Badge,
   Button,
@@ -58,6 +59,7 @@ export default function PrinterPage() {
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<PrinterRow | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -125,8 +127,15 @@ export default function PrinterPage() {
     }
   }
 
-  async function deactivate(printer: PrinterRow) {
-    if (!window.confirm(`Nonaktifkan printer ${printer.name}?`)) return;
+  function requestDeactivate(printer: PrinterRow) {
+    setError(null);
+    setNotice(null);
+    setDeleteTarget(printer);
+  }
+
+  async function confirmDeactivate() {
+    if (!deleteTarget) return;
+    const printer = deleteTarget;
     setBusyId(printer.id);
     setError(null);
     setNotice(null);
@@ -134,6 +143,7 @@ export default function PrinterPage() {
       await apiSend(`/printers/${printer.id}`, "DELETE");
       setPrinters((current) => current.filter((item) => item.id !== printer.id));
       setNotice(`${printer.name} dinonaktifkan.`);
+      setDeleteTarget(null);
     } catch (cause) {
       setError(errorMessage(cause, "Gagal menonaktifkan printer."));
     } finally {
@@ -339,7 +349,7 @@ export default function PrinterPage() {
                         <Button
                           variant="ghost"
                           size="sm"
-                          onClick={() => void deactivate(printer)}
+                          onClick={() => requestDeactivate(printer)}
                           disabled={busyId === printer.id}
                         >
                           <Trash2 className="h-4 w-4" /> Nonaktifkan
@@ -353,6 +363,20 @@ export default function PrinterPage() {
           </CardContent>
         </Card>
       </div>
+
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        title="Nonaktifkan printer?"
+        description={
+          deleteTarget
+            ? `Printer "${deleteTarget.name}" akan dinonaktifkan dari daftar. Anda bisa menambahkannya lagi nanti.`
+            : ""
+        }
+        confirmLabel="Ya, nonaktifkan"
+        loading={Boolean(deleteTarget && busyId === deleteTarget.id)}
+        onConfirm={() => void confirmDeactivate()}
+        onCancel={() => setDeleteTarget(null)}
+      />
     </div>
   );
 }

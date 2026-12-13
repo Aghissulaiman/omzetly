@@ -4,8 +4,10 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { CalendarRange, Download, Upload } from "lucide-react";
 import { Button, ButtonLink, Card, CardContent, Input } from "@/components/ui";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { apiList, apiRequest, proxyPath } from "@/lib/api/proxy";
 import {
+  buildTemplateExampleValues,
   buildTemplateMatrix,
   downloadCsv,
   normalizeHeader,
@@ -19,6 +21,12 @@ import { ResourceForm, type FormValues } from "./resource-form";
 import { ResourceTable, type Row } from "./resource-table";
 
 const PAGE_SIZE = 20;
+const NOTICE_TONES = {
+  success: "border-emerald-200 bg-emerald-50 text-emerald-700",
+  warning: "border-amber-200 bg-amber-50 text-amber-800",
+  danger: "border-rose-200 bg-rose-50 text-rose-700",
+} as const;
+type NoticeTone = keyof typeof NOTICE_TONES;
 const FINANCE_KEYS = new Set([
   "sales",
   "expenses",
@@ -28,9 +36,6 @@ const FINANCE_KEYS = new Set([
   "inventory-movements",
   "inventory-balances",
 ]);
-// Modul yang formulir tambahnya dibuka di halaman khusus, bukan modal.
-const CREATE_PAGE_KEYS = new Set(["products", "expenses"]);
-
 type RelationMap = Record<
   string,
   Array<{
@@ -190,6 +195,10 @@ export function buildPayload(fields: ResourceField[], values: FormValues): Recor
       const date = new Date(String(raw));
       if (Number.isNaN(date.getTime())) throw new Error(`${field.label} tidak valid.`);
       payload[field.name] = date.toISOString();
+    } else if (field.type === "number") {
+      const num = Number(String(raw).replace(",", "."));
+      if (Number.isNaN(num)) throw new Error(`${field.label} harus berupa angka.`);
+      payload[field.name] = num;
     } else {
       payload[field.name] = raw;
     }
@@ -225,12 +234,259 @@ function detectDateKey(config: ResourceConfig): string | null {
   return null;
 }
 
-function coerceImportValue(field: ResourceField, raw: string): string | boolean {
-  if (field.type === "boolean") {
-    const v = raw.trim().toLowerCase();
-    return ["1", "true", "ya", "yes", "y", "aktif", "active"].includes(v);
+/** Normalizes numeric cell text (Indonesian/English formats) to a decimal string. */
+function normalizeImportNumber(raw: string): string {
+  let value = raw
+    .trim()
+    .replace(/^(rp|idr)\.?\s*/i, "")
+    .replace(/\s+/g, "");
+  if (!value) return "";
+  let sign = "";
+  if (value.startsWith("-") || value.startsWith("+")) {
+    sign = value[0] === "-" ? "-" : "";
+    value = value.slice(1);
   }
-  return raw;
+  // "Rp" can also be written after the value, e.g. "5000 Rp".
+  value = value.replace(/(rp|idr)\.?$/i, "");
+  if (!value) return "";
+
+  const hasComma = value.includes(",");
+  const hasDot = value.includes(".");
+  if (hasComma && hasDot) {
+    // The last separator is the decimal separator, the other one groups thousands.
+    return sign +
+      (value.lastIndexOf(",") > value.lastIndexOf(".")
+        ? value.replace(/\./g, "").replace(",", ".")
+        : value.replace(/,/g, ""));
+  }
+  if (hasComma) {
+    // "1,234,567" is clearly grouped thousands; otherwise a comma is decimal.
+    if ((value.match(/,/g) ?? []).length > 1 && /^\d{1,3}(,\d{3})+$/.test(value)) {
+      return sign + value.replace(/,/g, "");
+    }
+    return sign + value.replace(",", ".");
+  }
+  if (hasDot) {
+    // "5.000" / "1.234.567" use dots as thousands separators (Indonesian style).
+    if (/^\d{1,3}(\.\d{3})+$/.test(value)) return sign + value.replace(/\./g, "");
+    return sign + value;
+  }
+  return sign + value;
+}
+
+function coerceImportValue(field: ResourceField, raw: string): string | boolean {
+  const trimmed = raw.trim();
+  if (field.type === "boolean") {
+    const v = trimmed.toLowerCase();
+    if (["1", "true", "ya", "yes", "y", "aktif", "active"].includes(v)) return true;
+    if (["0", "false", "tidak", "no", "n", "nonaktif", "inactive"].includes(v)) return false;
+    // default: treat non-empty as true, empty as false
+    return v.length > 0;
+  }
+  if (field.type === "number") {
+    return normalizeImportNumber(trimmed);
+  }
+  return trimmed;
+}
+
+type RelationLookup = Map<string, Map<string, string>>;
+
+function normalizeLookupKey(value: string): string {
+  return value.trim().toLowerCase();
+}
+
+/**
+ * Builds a lookup so CSV cells can reference related data by ID or by its
+ * display label (e.g. category "Minuman" instead of its UUID).
+ */
+function buildRelationLookup(relations: RelationMap): RelationLookup {
+  const lookup: RelationLookup = new Map();
+  for (const [path, options] of Object.entries(relations)) {
+    const map = new Map<string, string>();
+    for (const option of options) {
+      map.set(normalizeLookupKey(option.value), option.value);
+      map.set(normalizeLookupKey(option.label), option.value);
+      const withoutUnit = option.label.replace(/\s*\([^)]*\)\s*$/, "");
+      if (withoutUnit) map.set(normalizeLookupKey(withoutUnit), option.value);
+    }
+    lookup.set(path, map);
+  }
+  return lookup;
+}
+
+function resolveRelationValue(
+  lookup: RelationLookup,
+  path: string | undefined,
+  raw: unknown,
+): string {
+  const value = String(raw ?? "").trim();
+  if (!value) return "";
+  const map = path ? lookup.get(path) : undefined;
+  return map?.get(normalizeLookupKey(value)) ?? value;
+}
+
+function looksLikeUuid(value: string): boolean {
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+    value.trim(),
+  );
+}
+
+/** Resolves relation values (top-level and inside JSON item arrays) to IDs. */
+function resolvePayloadRelations(
+  fields: ResourceField[],
+  payload: Record<string, unknown>,
+  lookup: RelationLookup,
+): Record<string, unknown> {
+  const resolved = { ...payload };
+  for (const field of fields) {
+    if (field.type === "relation" && resolved[field.name] !== undefined) {
+      resolved[field.name] = resolveRelationValue(
+        lookup,
+        field.relationPath,
+        resolved[field.name],
+      );
+    }
+    if (
+      field.type === "json" &&
+      field.itemFields?.length &&
+      Array.isArray(resolved[field.name])
+    ) {
+      resolved[field.name] = (resolved[field.name] as unknown[]).map((item) => {
+        if (item === null || typeof item !== "object" || Array.isArray(item)) {
+          return item;
+        }
+        const next = { ...(item as Record<string, unknown>) };
+        for (const itemField of field.itemFields ?? []) {
+          if (itemField.type === "relation" && next[itemField.name] !== undefined) {
+            next[itemField.name] = resolveRelationValue(
+              lookup,
+              itemField.relationPath,
+              next[itemField.name],
+            );
+          }
+        }
+        return next;
+      });
+    }
+  }
+  return resolved;
+}
+
+type ProductImportRow = {
+  name: string;
+  sku?: string;
+  barcode?: string | null;
+  categoryId?: string;
+  categoryName?: string;
+  costPrice?: string;
+  salePrice?: string;
+  stockQuantity?: string;
+  description?: string | null;
+  imageUrl?: string | null;
+  isActive?: boolean;
+  trackInventory?: boolean;
+  ingredients?: unknown[];
+};
+
+type ProductImportResult = {
+  success: boolean;
+  data: {
+    created: number;
+    updated: number;
+    failed: number;
+    errors: Array<{ row: number; name: string; message: string }>;
+  };
+};
+
+const IMPORT_CHUNK_SIZE = 500;
+
+/** Converts validated form values into a payload for /products/import. */
+function buildProductImportRow(
+  values: FormValues,
+  lookup: RelationLookup,
+): ProductImportRow {
+  const name = String(values.name ?? "").trim();
+  if (!name) throw new Error("Nama produk wajib diisi.");
+
+  const row: ProductImportRow = { name };
+
+  const sku = String(values.sku ?? "").trim();
+  if (sku) row.sku = sku;
+
+  const barcode = String(values.barcode ?? "").trim();
+  if (barcode) row.barcode = barcode;
+
+  const categoryRaw = String(values.categoryId ?? "").trim();
+  if (categoryRaw) {
+    const resolvedCategory = resolveRelationValue(
+      lookup,
+      "/categories",
+      categoryRaw,
+    );
+    if (resolvedCategory !== categoryRaw || looksLikeUuid(resolvedCategory)) {
+      row.categoryId = resolvedCategory;
+    } else {
+      row.categoryName = categoryRaw;
+    }
+  }
+
+  const costPrice = String(values.costPrice ?? "").trim();
+  if (costPrice) row.costPrice = costPrice;
+  const salePrice = String(values.salePrice ?? "").trim();
+  if (salePrice) row.salePrice = salePrice;
+  const stockQuantity = String(values.stockQuantity ?? "").trim();
+  if (stockQuantity) row.stockQuantity = stockQuantity;
+
+  const description = String(values.description ?? "").trim();
+  if (description) row.description = description;
+
+  const imageUrl = String(values.imageUrl ?? "").trim();
+  if (imageUrl) row.imageUrl = imageUrl;
+
+  if (typeof values.isActive === "boolean") row.isActive = values.isActive;
+  if (typeof values.trackInventory === "boolean") {
+    row.trackInventory = values.trackInventory;
+  }
+
+  const ingredientsRaw = String(values.ingredients ?? "").trim();
+  if (ingredientsRaw) {
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(ingredientsRaw);
+    } catch {
+      throw new Error("JSON Bahan produk tidak valid.");
+    }
+    if (Array.isArray(parsed) && parsed.length > 0) {
+      row.ingredients = parsed.map((item) => {
+        if (item === null || typeof item !== "object" || Array.isArray(item)) {
+          return item;
+        }
+        const next = { ...(item as Record<string, unknown>) };
+        if (next.ingredientId !== undefined) {
+          next.ingredientId = resolveRelationValue(
+            lookup,
+            "/ingredients",
+            next.ingredientId,
+          );
+        }
+        for (const key of ["quantity", "expectedYield"] as const) {
+          if (next[key] === undefined || next[key] === null || next[key] === "") {
+            delete next[key];
+          } else {
+            next[key] = normalizeImportNumber(String(next[key]));
+          }
+        }
+        for (const key of ["validFrom", "validUntil"] as const) {
+          if (next[key] === undefined || next[key] === null || String(next[key]).trim() === "") {
+            delete next[key];
+          }
+        }
+        return next;
+      });
+    }
+  }
+
+  return row;
 }
 
 export function ResourceManager({
@@ -258,12 +514,16 @@ export function ResourceManager({
   const [editing, setEditing] = useState<Editing>(null);
   const [values, setValues] = useState<FormValues>({});
   const [relations, setRelations] = useState<RelationMap>({});
+  const [deleteTarget, setDeleteTarget] = useState<Row | null>(null);
+  const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [noticeTone, setNoticeTone] = useState<NoticeTone>("success");
   const [saving, setSaving] = useState(false);
 
   const isFinance = FINANCE_KEYS.has(config.key);
-  const usesCreatePage = CREATE_PAGE_KEYS.has(config.key);
+  // Form dengan lebih dari 1 field dibuka di halaman terpisah (bukan modal).
+  const usesFormPage = config.fields.length > 1;
   const dateKey = useMemo(() => detectDateKey(config), [config]);
 
   const load = useCallback(
@@ -351,6 +611,10 @@ export function ResourceManager({
   }, [rows, dateKey, dateFrom, dateTo]);
 
   function openCreate() {
+    if (usesFormPage) {
+      router.push(`/modules/${config.key}/new` as never);
+      return;
+    }
     setValues(defaultValues(config.fields));
     setEditing({ mode: "create" });
     setError(null);
@@ -358,6 +622,11 @@ export function ResourceManager({
   }
 
   function openEdit(row: Row) {
+    if (usesFormPage) {
+      if (!row.id) return;
+      router.push(`/modules/${config.key}/${row.id}/edit` as never);
+      return;
+    }
     setValues(defaultValues(config.fields, row));
     setEditing({ mode: "edit", row });
     setError(null);
@@ -391,24 +660,39 @@ export function ResourceManager({
     }
   }
 
-  async function handleDelete(row: Row) {
-    const label = relationLabel(row);
-    if (!window.confirm(`Hapus ${config.label.toLowerCase()} "${label}"?`)) return;
+  function requestDelete(row: Row) {
+    setError(null);
+    setNotice(null);
+    setDeleteTarget(row);
+  }
+
+  async function confirmDelete() {
+    if (!deleteTarget) return;
+    setDeleting(true);
     setError(null);
     try {
-      await apiRequest(proxyPath(`${config.path}/${row.id}`), { method: "DELETE" });
+      await apiRequest(proxyPath(`${config.path}/${deleteTarget.id}`), {
+        method: "DELETE",
+      });
+      const label = relationLabel(deleteTarget);
+      setDeleteTarget(null);
+      setNoticeTone("success");
+      setNotice(`${config.label} "${label}" berhasil dihapus.`);
       await load(page, search, dateFrom, dateTo);
       router.refresh();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Gagal menghapus data.");
+    } finally {
+      setDeleting(false);
     }
   }
 
   function handleDownloadTemplate() {
     downloadCsv(templateFilename(config), buildTemplateMatrix(config));
     setError(null);
+    setNoticeTone("success");
     setNotice(
-      `Template ${config.label.toLowerCase()} diunduh. Isi satu baris per data, lalu import kembali file CSV tersebut.`,
+      `Template ${config.label.toLowerCase()} diunduh. Hapus atau timpa baris contoh dengan data Anda, lalu import kembali file CSV tersebut.`,
     );
   }
 
@@ -418,8 +702,11 @@ export function ResourceManager({
     if (!file) return;
 
     const name = file.name.toLowerCase();
-    if (!name.endsWith(".csv")) {
-      setError("Format file belum didukung untuk import langsung. Gunakan file .csv (Excel bisa simpan sebagai CSV).");
+    const isCsvLike = name.endsWith(".csv") || name.endsWith(".tsv") || name.endsWith(".txt");
+    if (!isCsvLike) {
+      setError(
+        "Format file belum didukung. Gunakan file .csv (dari Excel: Simpan Sebagai > CSV UTF-8).",
+      );
       return;
     }
 
@@ -443,30 +730,65 @@ export function ResourceManager({
         .filter((item): item is { index: number; field: ResourceField } => Boolean(item.field));
 
       if (mappedIndexes.length === 0) {
-        throw new Error("Kolom CSV tidak cocok dengan field modul. Gunakan nama kolom seperti: " + config.fields.slice(0, 5).map((f) => f.name).join(", "));
+        throw new Error(
+          "Kolom CSV tidak cocok dengan field modul. Unduh Template CSV lalu isi sesuai kolom: " +
+            config.fields.slice(0, 6).map((f) => f.name).join(", "),
+        );
       }
 
+      const exampleValues = buildTemplateExampleValues(config);
+      const lookup = buildRelationLookup(relations);
+      const isProductImport = config.key === "products";
+      const productRows: ProductImportRow[] = [];
+      const productRowLines: number[] = [];
       let success = 0;
       let failed = 0;
       let firstFailure: string | null = null;
+
       for (let i = 1; i < matrix.length; i++) {
         const rawRow = matrix[i];
-        if (!rawRow.some((cell) => cell.trim() !== "")) continue;
-        // The generated template marks its example row so it is skipped
-        // automatically even if the user leaves it in the file.
-        if (
-          (rawRow[0] ?? "").trim().toLowerCase() === TEMPLATE_EXAMPLE_MARKER
-        ) {
-          continue;
-        }
+        // Treat marker cells as empty so a user who fills in the example row
+        // does not import the literal "#contoh" as a value (e.g. as SKU).
+        const row = rawRow.map((cell) =>
+          cell.trim().toLowerCase() === TEMPLATE_EXAMPLE_MARKER ? "" : cell,
+        );
+        if (!row.some((cell) => cell.trim() !== "")) continue;
+        // Skip only a row that still contains exactly the generated example
+        // values. Once the user edits it (even while leaving "#contoh" in the
+        // first cell), it is imported like any other data row.
+        const untouchedExample = mappedIndexes.every(({ index, field }) => {
+          const cell = (row[index] ?? "").trim();
+          const expected = (exampleValues[field.name] ?? "").trim();
+          return cell === expected;
+        });
+        if (untouchedExample) continue;
         const rowValues: FormValues = { ...defaultValues(config.fields) };
         for (const { index, field } of mappedIndexes) {
-          const cell = rawRow[index] ?? "";
-          if (cell === "" && !field.required) continue;
+          const cell = row[index] ?? "";
+          if (cell.trim() === "" && !field.required) continue;
           rowValues[field.name] = coerceImportValue(field, cell);
         }
+
+        if (isProductImport) {
+          try {
+            productRows.push(buildProductImportRow(rowValues, lookup));
+            productRowLines.push(i + 1);
+          } catch (cause) {
+            failed++;
+            if (!firstFailure) {
+              const reason = cause instanceof Error ? cause.message : "Data tidak valid.";
+              firstFailure = `Baris ${i + 1}: ${reason}`;
+            }
+          }
+          continue;
+        }
+
         try {
-          const payload = buildPayload(config.fields, rowValues);
+          const payload = resolvePayloadRelations(
+            config.fields,
+            buildPayload(config.fields, rowValues),
+            lookup,
+          );
           await apiRequest(proxyPath(config.path), {
             method: "POST",
             headers: { "Content-Type": "application/json" },
@@ -475,16 +797,65 @@ export function ResourceManager({
           success++;
         } catch (cause) {
           failed++;
-          firstFailure ??=
-            cause instanceof Error ? cause.message : "Sebagian baris tidak valid.";
+          if (!firstFailure) {
+            const reason = cause instanceof Error ? cause.message : "Data tidak valid.";
+            firstFailure = `Baris ${i + 1}: ${reason}`;
+          }
+        }
+      }
+
+      for (let start = 0; start < productRows.length; start += IMPORT_CHUNK_SIZE) {
+        const chunk = productRows.slice(start, start + IMPORT_CHUNK_SIZE);
+        try {
+          const response = await apiRequest<ProductImportResult>(
+            proxyPath("/products/import"),
+            {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ rows: chunk }),
+            },
+          );
+          const result = response.data;
+          success += result.created + result.updated;
+          failed += result.failed;
+          if (!firstFailure && result.errors.length > 0) {
+            const first = result.errors[0];
+            const sourceLine =
+              productRowLines[start + first.row - 1] ?? start + first.row;
+            firstFailure = `Baris ${sourceLine}: ${first.message}`;
+          }
+        } catch (cause) {
+          failed += chunk.length;
+          if (!firstFailure) {
+            const firstLine = productRowLines[start] ?? start + 1;
+            const lastLine = productRowLines[start + chunk.length - 1] ?? start + chunk.length;
+            const reason = cause instanceof Error ? cause.message : "Import produk gagal.";
+            firstFailure =
+              firstLine === lastLine
+                ? `Baris ${firstLine}: ${reason}`
+                : `Baris ${firstLine}-${lastLine}: ${reason}`;
+          }
         }
       }
 
       await load(1, search, dateFrom, dateTo);
       router.refresh();
-      setNotice(
-        `Import selesai: ${success} berhasil${failed ? `, ${failed} gagal. ${firstFailure ?? ""}` : ""}.`,
-      );
+      if (success === 0 && failed === 0) {
+        setNoticeTone("warning");
+        setNotice(
+          "Tidak ada baris data yang diimport. Pastikan file berisi data selain baris contoh yang masih kosong.",
+        );
+      } else if (success === 0) {
+        setNoticeTone("danger");
+        setNotice(
+          `Import gagal: ${failed} baris tidak diimport. ${firstFailure ?? ""}`.trim(),
+        );
+      } else {
+        setNoticeTone(failed > 0 ? "warning" : "success");
+        setNotice(
+          `Import selesai: ${success} berhasil${failed ? `, ${failed} gagal. ${firstFailure ?? ""}` : "."}`,
+        );
+      }
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Gagal import file.");
     } finally {
@@ -512,8 +883,8 @@ export function ResourceManager({
       ) : null}
       {notice ? (
         <div
-          role="status"
-          className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700"
+          role={noticeTone === "danger" ? "alert" : "status"}
+          className={`rounded-xl border px-4 py-3 text-sm ${NOTICE_TONES[noticeTone]}`}
         >
           {notice}
         </div>
@@ -579,7 +950,7 @@ export function ResourceManager({
                   <input
                     ref={fileInputRef}
                     type="file"
-                    accept=".csv,text/csv"
+                    accept=".csv,.tsv,.txt,text/csv,text/plain"
                     className="hidden"
                     onChange={(event) => void handleImportFile(event)}
                   />
@@ -614,7 +985,7 @@ export function ResourceManager({
                 {loading ? "Memuat." : "Segarkan"}
               </Button>
               {config.supports.create ? (
-                usesCreatePage ? (
+                usesFormPage ? (
                   <ButtonLink
                     href={`/modules/${config.key}/new` as never}
                     size="sm"
@@ -633,9 +1004,16 @@ export function ResourceManager({
           {config.supports.create ? (
             <p className="text-xs text-slate-500">
               Gunakan <span className="font-semibold text-slate-600">Template CSV</span>{" "}
-              agar nama kolom sesuai. Baris contoh bertanda # diabaikan saat
-              import. Kolom relasi diisi ID data terkait dan kolom JSON diisi
-              format JSON yang valid.
+              agar nama kolom sesuai. Baris contoh boleh dihapus atau ditimpa;
+              baris contoh yang masih kosong akan diabaikan, sedangkan baris yang
+              sudah diisi tetap diimport. Jika dari Excel, simpan sebagai{" "}
+              <span className="font-medium">CSV UTF-8</span>. Angka boleh memakai
+              format Indonesia (mis. <span className="font-medium">5.000</span>).
+              Kolom relasi bisa diisi ID maupun nama data terkait (mis. nama
+              kategori atau bahan).
+              {config.key === "products"
+                ? " SKU boleh dikosongkan; sistem akan membuatkannya otomatis."
+                : null}
             </p>
           ) : null}
 
@@ -657,7 +1035,7 @@ export function ResourceManager({
                 if (row.id) router.push(`/products/${row.id}` as never);
               }}
               onEdit={openEdit}
-              onDelete={(row) => void handleDelete(row)}
+              onDelete={requestDelete}
             />
           </div>
 
@@ -739,6 +1117,22 @@ export function ResourceManager({
           </div>
         </div>
       ) : null}
+
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        title="Hapus data?"
+        description={
+          deleteTarget
+            ? `Anda akan menghapus ${config.label.toLowerCase()} "${relationLabel(
+                deleteTarget,
+              )}". Tindakan ini tidak bisa dibatalkan.`
+            : ""
+        }
+        confirmLabel="Ya, hapus"
+        loading={deleting}
+        onConfirm={() => void confirmDelete()}
+        onCancel={() => setDeleteTarget(null)}
+      />
     </div>
   );
 }

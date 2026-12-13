@@ -2,10 +2,12 @@
 -- original seed leaves empty (sales, purchasing, expenses, waste, forecasts,
 -- recommendations, traceability, members, audit).
 --
--- The seed is idempotent and runs for every tenant that exists at the time.
+-- The seed is idempotent and runs ONLY for the known demo tenant
+-- (11111111-1111-4111-8111-111111111111). It must NOT run for real/new tenants,
+-- otherwise demo business data (and a demo cashier member) leaks into them.
 -- It reuses existing master data by natural key, and creates the minimum
--- master data (units, products, ingredients, location, supplier) when a tenant
--- does not have it yet.
+-- master data (units, products, ingredients, location, supplier) when the demo
+-- tenant does not have it yet.
 --
 -- Login tetap: owner@omzetly.demo / Password123!
 
@@ -54,7 +56,12 @@ DECLARE
   v_batch uuid;
   v_qr_hash text;
 BEGIN
-  FOR t IN SELECT id, name FROM app.tenants LOOP
+  -- IMPORTANT: scope to demo tenant only to prevent demo data leaking into real tenants.
+  FOR t IN
+    SELECT id, name
+    FROM app.tenants
+    WHERE id = '11111111-1111-4111-8111-111111111111'::uuid
+  LOOP
     PERFORM set_config('app.tenant_id', t.id::text, true);
 
     SELECT user_id INTO v_user

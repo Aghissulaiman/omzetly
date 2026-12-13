@@ -2,6 +2,7 @@
 
 import { useCallback, useMemo, useState, type FormEvent } from "react";
 import { Badge, Button, Card, CardContent, CardDescription, CardHeader, CardTitle, Input, Label } from "@/components/ui";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { useInitialLoad } from "@/lib/use-initial-load";
 
 type PermissionOption = { resource: string; action: "read" | "write" | "delete"; key: string };
@@ -60,6 +61,8 @@ export function RolesSection() {
   const [notice, setNotice] = useState<string | null>(null);
   const [form, setForm] = useState<FormState>(emptyForm);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<RoleRow | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   const grouped = useMemo(() => groupByResource(options), [options]);
 
@@ -154,17 +157,27 @@ export function RolesSection() {
     }
   }
 
-  async function handleDelete(role: RoleRow) {
-    if (!confirm(`Hapus role "${role.name}" (${role.key})?`)) return;
+  function requestDelete(role: RoleRow) {
+    setError(null);
+    setNotice(null);
+    setDeleteTarget(role);
+  }
+
+  async function confirmDelete() {
+    if (!deleteTarget) return;
+    setDeleting(true);
     setError(null);
     setNotice(null);
     try {
-      await api(`/api/backend/roles/${role.id}`, { method: "DELETE" });
-      if (editingId === role.id) cancelEdit();
-      setNotice("Role dihapus.");
+      await api(`/api/backend/roles/${deleteTarget.id}`, { method: "DELETE" });
+      if (editingId === deleteTarget.id) cancelEdit();
+      setNotice(`Role "${deleteTarget.name}" dihapus.`);
+      setDeleteTarget(null);
       await load();
     } catch (e) {
       setError(e instanceof Error ? e.message : "Gagal menghapus role.");
+    } finally {
+      setDeleting(false);
     }
   }
 
@@ -334,7 +347,7 @@ export function RolesSection() {
                           <Button type="button" variant="secondary" size="sm" onClick={() => startEdit(role)}>
                             Edit
                           </Button>
-                          <Button type="button" variant="ghost" size="sm" onClick={() => void handleDelete(role)}>
+                          <Button type="button" variant="ghost" size="sm" onClick={() => requestDelete(role)}>
                             Hapus
                           </Button>
                         </div>
@@ -373,6 +386,20 @@ export function RolesSection() {
           </Card>
         </div>
       </div>
+
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        title="Hapus role?"
+        description={
+          deleteTarget
+            ? `Role "${deleteTarget.name}" (${deleteTarget.key}) akan dihapus. Tindakan ini tidak bisa dibatalkan.`
+            : ""
+        }
+        confirmLabel="Ya, hapus"
+        loading={deleting}
+        onConfirm={() => void confirmDelete()}
+        onCancel={() => setDeleteTarget(null)}
+      />
     </div>
   );
 }

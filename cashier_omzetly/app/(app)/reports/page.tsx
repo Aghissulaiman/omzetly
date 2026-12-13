@@ -403,139 +403,138 @@ export default function ReportsPage() {
         </Card>
       </div>
 
-      {/* BARIS 1: Tren Penjualan & Produk Terlaris */}
+      {/* Stok menipis ditampilkan lebih dulu agar mudah terlihat */}
+      <Card>
+        <CardHeader>
+          <div className="flex items-center justify-between gap-3">
+            <CardTitle>Stok menipis</CardTitle>
+            {lowStock.length > 0 ? (
+              <Badge tone="danger">{lowStock.length} item</Badge>
+            ) : null}
+          </div>
+        </CardHeader>
+        {lowStock.length === 0 ? (
+          <CardContent>
+            <p className="text-sm text-slate-500">
+              Semua bahan di atas batas aman.
+            </p>
+          </CardContent>
+        ) : (
+          <CardContent className="divide-y divide-slate-100 p-0">
+            {lowStock.map((item) => (
+              <div
+                key={item.ingredient_id}
+                className="flex items-center justify-between gap-3 px-5 py-3"
+              >
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-medium text-slate-900">
+                    {item.name}
+                  </p>
+                  <p className="text-xs text-slate-500">
+                    {formatDecimal(item.quantity_on_hand)} /{" "}
+                    {formatDecimal(item.reorder_point)} {item.base_unit}
+                  </p>
+                </div>
+                <Badge tone="danger" className="shrink-0">
+                  Menipis
+                </Badge>
+              </div>
+            ))}
+          </CardContent>
+        )}
+      </Card>
+
+      {/* Tren Penjualan & Produk Terlaris */}
       <div className="grid items-start gap-4 xl:grid-cols-[1.35fr_0.65fr]">
         <RevenueTrend points={trendPoints} rangeLabel={rangeLabel} />
         <TopProducts rows={topProducts} rangeLabel={rangeLabel} />
       </div>
 
-      {/* BARIS 2: Ringkasan Harian & Stok Menipis */}
-      <div className="grid items-start gap-4 xl:grid-cols-[1.35fr_0.65fr]">
-        <Card>
-          <CardHeader>
-            <div className="flex items-center justify-between gap-3">
-              <CardTitle>Ringkasan harian</CardTitle>
-              <Badge tone="info">{daily.length} hari</Badge>
+      {/* Ringkasan harian */}
+      <Card>
+        <CardHeader>
+          <div className="flex items-center justify-between gap-3">
+            <CardTitle>Ringkasan harian</CardTitle>
+            <Badge tone="info">{daily.length} hari</Badge>
+          </div>
+        </CardHeader>
+        <CardContent>
+          {loading ? (
+            <div className="space-y-2">
+              {[0, 1, 2, 3].map((key) => (
+                <Skeleton key={key} className="h-10 w-full" />
+              ))}
             </div>
-          </CardHeader>
-          <CardContent>
-            {loading ? (
-              <div className="space-y-2">
-                {[0, 1, 2, 3].map((key) => (
-                  <Skeleton key={key} className="h-10 w-full" />
-                ))}
-              </div>
-            ) : daily.length === 0 ? (
-              <EmptyState
-                icon={<BarChart3 className="h-6 w-6" />}
-                title="Belum ada data laporan"
-                description="Transaksi selesai pada rentang tanggal ini akan muncul di sini."
-              />
-            ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full min-w-[620px] text-left text-sm">
-                  <thead>
-                    <tr className="border-b border-slate-200 text-xs uppercase tracking-wide text-slate-500">
-                      <th className="py-2 pr-3">Tanggal</th>
-                      <th className="py-2 pr-3">Cabang</th>
-                      <th className="py-2 pr-3 text-right">Transaksi</th>
-                      <th className="py-2 pr-3 text-right">Net</th>
-                      <th className="py-2 pr-3 text-right">Pengeluaran</th>
-                      <th className="py-2 text-right">Waste</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {daily.map((row) => (
-                      <tr
-                        key={`${row.branch_id}-${row.business_date}`}
-                        className="hover:bg-slate-50/60"
-                      >
-                        <td className="py-2.5 pr-3">
-                          {formatDate(row.business_date)}
-                        </td>
-                        <td className="py-2.5 pr-3 text-slate-600">
-                          {branchMap.get(row.branch_id) ?? "Cabang"}
-                        </td>
-                        <td className="py-2.5 pr-3 text-right tabular-nums">
-                          {formatNumber(row.transaction_count)}
-                        </td>
-                        <td className="py-2.5 pr-3 text-right font-medium tabular-nums">
-                          {formatCurrency(row.net_sales)}
-                        </td>
-                        <td className="py-2.5 pr-3 text-right tabular-nums">
-                          {formatCurrency(row.recorded_expenses)}
-                        </td>
-                        <td className="py-2.5 text-right tabular-nums">
-                          {formatCurrency(row.estimated_waste_loss)}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                  <tfoot className="border-t border-slate-200 text-sm font-semibold text-slate-900">
-                    <tr>
-                      <td className="py-2.5 pr-3" colSpan={2}>
-                        Total
+          ) : daily.length === 0 ? (
+            <EmptyState
+              icon={<BarChart3 className="h-6 w-6" />}
+              title="Belum ada data laporan"
+              description="Transaksi selesai pada rentang tanggal ini akan muncul di sini."
+            />
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[620px] text-left text-sm">
+                <thead>
+                  <tr className="border-b border-slate-200 text-xs uppercase tracking-wide text-slate-500">
+                    <th className="py-2 pr-3">Tanggal</th>
+                    <th className="py-2 pr-3">Cabang</th>
+                    <th className="py-2 pr-3 text-right">Transaksi</th>
+                    <th className="py-2 pr-3 text-right">Net</th>
+                    <th className="py-2 pr-3 text-right">Pengeluaran</th>
+                    <th className="py-2 text-right">Waste</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {daily.map((row) => (
+                    <tr
+                      key={`${row.branch_id}-${row.business_date}`}
+                      className="hover:bg-slate-50/60"
+                    >
+                      <td className="py-2.5 pr-3">
+                        {formatDate(row.business_date)}
+                      </td>
+                      <td className="py-2.5 pr-3 text-slate-600">
+                        {branchMap.get(row.branch_id) ?? "Cabang"}
                       </td>
                       <td className="py-2.5 pr-3 text-right tabular-nums">
-                        {formatNumber(totals.transactions)}
+                        {formatNumber(row.transaction_count)}
+                      </td>
+                      <td className="py-2.5 pr-3 text-right font-medium tabular-nums">
+                        {formatCurrency(row.net_sales)}
                       </td>
                       <td className="py-2.5 pr-3 text-right tabular-nums">
-                        {formatCurrency(totals.net)}
-                      </td>
-                      <td className="py-2.5 pr-3 text-right tabular-nums">
-                        {formatCurrency(totals.expenses)}
+                        {formatCurrency(row.recorded_expenses)}
                       </td>
                       <td className="py-2.5 text-right tabular-nums">
-                        {formatCurrency(totals.waste)}
+                        {formatCurrency(row.estimated_waste_loss)}
                       </td>
                     </tr>
-                  </tfoot>
-                </table>
-              </div>
-            )}
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <div className="flex items-center justify-between gap-3">
-              <CardTitle>Stok menipis</CardTitle>
-              {lowStock.length > 0 ? (
-                <Badge tone="danger">{lowStock.length} item</Badge>
-              ) : null}
+                  ))}
+                </tbody>
+                <tfoot className="border-t border-slate-200 text-sm font-semibold text-slate-900">
+                  <tr>
+                    <td className="py-2.5 pr-3" colSpan={2}>
+                      Total
+                    </td>
+                    <td className="py-2.5 pr-3 text-right tabular-nums">
+                      {formatNumber(totals.transactions)}
+                    </td>
+                    <td className="py-2.5 pr-3 text-right tabular-nums">
+                      {formatCurrency(totals.net)}
+                    </td>
+                    <td className="py-2.5 pr-3 text-right tabular-nums">
+                      {formatCurrency(totals.expenses)}
+                    </td>
+                    <td className="py-2.5 text-right tabular-nums">
+                      {formatCurrency(totals.waste)}
+                    </td>
+                  </tr>
+                </tfoot>
+              </table>
             </div>
-          </CardHeader>
-          {lowStock.length === 0 ? (
-            <CardContent>
-              <p className="text-sm text-slate-500">
-                Semua bahan di atas batas aman.
-              </p>
-            </CardContent>
-          ) : (
-            <CardContent className="divide-y divide-slate-100 p-0">
-              {lowStock.map((item) => (
-                <div
-                  key={item.ingredient_id}
-                  className="flex items-center justify-between gap-3 px-5 py-3"
-                >
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-medium text-slate-900">
-                      {item.name}
-                    </p>
-                    <p className="text-xs text-slate-500">
-                      {formatDecimal(item.quantity_on_hand)} /{" "}
-                      {formatDecimal(item.reorder_point)} {item.base_unit}
-                    </p>
-                  </div>
-                  <Badge tone="danger" className="shrink-0">
-                    Menipis
-                  </Badge>
-                </div>
-              ))}
-            </CardContent>
           )}
-        </Card>
-      </div>
+        </CardContent>
+      </Card>
     </div>
   );
 }

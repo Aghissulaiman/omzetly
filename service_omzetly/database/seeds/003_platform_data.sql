@@ -50,19 +50,18 @@ FROM plans p
 WHERE s.plan_id = p.id
   AND (s.price_amount IS NULL OR s.period_days IS NULL);
 
+-- Seed demo subscription ONLY for the demo tenant.
+-- Do NOT auto-create demo subscriptions for real/new tenants.
 INSERT INTO subscriptions (id, tenant_id, plan_id, status, started_at, current_period_end)
 SELECT
   md5(t.id::text || '-subscription')::uuid,
   t.id,
-  CASE
-    WHEN t.id = '11111111-1111-4111-8111-111111111111' THEN 'bbbbbbbb-bbbb-4bbb-8bbb-000000000002'::uuid
-    WHEN row_number() OVER (ORDER BY t.created_at) = 2 THEN 'bbbbbbbb-bbbb-4bbb-8bbb-000000000003'::uuid
-    ELSE 'bbbbbbbb-bbbb-4bbb-8bbb-000000000001'::uuid
-  END,
+  'bbbbbbbb-bbbb-4bbb-8bbb-000000000002'::uuid, -- Pro for demo tenant
   CASE WHEN t.status = 'active' THEN 'active' ELSE 'past_due' END,
   now() - interval '90 days',
   now() + interval '30 days'
 FROM tenants t
+WHERE t.id = '11111111-1111-4111-8111-111111111111'::uuid
 ON CONFLICT (tenant_id) DO NOTHING;
 
 -- ─── Invoices ─────────────────────────────────────────────────────────────────
@@ -87,6 +86,7 @@ JOIN subscriptions s ON s.tenant_id = t.id
 JOIN plans p ON p.id = s.plan_id
 CROSS JOIN generate_series(0, 5) AS m(offset_month)
 WHERE p.price_monthly > 0
+  AND t.id = '11111111-1111-4111-8111-111111111111'::uuid
 ON CONFLICT (number) DO NOTHING;
 
 -- ─── Promo codes ──────────────────────────────────────────────────────────────

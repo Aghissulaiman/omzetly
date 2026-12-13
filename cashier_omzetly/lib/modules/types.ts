@@ -28,7 +28,7 @@ export type ResourceField = {
 export type ResourceColumn = {
   key: string;
   label: string;
-  format: "text" | "currency" | "date" | "badge" | "mono" | "barcode" | "image";
+  format: "text" | "currency" | "date" | "badge" | "mono" | "barcode" | "image" | "number";
   relationPath?: string;
 };
 

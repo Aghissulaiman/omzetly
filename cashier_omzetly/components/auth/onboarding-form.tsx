@@ -18,6 +18,7 @@ import {
   Users,
 } from "lucide-react";
 import { AuthStepIndicator } from "./step-indicator";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 
 const BUSINESS_TYPES = ["F&B", "Retail", "Jasa", "Fashion", "Lainnya"];
 const CURRENCIES = ["IDR", "USD", "SGD", "MYR"];
@@ -51,6 +52,7 @@ export function OnboardingForm() {
   const [employeeScale, setEmployeeScale] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [cancelOpen, setCancelOpen] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -151,8 +153,6 @@ export function OnboardingForm() {
   }
 
   async function handleCancel() {
-    const confirmed = window.confirm("Batalkan pendaftaran? Data yang sudah diisi akan dihapus.");
-    if (!confirmed) return;
     if (mode === "register") {
       sessionStorage.removeItem(PENDING_REGISTER_KEY);
       sessionStorage.removeItem(PENDING_ONBOARDING_KEY);
@@ -258,8 +258,20 @@ export function OnboardingForm() {
 
       <div className="space-y-3 border-t border-slate-100 pt-4 text-center text-[11px] text-slate-500">
         <p>Ingin masuk dengan akun lain? <a href="/login" className="font-semibold text-blue-600 hover:text-blue-700">Masuk</a></p>
-        <button type="button" onClick={() => void handleCancel()} className="mx-auto block text-slate-400 transition hover:text-rose-600">Batalkan pendaftaran</button>
+        <button type="button" onClick={() => setCancelOpen(true)} className="mx-auto block text-slate-400 transition hover:text-rose-600">Batalkan pendaftaran</button>
       </div>
+
+      <ConfirmDialog
+        open={cancelOpen}
+        title="Batalkan pendaftaran?"
+        description="Data yang sudah diisi akan dihapus dan Anda kembali ke halaman masuk."
+        confirmLabel="Ya, batalkan"
+        onConfirm={() => {
+          setCancelOpen(false);
+          void handleCancel();
+        }}
+        onCancel={() => setCancelOpen(false)}
+      />
     </motion.div>
   );
 }

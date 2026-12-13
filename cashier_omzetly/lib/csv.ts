@@ -3,10 +3,11 @@ import type { ResourceConfig, ResourceField } from "./modules/types";
 /** First cell of the example row in generated templates. */
 export const TEMPLATE_EXAMPLE_MARKER = "#contoh";
 
-function detectDelimiter(text: string): "," | ";" {
+function detectDelimiter(text: string): "," | ";" | "\t" {
   const firstLine = text.split(/\r?\n/).find((line) => line.trim() !== "") ?? "";
   let commas = 0;
   let semicolons = 0;
+  let tabs = 0;
   let inQuotes = false;
 
   for (const char of firstLine) {
@@ -16,15 +17,19 @@ function detectDelimiter(text: string): "," | ";" {
       commas++;
     } else if (!inQuotes && char === ";") {
       semicolons++;
+    } else if (!inQuotes && char === "\t") {
+      tabs++;
     }
   }
 
+  if (tabs > commas && tabs > semicolons) return "\t";
   return semicolons > commas ? ";" : ",";
 }
 
 /**
- * Parses CSV text into a matrix. Supports quoted cells, escaped quotes, and
- * both comma and semicolon delimiters (common with Excel in some locales).
+ * Parses CSV/TSV text into a matrix. Supports quoted cells, escaped quotes,
+ * and comma, semicolon, or tab delimiters (common with Excel exports and
+ * files saved as .tsv/.txt).
  */
 export function parseCsv(text: string): string[][] {
   const rows: string[][] = [];
@@ -112,20 +117,38 @@ function exampleValue(field: ResourceField): string {
   if (field.type === "boolean") return "true";
   if (field.type === "number") return "0";
   if (field.type === "select") return field.options?.[0]?.value ?? "";
-  if (field.type === "date") return new Date().toISOString().slice(0, 10);
-  if (field.type === "datetime") return new Date().toISOString();
   return "";
+}
+
+function sortedFields(config: ResourceConfig): ResourceField[] {
+  return [...config.fields].sort(
+    (a, b) => Number(Boolean(b.required)) - Number(Boolean(a.required)),
+  );
+}
+
+/**
+ * Values of the generated example row, keyed by field name. The marker cell is
+ * reported as an empty string so it can be compared with marker-stripped input.
+ */
+export function buildTemplateExampleValues(
+  config: ResourceConfig,
+): Record<string, string> {
+  const fields = sortedFields(config);
+  const values: Record<string, string> = {};
+  fields.forEach((field, index) => {
+    values[field.name] = index === 0 ? "" : exampleValue(field);
+  });
+  return values;
 }
 
 /**
  * Builds the CSV template for a resource. Required columns come first. The
- * second row is an example; its first cell starts with `#` so the importer
- * skips it automatically when users fill in data below it.
+ * second row is an example; its first cell starts with `#` so the importer can
+ * recognise an untouched example row and skip it. If the user fills in the
+ * example row, the marker cell is treated as empty and the row is imported.
  */
 export function buildTemplateMatrix(config: ResourceConfig): string[][] {
-  const fields = [...config.fields].sort(
-    (a, b) => Number(Boolean(b.required)) - Number(Boolean(a.required)),
-  );
+  const fields = sortedFields(config);
   const headers = fields.map((field) => field.name);
   const example = fields.map((field) => exampleValue(field));
   if (example.length > 0) example[0] = TEMPLATE_EXAMPLE_MARKER;
