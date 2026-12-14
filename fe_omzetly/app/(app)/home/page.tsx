@@ -1,12 +1,17 @@
-﻿"use client";
+"use client";
 
+import Link from "next/link";
+import type { Route } from "next";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
+  Activity,
   ArrowUpRight,
   Building2,
   CreditCard,
+  DollarSign,
   MessageSquareWarning,
   RefreshCw,
+  ShoppingCart,
   TrendingUp,
   Users,
 } from "lucide-react";
@@ -16,12 +21,10 @@ import { redirectToLogin } from "@/lib/api/proxy";
 import { formatCurrency, formatDate, formatNumber } from "@/lib/format";
 
 type Period = "7d" | "30d" | "month";
+type GrowthPoint = { label: string; users: number; gmv: number; tx: number };
+type TenantRow = { name: string; owner: string; plan: string; status: "active" | "suspended" | "closed"; createdAt: string };
+type TicketRow = { id: string; tenant: string; topic: string; priority: "urgent" | "high" | "medium" | "low"; age: string };
 
-type GrowthPoint = { label: string; users: number; gmv: number };
-type TenantRow = { name: string; owner: string; plan: string; status: "active" | "trial" | "suspended"; createdAt: string };
-type TicketRow = { id: string; tenant: string; topic: string; priority: "high" | "medium" | "low"; age: string };
-
-/** Bentuk data apa adanya dari backend platform. */
 type OverviewPayload = {
   totals: {
     users: number;
@@ -43,179 +46,64 @@ type BillingSummaryPayload = {
   activeSubscriptions: number;
   trialingSubscriptions: number;
   pastDueSubscriptions: number;
+  paidRevenue?: number;
+  outstanding?: number;
 };
-type TenantApiRow = {
-  id: string;
-  name: string;
-  status: string;
-  created_at: string;
-  owner_name: string | null;
-  plan_code: string | null;
-  plan_name: string | null;
-};
-type TicketApiRow = {
-  id: string;
-  subject: string;
-  status: string;
-  priority: string;
-  created_at: string;
-  tenant_name: string | null;
-};
+type TenantApiRow = { id: string; name: string; status: string; created_at: string; owner_name: string | null; plan_code: string | null; plan_name: string | null };
+type TicketApiRow = { id: string; subject: string; status: string; priority: string; created_at: string; tenant_name: string | null };
 type TicketStatsPayload = { status: Record<string, number>; total: number };
-type DailyPoint = { date: string; users: number; gmv: number };
+type DailyPoint = { date: string; users: number; gmv: number; tx: number };
 
 type DashboardData = {
   stats: {
-    totalUsers: number;
-    totalUsersDelta: string;
-    activeTenants: number;
-    activeTenantsDelta: string;
-    mrr: number;
-    mrrDelta: string;
-    openTickets: number;
-    openTicketsDelta: string;
+    totalUsers: number; totalUsersDelta: string;
+    activeTenants: number; activeTenantsDelta: string;
+    mrr: number; mrrDelta: string;
+    openTickets: number; openTicketsDelta: string;
+    dau: number; mau: number;
+    gmv: number; transactions: number;
+    paidRevenue: number; outstanding: number;
+    suspendedTenants: number;
   };
   growth: GrowthPoint[];
   recentTenants: TenantRow[];
   openTickets: TicketRow[];
+  topTenants: Array<{ id: string; name: string; status: string; gmv: number; transactions: number }>;
 };
 
-const PERIOD_LABELS: Record<Period, string> = {
-  "7d": "7H",
-  "30d": "30H",
-  month: "Bulan Ini",
-};
+const PERIOD_LABELS: Record<Period, string> = { "7d": "7 Hari", "30d": "30 Hari", month: "Bulan Ini" };
 
-const DEMO: Record<Period, DashboardData> = {
-  "7d": {
-    stats: {
-      totalUsers: 1284,
-      totalUsersDelta: "+4.2% dari periode lalu",
-      activeTenants: 312,
-      activeTenantsDelta: "+18 tenant baru",
-      mrr: 24500000,
-      mrrDelta: "+8.1% bulan ini",
-      openTickets: 14,
-      openTicketsDelta: "5 perlu respons hari ini",
-    },
-    growth: [
-      { label: "Sen", users: 12, gmv: 4200000 },
-      { label: "Sel", users: 18, gmv: 5100000 },
-      { label: "Rab", users: 15, gmv: 4800000 },
-      { label: "Kam", users: 22, gmv: 7200000 },
-      { label: "Jum", users: 27, gmv: 8300000 },
-      { label: "Sab", users: 19, gmv: 6100000 },
-      { label: "Min", users: 14, gmv: 3900000 },
-    ],
-    recentTenants: [
-      { name: "Kopi Senja", owner: "Rani Putri", plan: "Pro", status: "active", createdAt: "2026-05-18" },
-      { name: "Laundry Cepat", owner: "Dimas Arya", plan: "Basic", status: "trial", createdAt: "2026-05-17" },
-      { name: "Toko Berkah", owner: "Ahmad Fauzi", plan: "Basic", status: "active", createdAt: "2026-05-16" },
-      { name: "Snack Corner", owner: "Nadia L.", plan: "Pro", status: "active", createdAt: "2026-05-15" },
-      { name: "Bengkel Jaya", owner: "Hendra S.", plan: "Free", status: "suspended", createdAt: "2026-05-14" },
-    ],
-    openTickets: [
-      { id: "T-1042", tenant: "Kopi Senja", topic: "Gagal upgrade paket Pro", priority: "high", age: "12 menit" },
-      { id: "T-1041", tenant: "Warung Bu Sari", topic: "Invoice belum lunas padahal sudah bayar", priority: "high", age: "1 jam" },
-      { id: "T-1039", tenant: "Laundry Cepat", topic: "Butuh reset akses owner", priority: "medium", age: "3 jam" },
-      { id: "T-1038", tenant: "Toko Berkah", topic: "Pertanyaan fitur laporan", priority: "low", age: "Kemarin" },
-    ],
-  },
-  "30d": {
-    stats: {
-      totalUsers: 1284,
-      totalUsersDelta: "+11.5% dari periode lalu",
-      activeTenants: 312,
-      activeTenantsDelta: "+41 tenant baru",
-      mrr: 24500000,
-      mrrDelta: "+8.1% bulan ini",
-      openTickets: 14,
-      openTicketsDelta: "5 perlu respons hari ini",
-    },
-    growth: [
-      { label: "Mg 1", users: 84, gmv: 28500000 },
-      { label: "Mg 2", users: 102, gmv: 34200000 },
-      { label: "Mg 3", users: 96, gmv: 31800000 },
-      { label: "Mg 4", users: 131, gmv: 45600000 },
-    ],
-    recentTenants: [
-      { name: "Kopi Senja", owner: "Rani Putri", plan: "Pro", status: "active", createdAt: "2026-05-18" },
-      { name: "Laundry Cepat", owner: "Dimas Arya", plan: "Basic", status: "trial", createdAt: "2026-05-17" },
-      { name: "Toko Berkah", owner: "Ahmad Fauzi", plan: "Basic", status: "active", createdAt: "2026-05-16" },
-      { name: "Snack Corner", owner: "Nadia L.", plan: "Pro", status: "active", createdAt: "2026-05-15" },
-      { name: "Bengkel Jaya", owner: "Hendra S.", plan: "Free", status: "suspended", createdAt: "2026-05-14" },
-    ],
-    openTickets: [
-      { id: "T-1042", tenant: "Kopi Senja", topic: "Gagal upgrade paket Pro", priority: "high", age: "12 menit" },
-      { id: "T-1041", tenant: "Warung Bu Sari", topic: "Invoice belum lunas padahal sudah bayar", priority: "high", age: "1 jam" },
-      { id: "T-1039", tenant: "Laundry Cepat", topic: "Butuh reset akses owner", priority: "medium", age: "3 jam" },
-      { id: "T-1038", tenant: "Toko Berkah", topic: "Pertanyaan fitur laporan", priority: "low", age: "Kemarin" },
-    ],
-  },
-  month: {
-    stats: {
-      totalUsers: 1284,
-      totalUsersDelta: "+6.8% bulan ini",
-      activeTenants: 312,
-      activeTenantsDelta: "+24 tenant baru",
-      mrr: 24500000,
-      mrrDelta: "+8.1% bulan ini",
-      openTickets: 14,
-      openTicketsDelta: "5 perlu respons hari ini",
-    },
-    growth: [
-      { label: "Minggu 1", users: 64, gmv: 18500000 },
-      { label: "Minggu 2", users: 88, gmv: 24200000 },
-      { label: "Minggu 3", users: 96, gmv: 31800000 },
-      { label: "Minggu 4", users: 131, gmv: 45600000 },
-    ],
-    recentTenants: [
-      { name: "Kopi Senja", owner: "Rani Putri", plan: "Pro", status: "active", createdAt: "2026-05-18" },
-      { name: "Laundry Cepat", owner: "Dimas Arya", plan: "Basic", status: "trial", createdAt: "2026-05-17" },
-      { name: "Toko Berkah", owner: "Ahmad Fauzi", plan: "Basic", status: "active", createdAt: "2026-05-16" },
-      { name: "Snack Corner", owner: "Nadia L.", plan: "Pro", status: "active", createdAt: "2026-05-15" },
-      { name: "Bengkel Jaya", owner: "Hendra S.", plan: "Free", status: "suspended", createdAt: "2026-05-14" },
-    ],
-    openTickets: [
-      { id: "T-1042", tenant: "Kopi Senja", topic: "Gagal upgrade paket Pro", priority: "high", age: "12 menit" },
-      { id: "T-1041", tenant: "Warung Bu Sari", topic: "Invoice belum lunas padahal sudah bayar", priority: "high", age: "1 jam" },
-      { id: "T-1039", tenant: "Laundry Cepat", topic: "Butuh reset akses owner", priority: "medium", age: "3 jam" },
-      { id: "T-1038", tenant: "Toko Berkah", topic: "Pertanyaan fitur laporan", priority: "low", age: "Kemarin" },
-    ],
-  },
-};
+function emptyDashboard(): DashboardData {
+  return {
+    stats: { totalUsers: 0, totalUsersDelta: "Belum ada data", activeTenants: 0, activeTenantsDelta: "Belum ada data", mrr: 0, mrrDelta: "Belum ada data", openTickets: 0, openTicketsDelta: "Belum ada data", dau: 0, mau: 0, gmv: 0, transactions: 0, paidRevenue: 0, outstanding: 0, suspendedTenants: 0 },
+    growth: [], recentTenants: [], openTickets: [], topTenants: [],
+  };
+}
 
 function statusBadge(status: TenantRow["status"]) {
   if (status === "active") return <Badge tone="success">Aktif</Badge>;
-  if (status === "trial") return <Badge tone="info">Trial</Badge>;
+  if (status === "closed") return <Badge tone="neutral">Ditutup</Badge>;
   return <Badge tone="danger">Suspend</Badge>;
 }
-
 function priorityBadge(priority: TicketRow["priority"]) {
-  if (priority === "high") return <Badge tone="danger">Tinggi</Badge>;
+  if (priority === "urgent" || priority === "high") return <Badge tone="danger">{priority === "urgent" ? "Mendesak" : "Tinggi"}</Badge>;
   if (priority === "medium") return <Badge tone="warning">Sedang</Badge>;
   return <Badge tone="neutral">Rendah</Badge>;
 }
-
 function tenantStatus(status: string): TenantRow["status"] {
-  if (status === "active") return "active";
-  if (status === "suspended" || status === "closed") return "suspended";
+  if (status === "suspended" || status === "closed") return status;
   return "active";
 }
-
 function planName(code: string | null, name: string | null): string {
   if (name) return name;
   if (!code) return "—";
-  const map: Record<string, string> = { lite: "Lite", advance: "Advance", free: "Free", umkm: "UMKM", pro: "Pro" };
+  const map: Record<string, string> = { free: "Free", pro: "Pro", enterprise: "Enterprise" };
   return map[code] ?? code;
 }
-
 function ticketPriority(priority: string): TicketRow["priority"] {
-  if (priority === "urgent" || priority === "high") return "high";
-  if (priority === "low") return "low";
+  if (priority === "urgent" || priority === "high" || priority === "low") return priority;
   return "medium";
 }
-
 function ticketAge(createdAt: string): string {
   const diff = Date.now() - new Date(createdAt).getTime();
   if (!Number.isFinite(diff) || diff < 0) return "-";
@@ -223,16 +111,13 @@ function ticketAge(createdAt: string): string {
   if (minutes < 60) return `${minutes || 1} menit`;
   const hours = Math.floor(minutes / 60);
   if (hours < 24) return `${hours} jam`;
-  const days = Math.floor(hours / 24);
-  return `${days} hari`;
+  return `${Math.floor(hours / 24)} hari`;
 }
-
 function dayLabel(date: string): string {
   const d = new Date(`${date}T00:00:00`);
   if (Number.isNaN(d.getTime())) return date;
   return `${d.getDate()}/${d.getMonth() + 1}`;
 }
-
 function chunkPoints(points: DailyPoint[], buckets: number): GrowthPoint[] {
   if (!points.length) return [];
   const size = Math.max(1, Math.ceil(points.length / buckets));
@@ -243,32 +128,25 @@ function chunkPoints(points: DailyPoint[], buckets: number): GrowthPoint[] {
     const last = slice[slice.length - 1]!;
     out.push({
       label: first.date === last.date ? dayLabel(first.date) : `${dayLabel(first.date)}–${dayLabel(last.date)}`,
-      users: slice.reduce((sum, p) => sum + p.users, 0),
-      gmv: slice.reduce((sum, p) => sum + p.gmv, 0),
+      users: slice.reduce((s, p) => s + p.users, 0),
+      gmv: slice.reduce((s, p) => s + p.gmv, 0),
+      tx: slice.reduce((s, p) => s + p.tx, 0),
     });
   }
   return out;
 }
 
-function buildDashboard(
-  period: Period,
-  overview: OverviewPayload,
-  summary: BillingSummaryPayload | null,
-  tenants: TenantApiRow[],
-  tickets: TicketApiRow[],
-  stats: TicketStatsPayload | null,
-): DashboardData {
-  const txByDate = new Map(overview.transactions.map((t) => [t.date, t.total]));
+function buildDashboard(period: Period, overview: OverviewPayload, summary: BillingSummaryPayload | null, tenants: TenantApiRow[], tickets: TicketApiRow[], stats: TicketStatsPayload | null): DashboardData {
+  const txByDate = new Map(overview.transactions.map((t) => [t.date, { total: t.total, tx: t.transactions }]));
   const daily: DailyPoint[] = overview.growth.map((g) => ({
     date: g.date,
     users: g.new_users,
-    gmv: txByDate.get(g.date) ?? 0,
+    gmv: txByDate.get(g.date)?.total ?? 0,
+    tx: txByDate.get(g.date)?.tx ?? 0,
   }));
-
-  const growth =
-    period === "7d"
-      ? daily.slice(-7).map((p) => ({ label: dayLabel(p.date), users: p.users, gmv: p.gmv }))
-      : chunkPoints(daily, period === "30d" ? 6 : 5);
+  const growth = period === "7d"
+    ? daily.slice(-7).map((p) => ({ label: dayLabel(p.date), users: p.users, gmv: p.gmv, tx: p.tx }))
+    : chunkPoints(daily, period === "30d" ? 6 : 5);
 
   const totals = overview.totals;
   return {
@@ -281,30 +159,89 @@ function buildDashboard(
       mrrDelta: `${formatNumber(summary?.activeSubscriptions ?? 0)} langganan aktif`,
       openTickets: stats?.status.open ?? tickets.length,
       openTicketsDelta: `${formatNumber(stats?.status.in_progress ?? 0)} sedang diproses`,
+      dau: totals.dau, mau: totals.mau,
+      gmv: totals.gmv, transactions: totals.transactions,
+      paidRevenue: summary?.paidRevenue ?? totals.paid_revenue ?? 0,
+      outstanding: summary?.outstanding ?? 0,
+      suspendedTenants: totals.suspended_tenants,
     },
     growth,
-    recentTenants: tenants.map((t) => ({
-      name: t.name,
-      owner: t.owner_name ?? "—",
-      plan: planName(t.plan_code, t.plan_name),
-      status: tenantStatus(t.status),
-      createdAt: t.created_at,
-    })),
-    openTickets: tickets.map((t) => ({
-      id: `TCK-${t.id.slice(0, 6).toUpperCase()}`,
-      tenant: t.tenant_name ?? "—",
-      topic: t.subject,
-      priority: ticketPriority(t.priority),
-      age: ticketAge(t.created_at),
-    })),
+    recentTenants: tenants.map((t) => ({ name: t.name, owner: t.owner_name ?? "—", plan: planName(t.plan_code, t.plan_name), status: tenantStatus(t.status), createdAt: t.created_at })),
+    openTickets: tickets.map((t) => ({ id: `TCK-${t.id.slice(0, 6).toUpperCase()}`, tenant: t.tenant_name ?? "—", topic: t.subject, priority: ticketPriority(t.priority), age: ticketAge(t.created_at) })),
+    topTenants: overview.topTenants ?? [],
   };
+}
+
+function RevenueChart({ points }: { points: GrowthPoint[] }) {
+  if (!points.length) {
+    return <p className="rounded-xl border border-dashed border-slate-200 px-4 py-8 text-center text-sm text-slate-500">Belum ada data pertumbuhan pada periode ini.</p>;
+  }
+  const w = 720;
+  const h = 260;
+  const pad = { t: 16, r: 16, b: 32, l: 52 };
+  const innerW = w - pad.l - pad.r;
+  const innerH = h - pad.t - pad.b;
+  const maxY = Math.max(...points.map((p) => p.gmv), 1);
+  const maxTx = Math.max(...points.map((p) => p.tx), 1);
+  const x = (i: number) => pad.l + (i * innerW) / Math.max(points.length - 1, 1);
+  const y = (v: number) => pad.t + innerH - (v / maxY) * innerH;
+  const yTx = (v: number) => pad.t + innerH - (v / maxTx) * innerH;
+  const line = points.map((p, i) => `${i === 0 ? "M" : "L"} ${x(i).toFixed(1)} ${y(p.gmv).toFixed(1)}`).join(" ");
+  const area = `${line} L ${x(points.length - 1).toFixed(1)} ${(pad.t + innerH).toFixed(1)} L ${x(0).toFixed(1)} ${(pad.t + innerH).toFixed(1)} Z`;
+  const txLine = points.map((p, i) => `${i === 0 ? "M" : "L"} ${x(i).toFixed(1)} ${yTx(p.tx).toFixed(1)}`).join(" ");
+  const ticks = [0, 0.25, 0.5, 0.75, 1].map((t) => Math.round(maxY * t));
+
+  return (
+    <div className="w-full overflow-x-auto">
+      <svg viewBox={`0 0 ${w} ${h}`} className="min-w-[560px] w-full">
+        {ticks.map((t) => {
+          const yy = y(t);
+          return (
+            <g key={t}>
+              <line x1={pad.l} x2={w - pad.r} y1={yy} y2={yy} stroke="#e2e8f0" strokeDasharray="4 4" />
+              <text x={pad.l - 8} y={yy + 4} textAnchor="end" fontSize="10" fill="#64748b">
+                {t >= 1000000 ? `${(t / 1000000).toFixed(1)}jt` : t >= 1000 ? `${(t / 1000).toFixed(0)}rb` : t}
+              </text>
+            </g>
+          );
+        })}
+        {points.map((p, i) => {
+          const barW = Math.max(10, (innerW / Math.max(points.length, 1)) * 0.35);
+          return (
+            <g key={`b-${p.label}-${i}`}>
+              <rect x={x(i) - barW / 2} y={y(p.gmv)} width={barW} height={Math.max(0, pad.t + innerH - y(p.gmv))} rx="4" fill="#bfdbfe" />
+            </g>
+          );
+        })}
+        <path d={area} fill="url(#gmvFill)" opacity="0.35" />
+        <path d={line} fill="none" stroke="#2563eb" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+        <path d={txLine} fill="none" stroke="#f59e0b" strokeWidth="2" strokeDasharray="5 4" strokeLinecap="round" />
+        {points.map((p, i) => (
+          <g key={`p-${p.label}-${i}`}>
+            <circle cx={x(i)} cy={y(p.gmv)} r="3" fill="#2563eb" />
+            <text x={x(i)} y={h - 8} textAnchor="middle" fontSize="10" fill="#64748b">{p.label}</text>
+          </g>
+        ))}
+        <defs>
+          <linearGradient id="gmvFill" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#3b82f6" />
+            <stop offset="100%" stopColor="#3b82f6" stopOpacity="0" />
+          </linearGradient>
+        </defs>
+      </svg>
+      <div className="mt-2 flex flex-wrap items-center gap-4 text-xs text-slate-500">
+        <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-blue-600" />GMV / Omzet (garis)</span>
+        <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-blue-200" />GMV (batang)</span>
+        <span className="inline-flex items-center gap-1.5"><span className="h-0.5 w-4 bg-amber-500 inline-block" />Jumlah transaksi (garis putus)</span>
+      </div>
+    </div>
+  );
 }
 
 export default function AdminHomePage() {
   const [period, setPeriod] = useState<Period>("7d");
-  const [data, setData] = useState<DashboardData>(DEMO["7d"]);
-  const [loading, setLoading] = useState(false);
-  const [source, setSource] = useState<"api" | "demo">("demo");
+  const [data, setData] = useState<DashboardData | null>(null);
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async (p: Period) => {
@@ -322,50 +259,35 @@ export default function AdminHomePage() {
         redirectToLogin();
         return;
       }
-      if (!overviewRes.ok) {
-        throw new Error(`Gagal memuat ringkasan platform (${overviewRes.status})`);
-      }
+      if (!overviewRes.ok) throw new Error(`Gagal memuat ringkasan platform (${overviewRes.status})`);
 
       const overview = (await overviewRes.json()) as { data?: OverviewPayload };
       if (!overview.data) throw new Error("Respons ringkasan platform tidak valid.");
 
-      const summary = billingRes.ok
-        ? ((await billingRes.json()) as { data?: BillingSummaryPayload }).data ?? null
-        : null;
-      const tenants = tenantsRes.ok
-        ? ((await tenantsRes.json()) as { data?: TenantApiRow[] }).data ?? []
-        : [];
-      const tickets = ticketsRes.ok
-        ? ((await ticketsRes.json()) as { data?: TicketApiRow[] }).data ?? []
-        : [];
-      const stats = statsRes.ok
-        ? ((await statsRes.json()) as { data?: TicketStatsPayload }).data ?? null
-        : null;
+      const summary = billingRes.ok ? ((await billingRes.json()) as { data?: BillingSummaryPayload }).data ?? null : null;
+      const tenants = tenantsRes.ok ? ((await tenantsRes.json()) as { data?: TenantApiRow[] }).data ?? [] : [];
+      const tickets = ticketsRes.ok ? ((await ticketsRes.json()) as { data?: TicketApiRow[] }).data ?? [] : [];
+      const stats = statsRes.ok ? ((await statsRes.json()) as { data?: TicketStatsPayload }).data ?? null : null;
 
       setData(buildDashboard(p, overview.data, summary, tenants, tickets, stats));
-      setSource("api");
     } catch (e) {
-      // Fallback demo agar halaman tetap berguna saat backend belum bisa dihubungi.
-      setData(DEMO[p]);
-      setSource("demo");
+      setData(null);
       setError(e instanceof Error ? e.message : "Gagal memuat data dashboard.");
     } finally {
       setLoading(false);
     }
   }, []);
 
-  useEffect(() => {
-    void load(period);
-  }, [period, load]);
+  useEffect(() => { void load(period); }, [period, load]);
 
-  const maxGmv = useMemo(() => Math.max(...data.growth.map((d) => d.gmv), 1), [data.growth]);
+  const dashboard = data ?? emptyDashboard();
 
   return (
     <div className="space-y-6">
       <PageHeader
         eyebrow="Overview platform"
-        title="Ringkasan admin"
-        description="Pantau pertumbuhan pengguna, tenant, pendapatan, dan tiket."
+        title="Dashboard"
+        description="Pantau pertumbuhan pengguna, tenant, omzet, langganan, dan tiket dalam satu tampilan."
         actions={
           <>
             <div className="inline-flex rounded-xl border border-slate-200 bg-white p-1">
@@ -374,9 +296,7 @@ export default function AdminHomePage() {
                   key={p}
                   type="button"
                   onClick={() => setPeriod(p)}
-                  className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
-                    period === p ? "bg-brand-600 text-white" : "text-slate-600 hover:bg-slate-50"
-                  }`}
+                  className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${period === p ? "bg-brand-600 text-white" : "text-slate-600 hover:bg-slate-50"}`}
                 >
                   {PERIOD_LABELS[p]}
                 </button>
@@ -390,94 +310,59 @@ export default function AdminHomePage() {
         }
       />
 
-      {source === "demo" ? (
-        <Banner tone="warning">
-          Data contoh karena backend belum bisa dihubungi{error ? ` (${error})` : "."}
-        </Banner>
-      ) : null}
+      {loading && !data ? <Banner tone="info">Memuat data platform…</Banner> : null}
+      {error ? <Banner tone="danger">Gagal memuat data platform: {error}</Banner> : null}
 
       <KpiGrid>
-        <KpiCard
-          label="Total user"
-          value={formatNumber(data.stats.totalUsers)}
-          hint={data.stats.totalUsersDelta}
-          icon={<Users className="h-5 w-5" />}
-        />
-        <KpiCard
-          label="Tenant aktif"
-          value={formatNumber(data.stats.activeTenants)}
-          hint={data.stats.activeTenantsDelta}
-          icon={<Building2 className="h-5 w-5" />}
-          tone="emerald"
-        />
-        <KpiCard
-          label="MRR"
-          value={formatCurrency(data.stats.mrr)}
-          hint={data.stats.mrrDelta}
-          icon={<CreditCard className="h-5 w-5" />}
-          tone="violet"
-        />
-        <KpiCard
-          label="Tiket terbuka"
-          value={formatNumber(data.stats.openTickets)}
-          hint={data.stats.openTicketsDelta}
-          icon={<MessageSquareWarning className="h-5 w-5" />}
-          tone="amber"
-        />
+        <KpiCard label="Total user" value={formatNumber(dashboard.stats.totalUsers)} hint={dashboard.stats.totalUsersDelta} icon={<Users className="h-5 w-5" />} />
+        <KpiCard label="Tenant aktif" value={formatNumber(dashboard.stats.activeTenants)} hint={dashboard.stats.activeTenantsDelta} icon={<Building2 className="h-5 w-5" />} tone="emerald" />
+        <KpiCard label="MRR" value={formatCurrency(dashboard.stats.mrr)} hint={dashboard.stats.mrrDelta} icon={<CreditCard className="h-5 w-5" />} tone="violet" />
+        <KpiCard label="Tiket terbuka" value={formatNumber(dashboard.stats.openTickets)} hint={dashboard.stats.openTicketsDelta} icon={<MessageSquareWarning className="h-5 w-5" />} tone="amber" />
+      </KpiGrid>
+
+      <KpiGrid>
+        <KpiCard label="DAU / MAU" value={`${formatNumber(dashboard.stats.dau)} / ${formatNumber(dashboard.stats.mau)}`} hint="Pengguna aktif harian / bulanan" icon={<Activity className="h-5 w-5" />} tone="sky" />
+        <KpiCard label="GMV (total omzet transaksi)" value={formatCurrency(dashboard.stats.gmv)} hint={`${formatNumber(dashboard.stats.transactions)} transaksi selesai`} icon={<ShoppingCart className="h-5 w-5" />} tone="emerald" />
+        <KpiCard label="Pendapatan langganan (paid)" value={formatCurrency(dashboard.stats.paidRevenue)} hint={dashboard.stats.outstanding > 0 ? `Outstanding ${formatCurrency(dashboard.stats.outstanding)}` : "Tidak ada outstanding"} icon={<DollarSign className="h-5 w-5" />} tone="violet" />
+        <KpiCard label="Tenant suspend" value={formatNumber(dashboard.stats.suspendedTenants)} hint="Perlu peninjauan" icon={<Building2 className="h-5 w-5" />} tone="rose" />
       </KpiGrid>
 
       <div className="grid gap-5 xl:grid-cols-3">
-        {/* Chart */}
         <Card className="xl:col-span-2">
           <CardHeader className="flex-row items-center justify-between space-y-0">
             <div>
-              <CardTitle>Pertumbuhan platform</CardTitle>
+              <CardTitle>Grafik omzet & transaksi</CardTitle>
+              <p className="mt-1 text-xs text-slate-500">Periode: {PERIOD_LABELS[period]}</p>
             </div>
             <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-600">
               <TrendingUp className="h-3.5 w-3.5" /> {PERIOD_LABELS[period]}
             </span>
           </CardHeader>
           <CardContent>
-            <div className="space-y-3">
-              {data.growth.map((point) => {
-                const pct = Math.round((point.gmv / maxGmv) * 100);
-                return (
-                  <div key={point.label} className="grid grid-cols-[52px_1fr_120px] items-center gap-3 text-sm">
-                    <span className="font-medium text-slate-600">{point.label}</span>
-                    <div className="h-2.5 overflow-hidden rounded-full bg-slate-100">
-                      <div className="h-full rounded-full bg-brand-500" style={{ width: `${pct}%` }} />
-                    </div>
-                    <div className="text-right">
-                      <span className="font-medium text-slate-900">{formatCurrency(point.gmv)}</span>
-                      <span className="ml-2 text-xs text-slate-400">+{point.users}</span>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
+            <RevenueChart points={dashboard.growth} />
           </CardContent>
         </Card>
 
-        {/* Attention summary */}
         <Card>
           <CardHeader>
             <CardTitle>Perlu perhatian</CardTitle>
           </CardHeader>
           <CardContent className="space-y-3">
-            <a
-              href="/tickets"
-              className="block rounded-xl border border-amber-200 bg-amber-50 p-4 transition hover:border-amber-300"
-            >
-              <p className="text-2xl font-bold text-amber-900">{formatNumber(data.stats.openTickets)}</p>
+            <Link href={"/tickets" as Route} className="block rounded-xl border border-amber-200 bg-amber-50 p-4 transition hover:border-amber-300">
+              <p className="text-2xl font-bold text-amber-900">{formatNumber(dashboard.stats.openTickets)}</p>
               <p className="mt-1 text-sm font-medium text-amber-900">Tiket terbuka</p>
               <p className="mt-0.5 text-xs text-amber-700">Lihat antrean tiket</p>
-            </a>
-            <div className="rounded-xl border border-brand-100 bg-brand-50/40 p-4">
-              <p className="text-lg font-bold text-brand-700">{formatCurrency(data.stats.mrr)}</p>
-              <p className="mt-1 text-xs text-slate-500">Pendapatan berulang (MRR)</p>
+            </Link>
+            <div className="rounded-xl border border-violet-200 bg-violet-50 p-4">
+              <p className="text-lg font-bold text-violet-900">{formatCurrency(dashboard.stats.mrr)}</p>
+              <p className="mt-1 text-xs text-violet-700">Pendapatan berulang (MRR)</p>
+            </div>
+            <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4">
+              <p className="text-lg font-bold text-emerald-900">{formatCurrency(dashboard.stats.gmv)}</p>
+              <p className="mt-1 text-xs text-emerald-700">Total GMV (transaksi selesai)</p>
             </div>
             <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
-              <p className="text-lg font-bold text-slate-900">{formatNumber(data.stats.activeTenants)}</p>
+              <p className="text-lg font-bold text-slate-900">{formatNumber(dashboard.stats.activeTenants)}</p>
               <p className="mt-1 text-xs text-slate-500">Tenant aktif</p>
             </div>
           </CardContent>
@@ -485,11 +370,10 @@ export default function AdminHomePage() {
       </div>
 
       <div className="grid gap-5 xl:grid-cols-2">
-        {/* Recent tenants */}
         <Card>
           <CardHeader className="flex-row items-center justify-between space-y-0">
             <CardTitle>Tenant terbaru</CardTitle>
-            <Badge tone="neutral">{formatNumber(data.recentTenants.length)}</Badge>
+            <Badge tone="neutral">{formatNumber(dashboard.recentTenants.length)}</Badge>
           </CardHeader>
           <CardContent className="p-0">
             <div className="overflow-x-auto">
@@ -503,14 +387,10 @@ export default function AdminHomePage() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {data.recentTenants.length === 0 ? (
-                    <tr>
-                      <td colSpan={4} className="px-5 py-6 text-center text-sm text-slate-500">
-                        Belum ada tenant terdaftar.
-                      </td>
-                    </tr>
+                  {dashboard.recentTenants.length === 0 ? (
+                    <tr><td colSpan={4} className="px-5 py-6 text-center text-sm text-slate-500">Belum ada tenant terdaftar.</td></tr>
                   ) : (
-                    data.recentTenants.map((t) => (
+                    dashboard.recentTenants.map((t) => (
                       <tr key={`${t.name}-${t.createdAt}`} className="hover:bg-slate-50/60">
                         <td className="px-5 py-3">
                           <p className="font-medium text-slate-900">{t.name}</p>
@@ -528,36 +408,83 @@ export default function AdminHomePage() {
           </CardContent>
         </Card>
 
-        {/* Open tickets */}
         <Card>
           <CardHeader className="flex-row items-center justify-between space-y-0">
-            <CardTitle>Tiket butuh respons</CardTitle>
-            <a href="/tickets" className="inline-flex items-center gap-1 text-xs font-medium text-brand-600 hover:text-brand-700">
+            <CardTitle>Tiket butuh respon</CardTitle>
+            <Link href={"/tickets" as Route} className="inline-flex h-8 items-center gap-1 rounded-lg px-2 text-xs font-medium text-slate-600 hover:bg-slate-100">
               Lihat semua <ArrowUpRight className="h-3.5 w-3.5" />
-            </a>
+            </Link>
           </CardHeader>
-          <CardContent className="space-y-3">
-            {data.openTickets.length === 0 ? (
-              <p className="rounded-xl border border-dashed border-slate-200 px-4 py-6 text-center text-sm text-slate-500">
-                Tidak ada tiket terbuka saat ini.
-              </p>
-            ) : (
-              data.openTickets.map((ticket) => (
-                <div key={ticket.id} className="flex items-start justify-between gap-3 rounded-xl border border-slate-200 p-3">
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2">
-                      <span className="text-xs font-semibold text-slate-500">{ticket.id}</span>
-                      {priorityBadge(ticket.priority)}
-                    </div>
-                    <p className="mt-1 truncate text-sm font-medium text-slate-900">{ticket.topic}</p>
-                    <p className="mt-0.5 text-xs text-slate-500">{ticket.tenant} · {ticket.age}</p>
-                  </div>
-                </div>
-              ))
-            )}
+          <CardContent className="p-0">
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[520px] text-sm">
+                <thead>
+                  <tr className="border-y border-slate-200 bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
+                    <th className="px-5 py-2.5 font-medium">Tiket</th>
+                    <th className="px-4 py-2.5 font-medium">Topik</th>
+                    <th className="px-4 py-2.5 font-medium">Prioritas</th>
+                    <th className="px-5 py-2.5 font-medium text-right">Umur</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {dashboard.openTickets.length === 0 ? (
+                    <tr><td colSpan={4} className="px-5 py-6 text-center text-sm text-slate-500">Tidak ada tiket terbuka.</td></tr>
+                  ) : (
+                    dashboard.openTickets.map((t) => (
+                      <tr key={t.id} className="hover:bg-slate-50/60">
+                        <td className="px-5 py-3">
+                          <p className="font-medium text-slate-900">{t.id}</p>
+                          <p className="text-xs text-slate-500">{t.tenant}</p>
+                        </td>
+                        <td className="px-4 py-3 text-slate-700">{t.topic}</td>
+                        <td className="px-4 py-3">{priorityBadge(t.priority)}</td>
+                        <td className="px-5 py-3 text-right text-slate-500">{t.age}</td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
           </CardContent>
         </Card>
       </div>
+
+      <Card>
+        <CardHeader className="flex-row items-center justify-between space-y-0">
+          <div>
+            <CardTitle>Top tenant berdasarkan GMV</CardTitle>
+            <p className="mt-1 text-xs text-slate-500">Tenant dengan omzet transaksi tertinggi.</p>
+          </div>
+        </CardHeader>
+        <CardContent className="p-0">
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[520px] text-sm">
+              <thead>
+                <tr className="border-y border-slate-200 bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
+                  <th className="px-5 py-2.5 font-medium">Tenant</th>
+                  <th className="px-4 py-2.5 font-medium">Status</th>
+                  <th className="px-4 py-2.5 font-medium">Transaksi</th>
+                  <th className="px-5 py-2.5 font-medium text-right">GMV</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {dashboard.topTenants.length === 0 ? (
+                  <tr><td colSpan={4} className="px-5 py-6 text-center text-sm text-slate-500">Belum ada data tenant.</td></tr>
+                ) : (
+                  dashboard.topTenants.map((t) => (
+                    <tr key={t.id} className="hover:bg-slate-50/60">
+                      <td className="px-5 py-3 font-medium text-slate-900">{t.name}</td>
+                      <td className="px-4 py-3">{statusBadge(tenantStatus(t.status))}</td>
+                      <td className="px-4 py-3 text-slate-700">{formatNumber(t.transactions)}</td>
+                      <td className="px-5 py-3 text-right font-semibold text-slate-900">{formatCurrency(t.gmv)}</td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        </CardContent>
+      </Card>
     </div>
   );
 }

@@ -89,5 +89,5 @@ lib/
 - `cacheComponents` aktif. Akses `cookies()` dan `fetch` dinamis berada di dalam `<Suspense>`.
 - Token tidak dikirim ke browser JS. Route handler Next.js menyimpan token di cookie `httpOnly`, `sameSite=lax`.
 - RBAC UI mengikuti pola `cashier_omzetly` (metadata role di `nav-config` + filtering nav). Otorisasi final tetap wajib ditegakkan di backend.
-- Beberapa modul admin (tickets/announcements/audit/settings) sudah UI-ready dan mencoba memanggil endpoint admin backend; bila endpoint belum tersedia, UI menampilkan fallback data demo/local dengan aman.
+- Semua modul admin (tickets/announcements/audit/settings/accounts/billing/roles) memuat data langsung dari API backend. Tidak ada fallback data demo/local di sisi klien.
 - Jalankan `npm run typecheck`, `npm run lint`, dan `npm run build` sebelum commit.

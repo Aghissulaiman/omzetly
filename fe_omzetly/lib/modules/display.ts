@@ -6,9 +6,8 @@ import {
   formatNumber,
 } from "@/lib/format";
 import type { ColumnFormat, FieldFormat } from "./types";
-import { relationOptions } from "./dummy-data";
 
-/** Shared helpers for the dummy module UI (no network, pure presentation). */
+/** Shared helpers for module presentation. */
 
 export type DisplayFormat = ColumnFormat | FieldFormat;
 
@@ -229,7 +228,7 @@ export type RelationMap = Record<string, RelationOptionLike[]>;
 export function relationOption(
   relationPath: string | undefined,
   value: unknown,
-  relations: RelationMap = relationOptions,
+  relations: RelationMap = {},
 ) {
   if (!relationPath) return undefined;
   const text = String(value ?? "");
@@ -239,7 +238,7 @@ export function relationOption(
 export function relationLabel(
   relationPath: string | undefined,
   value: unknown,
-  relations: RelationMap = relationOptions,
+  relations: RelationMap = {},
 ): string {
   const option = relationOption(relationPath, value, relations);
   if (option) return option.label;
@@ -249,7 +248,7 @@ export function relationLabel(
 export function relationHint(
   relationPath: string | undefined,
   value: unknown,
-  relations: RelationMap = relationOptions,
+  relations: RelationMap = {},
 ): string | undefined {
   return relationOption(relationPath, value, relations)?.hint;
 }

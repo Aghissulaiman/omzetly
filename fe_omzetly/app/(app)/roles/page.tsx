@@ -1,409 +1,276 @@
 "use client";
 
-import { useEffect, useMemo, useState, type FormEvent } from "react";
-import { Badge, Button, Card, CardContent, CardDescription, CardHeader, CardTitle, Input, Label } from "@/components/ui";
+import { useEffect, useState, type FormEvent } from "react";
+import { Button, Card, CardContent, CardDescription, CardHeader, CardTitle, Input, Label, Select } from "@/components/ui";
 import { redirectToLogin } from "@/lib/api/proxy";
+import { formatDateTime } from "@/lib/format";
 
-type PermissionOption = { resource: string; action: "read" | "write" | "delete"; key: string };
-type RoleRow = {
-  id: string;
-  key: string;
-  name: string;
-  description: string | null;
-  permissions: string[];
-  isSystem: boolean;
-  builtIn: boolean;
+type PlatformRole = "superadmin" | "admin" | "support" | "finance";
+
+type AdminRow = {
+  user_id: string;
+  email: string;
+  display_name: string | null;
+  status: string;
+  last_login_at: string | null;
+  created_at: string;
+  role: string;
+  admin_since: string;
 };
 
-type RolesPayload = { builtIn: RoleRow[]; custom: RoleRow[] };
+type RolesPayload = { admins: AdminRow[]; roles: PlatformRole[] };
 
-type FormState = { key: string; name: string; description: string; permissions: string[] };
+type CurrentAdmin = { id: string; platformRole?: string };
 
-const emptyForm: FormState = { key: "", name: "", description: "", permissions: [] };
+const ROLE_LABEL: Record<PlatformRole, string> = {
+  superadmin: "Superadmin",
+  admin: "Admin",
+  support: "Support",
+  finance: "Finance",
+};
 
-const ACTION_LABEL: Record<string, string> = { read: "Lihat", write: "Ubah", delete: "Hapus" };
+const ROLE_DESCRIPTION: Record<PlatformRole, string> = {
+  superadmin: "Akses penuh termasuk mengubah peran admin platform.",
+  admin: "Mengelola akun, tenant, tiket, dan pengumuman.",
+  support: "Menangani tiket dan melihat data akun.",
+  finance: "Mengelola billing, paket, dan invoice.",
+};
+
+function isPlatformRole(value: string): value is PlatformRole {
+  return value === "superadmin" || value === "admin" || value === "support" || value === "finance";
+}
 
 async function api<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(path, {
     ...init,
-    headers: {
-      "Content-Type": "application/json",
-      ...(init?.headers ?? {}),
-    },
+    headers: { "Content-Type": "application/json", ...(init?.headers ?? {}) },
     cache: "no-store",
   });
-  const payload = (await res.json().catch(() => null)) as
-    | { success?: boolean; data?: T; error?: { message?: string } }
-    | null;
   if (res.status === 401) {
     redirectToLogin();
     throw new Error("Sesi sudah berakhir. Silakan masuk kembali.");
   }
+  const payload = (await res.json().catch(() => null)) as {
+    success?: boolean;
+    data?: T;
+    error?: { message?: string };
+  } | null;
   if (!res.ok || !payload?.success) {
     throw new Error(payload?.error?.message ?? `Request gagal (${res.status})`);
   }
   return payload.data as T;
 }
 
-async function fetchRolesData(): Promise<{
-  rolesData: RolesPayload;
-  options: PermissionOption[];
-}> {
-  const [rolesData, permData] = await Promise.all([
-    api<RolesPayload>("/api/backend/roles"),
-    api<{ options: PermissionOption[] }>("/api/backend/roles/permissions/options"),
-  ]);
-  return { rolesData, options: permData.options ?? [] };
-}
-
-function groupByResource(options: PermissionOption[]) {
-  const map = new Map<string, PermissionOption[]>();
-  for (const opt of options) {
-    const list = map.get(opt.resource) ?? [];
-    list.push(opt);
-    map.set(opt.resource, list);
-  }
-  return [...map.entries()];
-}
-
 export default function RolesPage() {
-  const [roles, setRoles] = useState<RolesPayload | null>(null);
-  const [options, setOptions] = useState<PermissionOption[]>([]);
+  const [admins, setAdmins] = useState<AdminRow[]>([]);
+  const [roles, setRoles] = useState<PlatformRole[]>([]);
+  const [current, setCurrent] = useState<CurrentAdmin | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [form, setForm] = useState<FormState>(emptyForm);
-  const [editingId, setEditingId] = useState<string | null>(null);
+  const [email, setEmail] = useState("");
+  const [role, setRole] = useState<PlatformRole>("admin");
 
-  const grouped = useMemo(() => groupByResource(options), [options]);
+  const canManage = current?.platformRole === "superadmin";
 
   async function load() {
     setLoading(true);
     setError(null);
     try {
-      const { rolesData, options: nextOptions } = await fetchRolesData();
-      setRoles(rolesData);
-      setOptions(nextOptions);
+      const [payload, me] = await Promise.all([
+        api<RolesPayload>("/api/backend/platform/roles"),
+        api<{ admin: CurrentAdmin }>("/api/backend/platform"),
+      ]);
+      setAdmins(payload.admins);
+      setRoles(payload.roles);
+      setCurrent(me.admin);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Gagal memuat data role.");
+      setAdmins([]);
+      setRoles([]);
+      setError(e instanceof Error ? e.message : "Gagal memuat data peran admin.");
     } finally {
       setLoading(false);
     }
   }
 
   useEffect(() => {
-    let active = true;
-
-    fetchRolesData()
-      .then(({ rolesData, options: nextOptions }) => {
-        if (!active) return;
-        setRoles(rolesData);
-        setOptions(nextOptions);
-      })
-      .catch((e: unknown) => {
-        if (!active) return;
-        setError(e instanceof Error ? e.message : "Gagal memuat data role.");
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-
-    return () => {
-      active = false;
-    };
+    // Muat data awal dari backend.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    void load();
   }, []);
 
-  function togglePermission(key: string) {
-    setForm((cur) => ({
-      ...cur,
-      permissions: cur.permissions.includes(key)
-        ? cur.permissions.filter((p) => p !== key)
-        : [...cur.permissions, key],
-    }));
-  }
-
-  function toggleResource(resource: string, checked: boolean) {
-    const keys = options.filter((o) => o.resource === resource).map((o) => o.key);
-    setForm((cur) => {
-      const without = cur.permissions.filter((p) => !keys.includes(p));
-      return { ...cur, permissions: checked ? [...without, ...keys] : without };
-    });
-  }
-
-  function startEdit(role: RoleRow) {
-    setEditingId(role.id);
-    setForm({
-      key: role.key,
-      name: role.name,
-      description: role.description ?? "",
-      permissions: [...role.permissions],
-    });
-    setNotice(null);
-    setError(null);
-  }
-
-  function cancelEdit() {
-    setEditingId(null);
-    setForm(emptyForm);
-  }
-
-  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  async function updateRole(userId: string, nextRole: PlatformRole) {
     setSaving(true);
     setError(null);
     setNotice(null);
     try {
-      if (editingId) {
-        await api(`/api/backend/roles/${editingId}`, {
-          method: "PATCH",
-          body: JSON.stringify({
-            name: form.name,
-            description: form.description || null,
-            permissions: form.permissions,
-          }),
-        });
-        setNotice("Role berhasil diperbarui.");
-      } else {
-        await api("/api/backend/roles", {
-          method: "POST",
-          body: JSON.stringify({
-            key: form.key.trim().toLowerCase(),
-            name: form.name,
-            description: form.description || null,
-            permissions: form.permissions,
-          }),
-        });
-        setNotice("Role berhasil dibuat.");
-      }
-      setForm(emptyForm);
-      setEditingId(null);
-      await load();
+      await api(`/api/backend/platform/roles/${encodeURIComponent(userId)}`, {
+        method: "PATCH",
+        body: JSON.stringify({ role: nextRole }),
+      });
+      setAdmins((prev) => prev.map((row) => (row.user_id === userId ? { ...row, role: nextRole } : row)));
+      setNotice("Peran admin diperbarui.");
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Gagal menyimpan role.");
+      setError(e instanceof Error ? e.message : "Gagal mengubah peran admin.");
     } finally {
       setSaving(false);
     }
   }
 
-  async function handleDelete(role: RoleRow) {
-    if (!confirm(`Hapus role "${role.name}" (${role.key})?`)) return;
+  async function addAdmin(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!email.trim()) return;
+    setSaving(true);
     setError(null);
     setNotice(null);
     try {
-      await api(`/api/backend/roles/${role.id}`, { method: "DELETE" });
-      if (editingId === role.id) cancelEdit();
-      setNotice("Role dihapus.");
+      await api("/api/backend/platform/roles", {
+        method: "POST",
+        body: JSON.stringify({ email: email.trim(), role }),
+      });
+      setEmail("");
+      setNotice("Akses admin platform diberikan.");
       await load();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Gagal menghapus role.");
+      setError(e instanceof Error ? e.message : "Gagal memberikan akses admin.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function removeAdmin(row: AdminRow) {
+    if (!confirm(`Cabut akses admin platform untuk ${row.email}?`)) return;
+    setSaving(true);
+    setError(null);
+    setNotice(null);
+    try {
+      await api(`/api/backend/platform/roles/${encodeURIComponent(row.user_id)}`, { method: "DELETE" });
+      setAdmins((prev) => prev.filter((item) => item.user_id !== row.user_id));
+      setNotice("Akses admin platform dicabut.");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Gagal mencabut akses admin.");
+    } finally {
+      setSaving(false);
     }
   }
 
   return (
     <div className="space-y-6">
       <div>
-        <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-brand-600">Pengaturan</p>
-        <h1 className="mt-1 text-2xl font-bold tracking-tight text-slate-900">Izin Peran</h1>
+        <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-brand-600">Akun</p>
+        <h1 className="mt-1 text-2xl font-bold tracking-tight text-slate-900">Peran admin platform</h1>
         <p className="mt-2 max-w-2xl text-sm text-slate-600">
-          Buat role khusus untuk tenant Anda dan tentukan izin apa saja yang dimiliki role tersebut.
-          Role bawaan sistem tetap tersedia dan tidak bisa diubah.
+          Kelola akun yang memiliki akses ke console admin Omzetly beserta perannya.
         </p>
       </div>
 
+      {loading ? (
+        <div className="rounded-xl border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-800">Memuat peran admin…</div>
+      ) : null}
       {error ? (
         <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">{error}</div>
       ) : null}
       {notice ? (
         <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700">{notice}</div>
       ) : null}
+      {!loading && !canManage ? (
+        <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+          Anda dapat melihat daftar admin, tetapi hanya superadmin yang bisa mengubah peran.
+        </div>
+      ) : null}
 
-      <div className="grid gap-6 xl:grid-cols-[1.1fr_0.9fr]">
+      <div className="grid gap-6 xl:grid-cols-[0.85fr_1.15fr]">
         <Card>
           <CardHeader>
-            <CardTitle>{editingId ? "Edit role" : "Buat role baru"}</CardTitle>
-            <CardDescription>
-              {editingId
-                ? "Perbarui nama, deskripsi, atau izin role custom ini."
-                : "Key memakai huruf kecil/angka/underscore (contoh: kasir_senior)."}
-            </CardDescription>
+            <CardTitle>Beri akses admin</CardTitle>
+            <CardDescription>Tambahkan akun Omzetly yang sudah terdaftar sebagai admin platform.</CardDescription>
           </CardHeader>
           <CardContent>
-            <form onSubmit={handleSubmit} className="space-y-4">
-              <div className="grid gap-4 sm:grid-cols-2">
-                <div className="space-y-2">
-                  <Label htmlFor="role-key">Key role</Label>
-                  <Input
-                    id="role-key"
-                    value={form.key}
-                    onChange={(e) => setForm((c) => ({ ...c, key: e.target.value }))}
-                    placeholder="mis. kasir_senior"
-                    disabled={!!editingId}
-                    required
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="role-name">Nama tampilan</Label>
-                  <Input
-                    id="role-name"
-                    value={form.name}
-                    onChange={(e) => setForm((c) => ({ ...c, name: e.target.value }))}
-                    placeholder="mis. Kasir Senior"
-                    required
-                  />
-                </div>
+            <form onSubmit={addAdmin} className="space-y-4">
+              <div className="space-y-2">
+                <Label htmlFor="admin-email">Email akun</Label>
+                <Input
+                  id="admin-email"
+                  type="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="nama@omzetly.id"
+                  disabled={!canManage}
+                  required
+                />
+                <p className="text-xs text-slate-500">Akun harus sudah ada di tabel pengguna. Superadmin tidak bisa membuat akun baru dari sini.</p>
               </div>
               <div className="space-y-2">
-                <Label htmlFor="role-desc">Deskripsi (opsional)</Label>
-                <Input
-                  id="role-desc"
-                  value={form.description}
-                  onChange={(e) => setForm((c) => ({ ...c, description: e.target.value }))}
-                  placeholder="Deskripsi singkat"
-                />
+                <Label htmlFor="admin-role">Peran</Label>
+                <Select
+                  id="admin-role"
+                  value={role}
+                  onChange={(e) => setRole(e.target.value as PlatformRole)}
+                  disabled={!canManage}
+                >
+                  {(roles.length ? roles : (Object.keys(ROLE_LABEL) as PlatformRole[])).map((value) => (
+                    <option key={value} value={value}>{ROLE_LABEL[value]}</option>
+                  ))}
+                </Select>
+                <p className="text-xs text-slate-500">{ROLE_DESCRIPTION[role]}</p>
               </div>
-
-              <div className="space-y-3">
-                <div className="flex items-center justify-between gap-3">
-                  <Label>Izin akses</Label>
-                  <span className="text-xs text-slate-500">{form.permissions.length} izin dipilih</span>
-                </div>
-                <div className="max-h-[420px] overflow-auto rounded-xl border border-slate-200">
-                  <table className="min-w-full text-sm">
-                    <thead className="sticky top-0 bg-slate-50 text-left text-xs text-slate-500">
-                      <tr>
-                        <th className="px-3 py-2 font-medium">Resource</th>
-                        <th className="px-3 py-2 font-medium">Lihat</th>
-                        <th className="px-3 py-2 font-medium">Ubah</th>
-                        <th className="px-3 py-2 font-medium">Hapus</th>
-                        <th className="px-3 py-2 font-medium">Semua</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100 bg-white">
-                      {grouped.map(([resource, items]) => {
-                        const keys = items.map((i) => i.key);
-                        const allChecked = keys.every((k) => form.permissions.includes(k));
-                        return (
-                          <tr key={resource}>
-                            <td className="px-3 py-2 font-medium text-slate-700">{resource}</td>
-                            {(["read", "write", "delete"] as const).map((action) => {
-                              const opt = items.find((i) => i.action === action);
-                              if (!opt) return <td key={action} className="px-3 py-2 text-slate-300">-</td>;
-                              return (
-                                <td key={action} className="px-3 py-2">
-                                  <label className="inline-flex items-center gap-2 text-xs text-slate-600">
-                                    <input
-                                      type="checkbox"
-                                      className="h-4 w-4 rounded border-slate-300"
-                                      checked={form.permissions.includes(opt.key)}
-                                      onChange={() => togglePermission(opt.key)}
-                                    />
-                                    <span className="sr-only">{ACTION_LABEL[action]}</span>
-                                  </label>
-                                </td>
-                              );
-                            })}
-                            <td className="px-3 py-2">
-                              <label className="inline-flex items-center gap-2 text-xs text-slate-600">
-                                <input
-                                  type="checkbox"
-                                  className="h-4 w-4 rounded border-slate-300"
-                                  checked={allChecked}
-                                  onChange={(e) => toggleResource(resource, e.target.checked)}
-                                />
-                                <span className="sr-only">Semua {resource}</span>
-                              </label>
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-3">
-                <Button type="submit" disabled={saving}>
-                  {saving ? "Menyimpan..." : editingId ? "Simpan perubahan" : "Buat role"}
-                </Button>
-                {editingId ? (
-                  <Button type="button" variant="ghost" onClick={cancelEdit} disabled={saving}>
-                    Batal
-                  </Button>
-                ) : null}
-              </div>
+              <Button type="submit" disabled={!canManage || saving || !email.trim()}>
+                {saving ? "Menyimpan..." : "Beri akses admin"}
+              </Button>
             </form>
           </CardContent>
         </Card>
 
-        <div className="space-y-6">
-          <Card>
-            <CardHeader>
-              <CardTitle>Role custom</CardTitle>
-              <CardDescription>Role yang dibuat untuk tenant ini.</CardDescription>
-            </CardHeader>
-            <CardContent>
-              {loading ? (
-                <p className="text-sm text-slate-500">Memuat...</p>
-              ) : !roles?.custom.length ? (
-                <p className="text-sm text-slate-500">Belum ada role custom.</p>
-              ) : (
-                <div className="space-y-3">
-                  {roles.custom.map((role) => (
-                    <div key={role.id} className="rounded-xl border border-slate-200 p-4">
-                      <div className="flex items-start justify-between gap-3">
+        <Card>
+          <CardHeader>
+            <CardTitle>Admin platform</CardTitle>
+            <CardDescription>{admins.length} akun memiliki akses console admin.</CardDescription>
+          </CardHeader>
+          <CardContent>
+            {admins.length === 0 ? (
+              <div className="rounded-xl border border-dashed border-slate-300 px-4 py-8 text-center text-sm text-slate-500">
+                Belum ada akun admin platform yang tercatat.
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {admins.map((row) => {
+                  const currentRole: PlatformRole = isPlatformRole(row.role) ? row.role : "admin";
+                  return (
+                    <div key={row.user_id} className="rounded-xl border border-slate-200 p-4">
+                      <div className="flex flex-wrap items-start justify-between gap-3">
                         <div className="min-w-0">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <p className="font-semibold text-slate-900">{role.name}</p>
-                            <Badge tone="neutral">{role.key}</Badge>
-                          </div>
-                          {role.description ? (
-                            <p className="mt-1 text-sm text-slate-600">{role.description}</p>
-                          ) : null}
-                          <p className="mt-2 text-xs text-slate-500">{role.permissions.length} izin</p>
+                          <p className="font-semibold text-slate-900">{row.display_name || row.email}</p>
+                          <p className="text-sm text-slate-500">{row.email}</p>
+                          <p className="mt-1 text-xs text-slate-500">
+                            Admin sejak {formatDateTime(row.admin_since)} · Terakhir login{" "}
+                            {row.last_login_at ? formatDateTime(row.last_login_at) : "belum pernah"}
+                          </p>
                         </div>
                         <div className="flex shrink-0 items-center gap-2">
-                          <Button type="button" variant="secondary" size="sm" onClick={() => startEdit(role)}>
-                            Edit
-                          </Button>
-                          <Button type="button" variant="ghost" size="sm" onClick={() => void handleDelete(role)}>
-                            Hapus
+                          <Select
+                            value={currentRole}
+                            onChange={(e) => void updateRole(row.user_id, e.target.value as PlatformRole)}
+                            disabled={!canManage || saving}
+                            aria-label={`Peran ${row.email}`}
+                          >
+                            {(roles.length ? roles : (Object.keys(ROLE_LABEL) as PlatformRole[])).map((value) => (
+                              <option key={value} value={value}>{ROLE_LABEL[value]}</option>
+                            ))}
+                          </Select>
+                          <Button type="button" variant="ghost" size="sm" disabled={!canManage || saving} onClick={() => void removeAdmin(row)}>
+                            Cabut
                           </Button>
                         </div>
                       </div>
+                      <p className="mt-2 text-xs text-slate-500">{ROLE_DESCRIPTION[currentRole]}</p>
                     </div>
-                  ))}
-                </div>
-              )}
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader>
-              <CardTitle>Role bawaan</CardTitle>
-              <CardDescription>Role sistem (read-only) sebagai referensi.</CardDescription>
-            </CardHeader>
-            <CardContent>
-              {loading ? (
-                <p className="text-sm text-slate-500">Memuat...</p>
-              ) : (
-                <div className="space-y-3">
-                  {(roles?.builtIn ?? []).map((role) => (
-                    <div key={role.key} className="rounded-xl border border-slate-200 bg-slate-50/60 p-4">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <p className="font-semibold text-slate-900">{role.name}</p>
-                        <Badge tone="info">sistem</Badge>
-                      </div>
-                      <p className="mt-2 text-xs text-slate-500">
-                        {role.permissions.includes("*:*") ? "Akses penuh" : `${role.permissions.length} izin`}
-                      </p>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </CardContent>
-          </Card>
-        </div>
+                  );
+                })}
+              </div>
+            )}
+          </CardContent>
+        </Card>
       </div>
     </div>
   );

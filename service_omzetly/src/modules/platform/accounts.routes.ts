@@ -262,6 +262,8 @@ accountsRouter.get(
          t.id, t.name, t.legal_name, t.business_type, t.status, t.created_at,
          (SELECT count(*)::int FROM ${table('tenant_memberships')} m
           WHERE m.tenant_id = t.id AND m.status = 'active') AS member_count,
+         (SELECT count(*)::int FROM ${table('branches')} b
+          WHERE b.tenant_id = t.id) AS branch_count,
          o.email AS owner_email, o.display_name AS owner_name,
          (SELECT p.code FROM ${table('subscriptions')} s
           JOIN ${table('plans')} p ON p.id = s.plan_id

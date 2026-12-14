@@ -24,15 +24,13 @@ import { Banner, KpiCard, KpiGrid, PageHeader } from "@/components/layout/page-p
 import { formatDateTime } from "@/lib/format";
 import { redirectToLogin } from "@/lib/api/proxy";
 
-type TicketStatus = "open" | "in_progress" | "waiting_customer" | "resolved" | "closed";
+type TicketStatus = "open" | "in_progress" | "resolved" | "closed";
 type TicketPriority = "low" | "medium" | "high" | "urgent";
-type MessageKind = "reply" | "internal_note";
 
 type TicketMessage = {
   id: string;
   author: string;
   role: "admin" | "customer" | "system";
-  kind: MessageKind;
   body: string;
   createdAt: string;
 };
@@ -46,11 +44,14 @@ type TicketItem = {
   requesterEmail: string;
   status: TicketStatus;
   priority: TicketPriority;
+  assigneeId: string | null;
   assignee: string | null;
   createdAt: string;
   updatedAt: string;
   messages: TicketMessage[];
 };
+
+type AdminOption = { id: string; name: string; email: string };
 
 type ApiTicketRow = {
   id: string;
@@ -62,6 +63,7 @@ type ApiTicketRow = {
   tenant_name: string | null;
   user_name: string | null;
   user_email: string | null;
+  assigned_admin_id: string | null;
   assigned_name: string | null;
 };
 
@@ -73,84 +75,16 @@ type ApiTicketMessage = {
   author_name: string | null;
 };
 
-const ADMIN_OPTIONS = ["Belum ditugaskan", "Admin Utama", "Admin Support", "Admin Finance"];
-
-const SEED: TicketItem[] = [
-  {
-    id: "t-1042",
-    number: "TCK-1042",
-    subject: "Pembayaran paket Pro gagal diverifikasi",
-    tenantName: "Kopi Senja",
-    requesterName: "Rani Putri",
-    requesterEmail: "rani@kopisenja.id",
-    status: "open",
-    priority: "high",
-    assignee: null,
-    createdAt: "2026-05-18T09:10:00+07:00",
-    updatedAt: "2026-05-18T09:10:00+07:00",
-    messages: [
-      { id: "m1", author: "Rani Putri", role: "customer", kind: "reply", body: "Saya sudah transfer untuk paket Pro tapi status masih pending.", createdAt: "2026-05-18T09:10:00+07:00" },
-    ],
-  },
-  {
-    id: "t-1041",
-    number: "TCK-1041",
-    subject: "Tidak bisa undang anggota tim",
-    tenantName: "Laundry Cepat",
-    requesterName: "Dimas Arya",
-    requesterEmail: "dimas@laundrycepat.id",
-    status: "in_progress",
-    priority: "medium",
-    assignee: "Admin Support",
-    createdAt: "2026-05-18T08:40:00+07:00",
-    updatedAt: "2026-05-18T10:05:00+07:00",
-    messages: [
-      { id: "m2", author: "Dimas Arya", role: "customer", kind: "reply", body: "Tombol undang anggota tidak merespons.", createdAt: "2026-05-18T08:40:00+07:00" },
-      { id: "m3", author: "Admin Support", role: "admin", kind: "internal_note", body: "Cek log permission tenant_members.write.", createdAt: "2026-05-18T09:15:00+07:00" },
-      { id: "m4", author: "Admin Support", role: "admin", kind: "reply", body: "Halo Kak Dimas, kami sedang mengecek kendala ini ya.", createdAt: "2026-05-18T10:05:00+07:00" },
-    ],
-  },
-  {
-    id: "t-1039",
-    number: "TCK-1039",
-    subject: "Laporan harian tidak muncul",
-    tenantName: "Toko Berkah",
-    requesterName: "Ahmad Fauzi",
-    requesterEmail: "ahmad@tokoberkah.id",
-    status: "waiting_customer",
-    priority: "urgent",
-    assignee: "Admin Utama",
-    createdAt: "2026-05-17T14:20:00+07:00",
-    updatedAt: "2026-05-17T16:30:00+07:00",
-    messages: [
-      { id: "m5", author: "Ahmad Fauzi", role: "customer", kind: "reply", body: "Laporan kemarin kosong padahal ada transaksi.", createdAt: "2026-05-17T14:20:00+07:00" },
-      { id: "m6", author: "Admin Utama", role: "admin", kind: "reply", body: "Bisa kirim contoh nomor transaksi yang tidak muncul?", createdAt: "2026-05-17T16:30:00+07:00" },
-    ],
-  },
-  {
-    id: "t-1035",
-    number: "TCK-1035",
-    subject: "Permintaan ubah email owner",
-    tenantName: "Snack Corner",
-    requesterName: "Nadia Lestari",
-    requesterEmail: "nadia@snackcorner.id",
-    status: "resolved",
-    priority: "low",
-    assignee: "Admin Support",
-    createdAt: "2026-05-16T11:00:00+07:00",
-    updatedAt: "2026-05-16T13:00:00+07:00",
-    messages: [
-      { id: "m7", author: "Nadia Lestari", role: "customer", kind: "reply", body: "Mohon bantu ubah email owner akun kami.", createdAt: "2026-05-16T11:00:00+07:00" },
-      { id: "m8", author: "Admin Support", role: "admin", kind: "reply", body: "Email owner sudah diperbarui. Silakan login dengan email baru.", createdAt: "2026-05-16T13:00:00+07:00" },
-    ],
-  },
-];
+type ApiPlatformAdmin = {
+  user_id: string;
+  email: string;
+  display_name: string | null;
+};
 
 function statusLabel(s: TicketStatus) {
   const map: Record<TicketStatus, string> = {
     open: "Open",
     in_progress: "Diproses",
-    waiting_customer: "Menunggu customer",
     resolved: "Selesai",
     closed: "Ditutup",
   };
@@ -159,7 +93,6 @@ function statusLabel(s: TicketStatus) {
 function statusTone(s: TicketStatus) {
   if (s === "open") return "warning" as const;
   if (s === "in_progress") return "info" as const;
-  if (s === "waiting_customer") return "neutral" as const;
   if (s === "resolved") return "success" as const;
   return "neutral" as const;
 }
@@ -175,7 +108,7 @@ function priorityTone(p: TicketPriority) {
 }
 
 function mapStatus(status: string): TicketStatus {
-  if (status === "in_progress" || status === "waiting_customer" || status === "resolved" || status === "closed") return status;
+  if (status === "in_progress" || status === "resolved" || status === "closed") return status;
   return "open";
 }
 
@@ -190,7 +123,6 @@ function mapMessage(row: ApiTicketMessage): TicketMessage {
     id: row.id,
     author: row.author_name || (role === "admin" ? "Admin" : role === "system" ? "Sistem" : "Customer"),
     role,
-    kind: "reply",
     body: row.body,
     createdAt: row.created_at,
   };
@@ -206,6 +138,7 @@ function mapTicket(row: ApiTicketRow): TicketItem {
     requesterEmail: row.user_email ?? "—",
     status: mapStatus(row.status),
     priority: mapPriority(row.priority),
+    assigneeId: row.assigned_admin_id,
     assignee: row.assigned_name ?? null,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
@@ -213,78 +146,85 @@ function mapTicket(row: ApiTicketRow): TicketItem {
   };
 }
 
-async function tryFetchTickets(): Promise<TicketItem[] | null> {
-  try {
-    const res = await fetch("/api/backend/platform/tickets?limit=100", { cache: "no-store", credentials: "include" });
-    if (!res.ok) return null;
-    const payload = (await res.json()) as { data?: ApiTicketRow[] };
-    return Array.isArray(payload.data) ? payload.data.map(mapTicket) : null;
-  } catch {
-    return null;
-  }
+async function fetchTickets(): Promise<TicketItem[]> {
+  const res = await fetch("/api/backend/platform/tickets?limit=100", { cache: "no-store", credentials: "include" });
+  if (res.status === 401) { redirectToLogin(); throw new Error("Sesi berakhir."); }
+  const payload = (await res.json().catch(() => null)) as { data?: ApiTicketRow[]; error?: { message?: string } } | null;
+  if (!res.ok) throw new Error(payload?.error?.message ?? `Gagal memuat tiket (${res.status})`);
+  return Array.isArray(payload?.data) ? payload.data.map(mapTicket) : [];
 }
 
-async function fetchTicketMessages(id: string): Promise<TicketMessage[] | null> {
-  try {
-    const res = await fetch(`/api/backend/platform/tickets/${encodeURIComponent(id)}`, { cache: "no-store", credentials: "include" });
-    if (!res.ok) return null;
-    const payload = (await res.json()) as { data?: { messages?: ApiTicketMessage[] } };
-    return Array.isArray(payload.data?.messages) ? payload.data.messages.map(mapMessage) : null;
-  } catch {
-    return null;
-  }
+async function fetchAdmins(): Promise<AdminOption[]> {
+  const res = await fetch("/api/backend/platform/roles", { cache: "no-store", credentials: "include" });
+  if (res.status === 401) { redirectToLogin(); throw new Error("Sesi berakhir."); }
+  const payload = (await res.json().catch(() => null)) as { data?: { admins?: ApiPlatformAdmin[] }; error?: { message?: string } } | null;
+  if (!res.ok) throw new Error(payload?.error?.message ?? `Gagal memuat admin (${res.status})`);
+  return (payload?.data?.admins ?? []).map((row) => ({
+    id: row.user_id,
+    name: row.display_name || row.email,
+    email: row.email,
+  }));
 }
 
-async function resolveAssigneeId(name: string | null): Promise<string | null> {
-  if (!name || name === "Belum ditugaskan") return null;
-  try {
-    const res = await fetch(`/api/backend/platform/accounts/users?search=${encodeURIComponent(name)}&limit=10`, {
-      cache: "no-store",
-      credentials: "include",
-    });
-    if (!res.ok) return null;
-    const payload = (await res.json()) as { data?: Array<{ id: string; display_name: string | null }> };
-    const match = (payload.data ?? []).find((u) => (u.display_name ?? "").toLowerCase() === name.toLowerCase());
-    return match?.id ?? null;
-  } catch {
-    return null;
-  }
+async function fetchTicketMessages(id: string): Promise<TicketMessage[]> {
+  const res = await fetch(`/api/backend/platform/tickets/${encodeURIComponent(id)}`, { cache: "no-store", credentials: "include" });
+  if (res.status === 401) { redirectToLogin(); throw new Error("Sesi berakhir."); }
+  const payload = (await res.json().catch(() => null)) as { data?: { messages?: ApiTicketMessage[] }; error?: { message?: string } } | null;
+  if (!res.ok) throw new Error(payload?.error?.message ?? `Gagal memuat percakapan (${res.status})`);
+  return Array.isArray(payload?.data?.messages) ? payload.data.messages.map(mapMessage) : [];
 }
 
 export default function TicketsPage() {
-  const [tickets, setTickets] = useState<TicketItem[]>(SEED);
-  const [source, setSource] = useState<"demo" | "api">("demo");
+  const [tickets, setTickets] = useState<TicketItem[]>([]);
+  const [adminOptions, setAdminOptions] = useState<AdminOption[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState<"all" | TicketStatus>("all");
   const [priority, setPriority] = useState<"all" | TicketPriority>("all");
-  const [selectedId, setSelectedId] = useState<string>(SEED[0].id);
+  const [selectedId, setSelectedId] = useState<string>("");
   const [reply, setReply] = useState("");
-  const [replyKind, setReplyKind] = useState<MessageKind>("reply");
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
 
+  const load = async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const [ticketList, admins] = await Promise.all([fetchTickets(), fetchAdmins()]);
+      setTickets(ticketList);
+      setAdminOptions(admins);
+      setSelectedId((current) => current || ticketList[0]?.id || "");
+    } catch (e) {
+      setTickets([]);
+      setAdminOptions([]);
+      setSelectedId("");
+      setError(e instanceof Error ? e.message : "Gagal memuat tiket.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
   useEffect(() => {
-    let active = true;
-    void (async () => {
-      const data = await tryFetchTickets();
-      if (!active || !data) return;
-      setTickets(data);
-      if (data.length) setSelectedId(data[0].id);
-      setSource("api");
-    })();
-    return () => { active = false; };
+    // Muat data awal dari backend.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    void load();
   }, []);
 
   useEffect(() => {
-    if (source !== "api" || !selectedId) return;
+    if (!selectedId) return;
     let active = true;
     void (async () => {
-      const messages = await fetchTicketMessages(selectedId);
-      if (!active || !messages) return;
-      setTickets((prev) => prev.map((t) => (t.id === selectedId ? { ...t, messages } : t)));
+      try {
+        const messages = await fetchTicketMessages(selectedId);
+        if (!active) return;
+        setTickets((prev) => prev.map((t) => (t.id === selectedId ? { ...t, messages } : t)));
+      } catch (e) {
+        if (active) setError(e instanceof Error ? e.message : "Gagal memuat percakapan tiket.");
+      }
     })();
     return () => { active = false; };
-  }, [selectedId, source]);
+  }, [selectedId]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -299,80 +239,59 @@ export default function TicketsPage() {
   const selected = tickets.find((t) => t.id === selectedId) ?? filtered[0] ?? null;
 
   function patchTicket(id: string, patch: Partial<TicketItem>) {
-    setTickets((prev) => prev.map((t) => (t.id === id ? { ...t, ...patch, updatedAt: new Date().toISOString() } : t)));
+    setTickets((prev) => prev.map((t) => (t.id === id ? { ...t, ...patch } : t)));
   }
 
-  async function assignTicket(assignee: string) {
+  async function assignTicket(assigneeId: string) {
     if (!selected) return;
-    const value = assignee === "Belum ditugaskan" ? null : assignee;
+    const value = assigneeId === "unassigned" ? null : assigneeId;
+    const admin = value ? adminOptions.find((option) => option.id === value) : null;
     setNotice(null);
-    const adminId = await resolveAssigneeId(value);
-    if (value && !adminId) {
-      setNotice(`Admin "${value}" tidak ditemukan di daftar akun platform.`);
-      return;
-    }
-    patchTicket(selected.id, { assignee: value });
+    setError(null);
     try {
       const res = await fetch(`/api/backend/platform/tickets/${encodeURIComponent(selected.id)}`, {
         method: "PATCH",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ assignedAdminId: adminId }),
+        body: JSON.stringify({ assignedAdminId: value }),
       });
       if (res.status === 401) { redirectToLogin(); return; }
       const payload = (await res.json().catch(() => null)) as { error?: { message?: string } } | null;
       if (!res.ok) throw new Error(payload?.error?.message ?? `Gagal menugaskan (${res.status})`);
-      setNotice(`Tiket ${selected.number} ditugaskan ke ${value ?? "belum ditugaskan"}.`);
+      patchTicket(selected.id, { assigneeId: value, assignee: admin?.name ?? null });
+      setNotice(`Tiket ${selected.number} ditugaskan ke ${admin?.name ?? "belum ditugaskan"}.`);
     } catch (e) {
-      setNotice(e instanceof Error ? e.message : "Gagal menugaskan tiket.");
+      setError(e instanceof Error ? e.message : "Gagal menugaskan tiket.");
     }
   }
 
   async function changeStatus(next: TicketStatus) {
     if (!selected) return;
-    patchTicket(selected.id, { status: next });
-    const backendStatus = next === "waiting_customer" ? "in_progress" : next;
+    setNotice(null);
+    setError(null);
     try {
       const res = await fetch(`/api/backend/platform/tickets/${encodeURIComponent(selected.id)}`, {
         method: "PATCH",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ status: backendStatus }),
+        body: JSON.stringify({ status: next }),
       });
       if (res.status === 401) { redirectToLogin(); return; }
       const payload = (await res.json().catch(() => null)) as { error?: { message?: string } } | null;
       if (!res.ok) throw new Error(payload?.error?.message ?? `Gagal mengubah status (${res.status})`);
-      setNotice(
-        next === "waiting_customer"
-          ? "Backend belum punya status menunggu customer; tiket disimpan sebagai Diproses."
-          : `Status tiket diubah ke ${statusLabel(next)}.`,
-      );
+      patchTicket(selected.id, { status: next });
+      setNotice(`Status tiket diubah ke ${statusLabel(next)}.`);
     } catch (e) {
-      setNotice(e instanceof Error ? e.message : "Gagal mengubah status tiket.");
+      setError(e instanceof Error ? e.message : "Gagal mengubah status tiket.");
     }
   }
 
   async function sendReply() {
     if (!selected || !reply.trim()) return;
     setBusy(true);
+    setNotice(null);
+    setError(null);
     const body = reply.trim();
-    const msg: TicketMessage = {
-      id: `local-${Date.now()}`,
-      author: "Admin",
-      role: "admin",
-      kind: replyKind,
-      body,
-      createdAt: new Date().toISOString(),
-    };
-    setTickets((prev) => prev.map((t) => t.id === selected.id ? { ...t, messages: [...t.messages, msg], updatedAt: msg.createdAt } : t));
-    setReply("");
-
-    if (replyKind === "internal_note") {
-      setNotice("Catatan internal belum didukung endpoint backend; hanya tersimpan di sesi ini.");
-      setBusy(false);
-      return;
-    }
-
     try {
       const res = await fetch(`/api/backend/platform/tickets/${encodeURIComponent(selected.id)}/replies`, {
         method: "POST",
@@ -383,9 +302,12 @@ export default function TicketsPage() {
       if (res.status === 401) { redirectToLogin(); return; }
       const payload = (await res.json().catch(() => null)) as { error?: { message?: string } } | null;
       if (!res.ok) throw new Error(payload?.error?.message ?? `Gagal mengirim balasan (${res.status})`);
+      setReply("");
+      const messages = await fetchTicketMessages(selected.id);
+      patchTicket(selected.id, { messages, updatedAt: new Date().toISOString() });
       setNotice("Balasan terkirim.");
     } catch (e) {
-      setNotice(e instanceof Error ? e.message : "Gagal mengirim balasan.");
+      setError(e instanceof Error ? e.message : "Gagal mengirim balasan.");
     } finally {
       setBusy(false);
     }
@@ -394,7 +316,7 @@ export default function TicketsPage() {
   const counts = {
     total: tickets.length,
     open: tickets.filter((t) => t.status === "open").length,
-    progress: tickets.filter((t) => t.status === "in_progress" || t.status === "waiting_customer").length,
+    progress: tickets.filter((t) => t.status === "in_progress").length,
     urgent: tickets.filter((t) => t.priority === "urgent" && t.status !== "resolved" && t.status !== "closed").length,
   };
 
@@ -403,14 +325,11 @@ export default function TicketsPage() {
       <PageHeader
         eyebrow="Layanan & keluhan"
         title="Tiket support"
-        description="Filter tiket, tugaskan admin, dan kelola balasan atau catatan internal."
+        description="Filter tiket, tugaskan admin, dan kelola balasan ke customer."
       />
 
-      {source === "demo" ? (
-        <Banner tone="warning">
-          Data contoh karena backend belum bisa dihubungi. Aksi tulis tetap dicoba ke backend.
-        </Banner>
-      ) : null}
+      {loading ? <Banner tone="info">Memuat tiket…</Banner> : null}
+      {error ? <Banner tone="danger">{error}</Banner> : null}
       {notice ? <Banner tone="success">{notice}</Banner> : null}
 
       <KpiGrid>
@@ -436,7 +355,6 @@ export default function TicketsPage() {
                 <option value="all">Semua status</option>
                 <option value="open">Open</option>
                 <option value="in_progress">Diproses</option>
-                <option value="waiting_customer">Menunggu customer</option>
                 <option value="resolved">Selesai</option>
                 <option value="closed">Ditutup</option>
               </Select>
@@ -497,8 +415,14 @@ export default function TicketsPage() {
                   <div className="mt-4 grid gap-3 sm:grid-cols-2">
                     <label className="block">
                       <span className="mb-1 block text-xs font-medium text-slate-600">Assign admin</span>
-                      <Select value={selected.assignee ?? "Belum ditugaskan"} onChange={(e) => void assignTicket(e.target.value)} aria-label="Assign admin">
-                        {ADMIN_OPTIONS.map((name) => <option key={name} value={name}>{name}</option>)}
+                      <Select value={selected.assigneeId ?? "unassigned"} onChange={(e) => void assignTicket(e.target.value)} aria-label="Assign admin">
+                        <option value="unassigned">Belum ditugaskan</option>
+                        {selected.assigneeId && !adminOptions.some((option) => option.id === selected.assigneeId) ? (
+                          <option value={selected.assigneeId}>{selected.assignee ?? "Admin"}</option>
+                        ) : null}
+                        {adminOptions.map((admin) => (
+                          <option key={admin.id} value={admin.id}>{admin.name}</option>
+                        ))}
                       </Select>
                     </label>
                     <label className="block">
@@ -506,7 +430,6 @@ export default function TicketsPage() {
                       <Select value={selected.status} onChange={(e) => void changeStatus(e.target.value as TicketStatus)} aria-label="Ubah status tiket">
                         <option value="open">Open</option>
                         <option value="in_progress">Diproses</option>
-                        <option value="waiting_customer">Menunggu customer</option>
                         <option value="resolved">Selesai</option>
                         <option value="closed">Ditutup</option>
                       </Select>
@@ -515,30 +438,27 @@ export default function TicketsPage() {
                 </div>
 
                 <div>
-                  <p className="mb-2 text-sm font-semibold text-slate-900">Thread balasan & catatan internal</p>
+                  <p className="mb-2 text-sm font-semibold text-slate-900">Thread balasan</p>
                   <div className="max-h-[360px] space-y-3 overflow-auto rounded-xl border border-slate-200 bg-white p-3">
-                    {selected.messages.map((m) => {
-                      const internal = m.kind === "internal_note";
-                      return (
-                        <div key={m.id} className={`rounded-xl px-3 py-2 ${internal ? "border border-amber-200 bg-amber-50" : m.role === "admin" ? "border border-brand-100 bg-brand-50/50" : "border border-slate-200 bg-slate-50"}`}>
+                    {selected.messages.length === 0 ? (
+                      <p className="py-6 text-center text-sm text-slate-500">Belum ada balasan pada tiket ini.</p>
+                    ) : (
+                      selected.messages.map((m) => (
+                        <div key={m.id} className={`rounded-xl px-3 py-2 ${m.role === "admin" ? "border border-brand-100 bg-brand-50/50" : "border border-slate-200 bg-slate-50"}`}>
                           <div className="flex flex-wrap items-center gap-2">
                             <span className="inline-flex items-center gap-1 text-xs font-semibold text-slate-800"><UserRound className="h-3.5 w-3.5" />{m.author}</span>
-                            <Badge tone={internal ? "warning" : m.role === "admin" ? "info" : "neutral"}>{internal ? "Catatan internal" : m.role === "admin" ? "Balasan admin" : "Customer"}</Badge>
+                            <Badge tone={m.role === "admin" ? "info" : "neutral"}>{m.role === "admin" ? "Balasan admin" : m.role === "system" ? "Sistem" : "Customer"}</Badge>
                             <span className="text-[11px] text-slate-400">{formatDateTime(m.createdAt)}</span>
                           </div>
                           <p className="mt-1 whitespace-pre-wrap text-sm text-slate-700">{m.body}</p>
                         </div>
-                      );
-                    })}
+                      ))
+                    )}
                   </div>
                 </div>
 
                 <div className="space-y-3 rounded-xl border border-slate-200 p-3">
-                  <div className="flex flex-wrap gap-2">
-                    <button type="button" onClick={() => setReplyKind("reply")} className={`rounded-lg px-3 py-1.5 text-xs font-medium ${replyKind === "reply" ? "bg-brand-600 text-white" : "bg-slate-100 text-slate-700"}`}>Balasan ke customer</button>
-                    <button type="button" onClick={() => setReplyKind("internal_note")} className={`rounded-lg px-3 py-1.5 text-xs font-medium ${replyKind === "internal_note" ? "bg-amber-500 text-white" : "bg-slate-100 text-slate-700"}`}>Catatan internal</button>
-                  </div>
-                  <textarea className="min-h-[96px] w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:border-brand-400" placeholder={replyKind === "internal_note" ? "Tulis catatan internal (tidak terlihat customer)..." : "Tulis balasan untuk customer..."} value={reply} onChange={(e) => setReply(e.target.value)} />
+                  <textarea className="min-h-[96px] w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:border-brand-400" placeholder="Tulis balasan untuk customer..." value={reply} onChange={(e) => setReply(e.target.value)} />
                   <div className="flex justify-end">
                     <Button type="button" onClick={() => void sendReply()} disabled={busy || !reply.trim()}>
                       <Send className="h-4 w-4" /> Kirim

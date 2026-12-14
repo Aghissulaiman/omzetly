@@ -1,7 +1,8 @@
 import { cookies } from "next/headers";
-import { SESSION_COOKIE } from "@/lib/auth/session-cookie";
+import { SESSION_COOKIE, hasUsableRefreshToken, isAccessTokenExpired } from "@/lib/auth/session-cookie";
+import { refreshPlatformSession } from "@/lib/auth/refresh-session";
 import { verifyPlatformSession } from "@/lib/auth/session-verify";
-import { clearSession, readPlatformSession } from "@/lib/session";
+import { clearSession, readPlatformSession, saveSession } from "@/lib/session";
 
 const NO_STORE = { "Cache-Control": "no-store, max-age=0" };
 
@@ -24,9 +25,24 @@ export async function GET() {
     );
   }
 
+  let activeSession = session;
+  if (isAccessTokenExpired(activeSession.accessToken) && hasUsableRefreshToken(activeSession) && activeSession.refreshToken?.length >= 10) {
+    const refreshed = await refreshPlatformSession(activeSession);
+    if (refreshed) {
+      await saveSession(refreshed, true);
+      activeSession = refreshed;
+    } else {
+      await clearSession();
+      return Response.json(
+        { authenticated: false, reason: "session_expired" },
+        { status: 200, headers: NO_STORE },
+      );
+    }
+  }
+
   // Pemeriksaan authoritative: token bisa saja belum expired tapi sudah
   // dicabut / akun dinonaktifkan backend.
-  const verification = await verifyPlatformSession(session);
+  const verification = await verifyPlatformSession(activeSession);
   if (verification === "invalid") {
     await clearSession();
     return Response.json(
@@ -48,15 +64,15 @@ export async function GET() {
     {
       authenticated: true,
       user: {
-        id: session.user.id,
-        displayName: session.user.displayName,
-        tenantName: session.user.tenantName,
-        role: session.user.role,
-        platformRole: session.user.platformRole,
-        email: session.user.email,
+        id: activeSession.user.id,
+        displayName: activeSession.user.displayName,
+        tenantName: activeSession.user.tenantName,
+        role: activeSession.user.role,
+        platformRole: activeSession.user.platformRole,
+        email: activeSession.user.email,
         // `scope` dipakai oleh platform admin console (/home) untuk memastikan
         // sesi ini adalah admin platform, bukan sesi tenant.
-        scope: session.user.scope,
+        scope: activeSession.user.scope,
       },
     },
     { headers: NO_STORE },

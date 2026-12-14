@@ -1981,43 +1981,21 @@
         "tags": [
           "Auth"
         ],
-        "summary": "Daftar tenant, owner, dan branch awal",
+        "summary": "Dinonaktifkan \u2014 gunakan /onboarding/register",
+        "description": "Endpoint lama ini tidak lagi membuat tenant atau menerbitkan token. Registrasi memakai alur onboarding aplikasi kasir tanpa sesi.",
         "operationId": "register",
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/RegisterRequest"
-              }
-            }
-          }
-        },
+        "deprecated": true,
         "security": [],
         "responses": {
-          "201": {
-            "$ref": "#/components/responses/Created"
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequest"
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
-          },
-          "409": {
-            "$ref": "#/components/responses/Conflict"
-          },
-          "422": {
-            "$ref": "#/components/responses/ValidationError"
-          },
-          "429": {
-            "$ref": "#/components/responses/RateLimited"
+          "410": {
+            "description": "Endpoint sudah dinonaktifkan",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           }
         }
       }
@@ -2027,43 +2005,21 @@
         "tags": [
           "Auth"
         ],
-        "summary": "Login dan pilih tenant aktif",
+        "summary": "Dinonaktifkan \u2014 login memakai OTP Supabase",
+        "description": "Backend tidak lagi menerbitkan token tenant dari email/password saja. Login kasir wajib melewati verifikasi OTP; login admin memakai /platform/auth/check lalu OTP/Google dan /platform/auth/supabase.",
         "operationId": "login",
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/LoginRequest"
-              }
-            }
-          }
-        },
+        "deprecated": true,
         "security": [],
         "responses": {
-          "200": {
-            "$ref": "#/components/responses/Ok"
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequest"
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
-          },
-          "409": {
-            "$ref": "#/components/responses/Conflict"
-          },
-          "422": {
-            "$ref": "#/components/responses/ValidationError"
-          },
-          "429": {
-            "$ref": "#/components/responses/RateLimited"
+          "410": {
+            "description": "Endpoint sudah dinonaktifkan",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           }
         }
       }

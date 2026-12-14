@@ -65,8 +65,7 @@ function toStatus(value: string): TicketStatus {
 }
 
 function toPriority(value: string): Ticket["priority"] {
-  if (value === "high" || value === "urgent") return "high";
-  if (value === "low") return "low";
+  if (value === "urgent" || value === "high" || value === "low") return value;
   return "medium";
 }
 
@@ -106,6 +105,7 @@ function TicketDetailContent() {
 
   useEffect(() => {
     let active = true;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- reset state saat tiket berubah
     setLoading(true);
     setError(null);
     void (async () => {
@@ -139,7 +139,6 @@ function TicketDetailContent() {
   }, [id]);
 
   async function changeStatus(next: TicketStatus) {
-    setStatus(next);
     setError(null);
     try {
       const res = await fetch(`/api/backend/platform/tickets/${encodeURIComponent(id)}`, {
@@ -151,6 +150,7 @@ function TicketDetailContent() {
       if (res.status === 401) { redirectToLogin(); return; }
       const payload = (await res.json().catch(() => null)) as { error?: { message?: string } } | null;
       if (!res.ok) throw new Error(payload?.error?.message ?? `Gagal mengubah status (${res.status})`);
+      setStatus(next);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Gagal mengubah status tiket.");
     }
@@ -161,12 +161,6 @@ function TicketDetailContent() {
     if (!text) return;
     setBusy(true);
     setError(null);
-    setMessages((prev) => [
-      ...prev,
-      { from: "admin", author: "Admin Platform", text, at: new Date().toISOString() },
-    ]);
-    if (status === "open") setStatus("in_progress");
-    setReply("");
     try {
       const res = await fetch(`/api/backend/platform/tickets/${encodeURIComponent(id)}/replies`, {
         method: "POST",
@@ -177,6 +171,12 @@ function TicketDetailContent() {
       if (res.status === 401) { redirectToLogin(); return; }
       const payload = (await res.json().catch(() => null)) as { error?: { message?: string } } | null;
       if (!res.ok) throw new Error(payload?.error?.message ?? `Gagal mengirim balasan (${res.status})`);
+      setMessages((prev) => [
+        ...prev,
+        { from: "admin", author: "Admin Platform", text, at: new Date().toISOString() },
+      ]);
+      if (status === "open" || status === "resolved") setStatus("in_progress");
+      setReply("");
     } catch (e) {
       setError(e instanceof Error ? e.message : "Gagal mengirim balasan.");
     } finally {

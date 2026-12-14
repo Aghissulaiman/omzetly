@@ -63,6 +63,119 @@ function statusTone(
   return "neutral";
 }
 
+const FEATURE_GROUPS: { id: string; group: string; items: string[] }[] = [
+  { id: "utama", group: "Utama", items: ["Dashboard"] },
+  { id: "kasir", group: "Kasir & Pesanan", items: ["Kasir", "Pesanan", "Reservasi", "Riwayat Penjualan", "Cek Stok Cepat"] },
+  { id: "operasional", group: "Operasional & Inventori", items: ["Penerimaan barang", "Purchase order", "Saldo stok", "Mutasi stok", "Waste"] },
+  { id: "master-data", group: "Master Data", items: ["Produk", "Kategori", "Resep", "Ingredient", "Satuan", "Konversi satuan", "Supplier", "Lokasi", "Cabang", "Stok menipis"] },
+  { id: "laporan", group: "Laporan & Analitik", items: ["Laporan Utama", "Omzet harian", "Produk terlaris", "Detail Penjualan", "Margin produk", "Valuasi stok", "Arus kas", "Biaya", "Kategori biaya", "Forecast", "Kalkulator", "Rekomendasi", "Audit log"] },
+  { id: "traceability", group: "Traceability", items: ["Batch", "Sertifikasi", "Komposisi batch", "QR token"] },
+  { id: "toko", group: "Sistem & Pengaturan", items: ["Profil Toko", "Printer", "Chat"] },
+  { id: "pengaturan", group: "Pengaturan", items: ["Profil usaha", "Anggota", "Keanggotaan", "Izin peran"] },
+];
+const ALL_FEATURE_ITEMS = FEATURE_GROUPS.flatMap((g) => g.items);
+
+function PlanFeatures({ features }: { features: string[] }) {
+  const selected = Array.isArray(features) ? features : [];
+  if (selected.length === 0) return null;
+
+  const allSelected = ALL_FEATURE_ITEMS.length > 0 && ALL_FEATURE_ITEMS.every((f) => selected.includes(f));
+  const unknown = selected.filter((f) => !ALL_FEATURE_ITEMS.includes(f));
+  const selectedGroups = FEATURE_GROUPS.map((g) => {
+    const items = g.items.filter((f) => selected.includes(f));
+    return { ...g, selectedItems: items };
+  }).filter((g) => g.selectedItems.length > 0);
+
+  // Kalau semua fitur dipilih: tampilkan nama grup (hamburger) saja, tanpa isi.
+  if (allSelected) {
+    return (
+      <div className="mt-4 space-y-2">
+        <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Semua fitur termasuk</p>
+        <div className="space-y-1.5">
+          {FEATURE_GROUPS.map((g) => (
+            <div key={g.id} className="flex items-center gap-2 rounded-lg border border-slate-100 bg-slate-50 px-3 py-2 text-sm text-slate-700">
+              <svg viewBox="0 0 24 24" className="h-4 w-4 shrink-0 text-slate-500" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+                <path d="M4 7h16M4 12h16M4 17h16" />
+              </svg>
+              <span className="font-medium">{g.group}</span>
+            </div>
+          ))}
+          {unknown.length > 0 ? (
+            <ul className="mt-2 space-y-1">
+              {unknown.map((feature) => (
+                <li key={feature} className="flex items-start gap-2 text-sm text-slate-600">
+                  <CheckCircle2 size={16} className="mt-0.5 shrink-0 text-emerald-500" />
+                  <span>{feature}</span>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+        </div>
+      </div>
+    );
+  }
+
+  // Kalau hanya sedikit fitur (<= 6) tampilkan langsung itemnya.
+  if (selected.length <= 6) {
+    return (
+      <ul className="mt-4 space-y-2">
+        {selected.map((feature) => (
+          <li key={feature} className="flex items-start gap-2 text-sm text-slate-600">
+            <CheckCircle2 size={16} className="mt-0.5 shrink-0 text-emerald-500" />
+            <span>{feature}</span>
+          </li>
+        ))}
+      </ul>
+    );
+  }
+
+  // Partial: tampilkan per grup (nama grup + item yang dipilih).
+  return (
+    <div className="mt-4 space-y-2">
+      <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Fitur termasuk</p>
+      <div className="space-y-2">
+        {selectedGroups.map((g) => {
+          const full = g.selectedItems.length === g.items.length;
+          return (
+            <div key={g.id} className="rounded-lg border border-slate-100 bg-slate-50 px-3 py-2">
+              <div className="flex items-center gap-2 text-sm text-slate-800">
+                <svg viewBox="0 0 24 24" className="h-4 w-4 shrink-0 text-slate-500" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+                  <path d="M4 7h16M4 12h16M4 17h16" />
+                </svg>
+                <span className="font-medium">{g.group}</span>
+                <span className="ml-auto text-xs text-slate-500">{full ? "Semua" : `${g.selectedItems.length}/${g.items.length}`}</span>
+              </div>
+              {!full ? (
+                <ul className="mt-2 space-y-1 pl-6">
+                  {g.selectedItems.map((feature) => (
+                    <li key={feature} className="flex items-start gap-2 text-xs text-slate-600">
+                      <CheckCircle2 size={14} className="mt-0.5 shrink-0 text-emerald-500" />
+                      <span>{feature}</span>
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+            </div>
+          );
+        })}
+        {unknown.length > 0 ? (
+          <div className="rounded-lg border border-slate-100 bg-slate-50 px-3 py-2">
+            <p className="text-sm font-medium text-slate-800">Fitur lainnya</p>
+            <ul className="mt-2 space-y-1 pl-1">
+              {unknown.map((feature) => (
+                <li key={feature} className="flex items-start gap-2 text-xs text-slate-600">
+                  <CheckCircle2 size={14} className="mt-0.5 shrink-0 text-emerald-500" />
+                  <span>{feature}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
 function PlanCard({
   plan,
   current,
@@ -107,22 +220,7 @@ function PlanCard({
         </div>
       </div>
 
-      {plan.features.length > 0 ? (
-        <ul className="mt-4 space-y-2">
-          {plan.features.map((feature) => (
-            <li
-              key={feature}
-              className="flex items-start gap-2 text-sm text-slate-600"
-            >
-              <CheckCircle2
-                size={16}
-                className="mt-0.5 shrink-0 text-emerald-500"
-              />
-              <span>{feature}</span>
-            </li>
-          ))}
-        </ul>
-      ) : null}
+      <PlanFeatures features={plan.features} />
 
       <div className="mt-4">
         <Button
@@ -174,7 +272,12 @@ export function SubscriptionView() {
   }
 
   useEffect(() => {
-    void load();
+    const timer = window.setTimeout(() => {
+      void load();
+    }, 0);
+    return () => window.clearTimeout(timer);
+    // Data langganan hanya perlu dimuat sekali saat komponen tampil.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   async function handleCheckout(planId: string) {

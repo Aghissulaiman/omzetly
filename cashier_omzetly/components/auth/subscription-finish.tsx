@@ -94,7 +94,10 @@ export function SubscriptionFinish({ orderId }: SubscriptionFinishProps) {
   }
 
   useEffect(() => {
-    void checkStatus(normalizedOrderId);
+    const timer = window.setTimeout(() => {
+      void checkStatus(normalizedOrderId);
+    }, 0);
+    return () => window.clearTimeout(timer);
     // The status check is idempotent; the order id is the only input.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [normalizedOrderId]);

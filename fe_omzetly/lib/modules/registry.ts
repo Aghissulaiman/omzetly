@@ -3,7 +3,7 @@ import { applyResourceOverrides, extraResources } from "./overrides";
 import type { ResourceConfig } from "./types";
 
 /**
- * Registry modul untuk UI dummy.
+ * Registry modul untuk UI console.
  *
  * `generated.ts` tetap menjadi sumber metadata dari OpenAPI. Semua perbaikan
  * tampilan/field dilakukan lewat `overrides.ts`, lalu resource tambahan

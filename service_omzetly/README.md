@@ -79,9 +79,11 @@ Ringkasan dan contoh request: [`docs/API.md`](docs/API.md).
 
 Grup endpoint utama di `/api/v1`:
 
+> `/auth/register` dan `/auth/login` lama sudah dinonaktifkan (410 GONE). Registrasi memakai `/onboarding/*`; login kasir dan admin memakai Supabase Auth + OTP sebelum backend menerbitkan token.
+
 | Grup | Path |
 | --- | --- |
-| Autentikasi | `/auth/register`, `/auth/login`, `/auth/refresh`, `/auth/me`, `/auth/switch-tenant`, `/auth/logout` |
+| Autentikasi | `/auth/refresh`, `/auth/me`, `/auth/switch-tenant`, `/auth/logout`, `/onboarding/*`, `/platform/auth/*` |
 | Tenant & member | `/tenants/me`, `/tenants/members`, `/memberships` |
 | Master data | `/branches`, `/units`, `/unit-conversions`, `/categories`, `/products`, `/ingredients`, `/recipes`, `/locations`, `/suppliers` |
 | Purchasing | `/purchase-orders`, `/goods-receipts` |

@@ -1,7 +1,7 @@
 ﻿"use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Building2, Eye, RefreshCw, Search, ShieldCheck, UserCheck, Users, UserX, X } from "lucide-react";
+import { Eye, RefreshCw, Search, UserCheck, Users, UserX, X } from "lucide-react";
 import {
   Badge,
   Button,
@@ -27,12 +27,9 @@ type AdminUser = {
   business: string;
   role: string;
   status: UserStatus;
-  verified?: boolean;
   lastLogin?: string | null;
   joinedAt: string;
-  phone?: string;
-  plan: "Free" | "Basic" | "Pro";
-  note?: string | null;
+  plan: string;
 };
 
 type ApiUserRow = {
@@ -47,17 +44,6 @@ type ApiUserRow = {
   is_platform_admin: boolean;
 };
 
-const SEED: AdminUser[] = [
-  { id: "u1", name: "Rani Putri", email: "rani@kopisenja.id", business: "Kopi Senja", role: "owner", status: "active", verified: true, lastLogin: "2026-05-18", joinedAt: "2025-11-02", phone: "0812-3456-7001", plan: "Pro", note: "" },
-  { id: "u2", name: "Dimas Arya", email: "dimas@laundrycepat.id", business: "Laundry Cepat", role: "owner", status: "active", verified: true, lastLogin: "2026-05-18", joinedAt: "2026-05-10", phone: "0812-3456-7002", plan: "Pro", note: "" },
-  { id: "u3", name: "Sari Dewi", email: "sari@warungbusari.id", business: "Warung Bu Sari", role: "owner", status: "suspended", verified: false, lastLogin: "2026-05-10", joinedAt: "2025-12-15", phone: "0812-3456-7003", plan: "Basic", note: "Diminta suspend oleh owner." },
-  { id: "u4", name: "Ahmad Fauzi", email: "ahmad@tokoberkah.id", business: "Toko Berkah", role: "owner", status: "active", verified: true, lastLogin: "2026-05-17", joinedAt: "2026-01-08", phone: "0812-3456-7004", plan: "Basic", note: "" },
-  { id: "u5", name: "Nadia Lestari", email: "nadia@snackcorner.id", business: "Snack Corner", role: "owner", status: "pending", verified: false, lastLogin: "2026-05-14", joinedAt: "2026-03-21", phone: "0812-3456-7005", plan: "Free", note: "Menunggu verifikasi dokumen." },
-  { id: "u6", name: "Bima Saputra", email: "bima@kopisenja.id", business: "Kopi Senja", role: "cashier", status: "active", verified: true, lastLogin: "2026-05-18", joinedAt: "2026-02-01", phone: "0812-3456-7006", plan: "Pro", note: "" },
-  { id: "u7", name: "Lina Hartati", email: "lina@barberbros.id", business: "Barber Bros", role: "owner", status: "active", verified: false, lastLogin: "2026-05-16", joinedAt: "2026-04-04", phone: "0812-3456-7007", plan: "Free", note: "" },
-  { id: "u8", name: "Rudi Hartono", email: "rudi@tokoberkah.id", business: "Toko Berkah", role: "admin", status: "active", verified: true, lastLogin: "2026-05-17", joinedAt: "2026-01-10", phone: "0812-3456-7008", plan: "Basic", note: "" },
-];
-
 function toAdminRole(value?: string | null): AdminRole {
   const v = (value ?? "").toLowerCase();
   if (v === "superadmin" || v === "super_admin" || v === "platform_admin") return "superadmin";
@@ -68,7 +54,6 @@ function toAdminRole(value?: string | null): AdminRole {
   return "admin";
 }
 function canManageAccount(role: AdminRole) { return role === "superadmin" || role === "admin"; }
-function canNote(role: AdminRole) { return role === "superadmin" || role === "admin" || role === "support"; }
 
 function roleBadge(role: string) {
   if (role === "owner") return <Badge tone="info">Owner</Badge>;
@@ -83,12 +68,13 @@ function statusBadge(status: UserStatus) {
   return <Badge tone="danger">Suspend</Badge>;
 }
 
-function planFromCode(code: string | null): AdminUser["plan"] {
-  if (!code) return "Free";
-  const value = code.toLowerCase();
-  if (value.includes("advance") || value.includes("pro") || value.includes("enterprise")) return "Pro";
-  if (value.includes("basic") || value.includes("umkm")) return "Basic";
-  return "Free";
+function planFromCode(code: string | null): string {
+  if (!code) return "—";
+  return code
+    .split(/[-_]/)
+    .filter(Boolean)
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+    .join(" ");
 }
 
 function statusFromApi(status: string): UserStatus {
@@ -107,58 +93,82 @@ function mapUser(row: ApiUserRow): AdminUser {
     business: primary?.tenantName ?? (row.is_platform_admin ? "Omzetly Platform" : "—"),
     role: row.is_platform_admin ? "platform_admin" : primary?.role ?? "—",
     status: statusFromApi(row.status),
-    verified: row.status === "active",
     lastLogin: row.last_login_at,
     joinedAt: row.created_at,
     plan: planFromCode(row.plan_code),
-    note: null,
   };
 }
 
-async function fetchUsers(): Promise<AdminUser[] | null> {
-  try {
-    const res = await fetch("/api/backend/platform/accounts/users?limit=200", { cache: "no-store", credentials: "include" });
-    if (res.status === 401) { redirectToLogin(); return null; }
-    if (!res.ok) return null;
-    const payload = (await res.json()) as { data?: ApiUserRow[] };
-    return Array.isArray(payload.data) ? payload.data.map(mapUser) : null;
-  } catch { return null; }
+async function fetchUsers(): Promise<AdminUser[]> {
+  const res = await fetch("/api/backend/platform/accounts/users?limit=100", { cache: "no-store", credentials: "include" });
+  if (res.status === 401) { redirectToLogin(); throw new Error("Sesi berakhir."); }
+  const payload = (await res.json().catch(() => null)) as { data?: ApiUserRow[]; error?: { message?: string } } | null;
+  if (!res.ok) throw new Error(payload?.error?.message ?? `Gagal memuat user (${res.status})`);
+  return Array.isArray(payload?.data) ? payload.data.map(mapUser) : [];
 }
 
 export default function AccountsPage() {
-  const [items, setItems] = useState<AdminUser[]>(SEED);
-  const [source, setSource] = useState<"demo" | "api">("demo");
+  const [items, setItems] = useState<AdminUser[]>([]);
   const [role, setRole] = useState<AdminRole>("admin");
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState<"all" | UserStatus>("all");
-  const [plan, setPlan] = useState<"all" | "Free" | "Basic" | "Pro">("all");
+  const [plan, setPlan] = useState("all");
   const [page, setPage] = useState(1);
   const [selected, setSelected] = useState<AdminUser | null>(null);
-  const [noteDraft, setNoteDraft] = useState("");
   const [notice, setNotice] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
   const pageSize = 8;
 
   async function load() {
+    try {
+      const data = await fetchUsers();
+      setItems(data);
+      setError(null);
+    } catch (e) {
+      setItems([]);
+      setError(e instanceof Error ? e.message : "Gagal memuat user.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  function refresh() {
     setLoading(true);
-    const data = await fetchUsers();
-    if (data) { setItems(data); setSource("api"); }
-    else { setItems(SEED); setSource("demo"); }
-    setLoading(false);
+    void load();
   }
 
   useEffect(() => {
-    void load();
     let active = true;
+    fetchUsers()
+      .then((data) => {
+        if (!active) return;
+        setItems(data);
+        setError(null);
+      })
+      .catch((e) => {
+        if (!active) return;
+        setItems([]);
+        setError(e instanceof Error ? e.message : "Gagal memuat user.");
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
     void (async () => {
       try {
         const res = await fetch("/api/auth/session", { cache: "no-store", credentials: "include" });
-        const data = (await res.json().catch(() => null)) as { user?: { role?: string } } | null;
-        if (active && data?.user?.role) setRole(toAdminRole(data.user.role));
+        const data = (await res.json().catch(() => null)) as { user?: { role?: string; platformRole?: string } } | null;
+        const sessionRole = data?.user?.platformRole ?? data?.user?.role;
+        if (active && sessionRole) setRole(toAdminRole(sessionRole));
       } catch { /* fallback */ }
     })();
     return () => { active = false; };
   }, []);
+
+  const planOptions = useMemo(
+    () => Array.from(new Set(items.map((user) => user.plan).filter((value) => value !== "—"))).sort((a, b) => a.localeCompare(b)),
+    [items],
+  );
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -174,12 +184,10 @@ export default function AccountsPage() {
   const safePage = Math.min(page, totalPages);
   const paged = filtered.slice((safePage - 1) * pageSize, safePage * pageSize);
 
-  useEffect(() => { setPage(1); }, [query, status, plan]);
-
   function openDetail(user: AdminUser) {
     setSelected(user);
-    setNoteDraft(user.note ?? "");
     setNotice(null);
+    setError(null);
   }
 
   function patchLocal(id: string, patch: Partial<AdminUser>) {
@@ -187,11 +195,12 @@ export default function AccountsPage() {
     setSelected((cur) => (cur && cur.id === id ? { ...cur, ...patch } : cur));
   }
 
-  async function runAction(user: AdminUser, action: "suspend" | "activate" | "verify") {
-    if (!canManageAccount(role)) { setNotice("Aksi ini butuh role superadmin/admin."); return; }
+  async function runAction(user: AdminUser, action: "suspend" | "activate") {
+    if (!canManageAccount(role)) { setError("Aksi ini butuh role superadmin/admin."); return; }
     const nextStatus = action === "suspend" ? "disabled" : "active";
-    const patch: Partial<AdminUser> = { status: action === "suspend" ? "suspended" : "active", verified: action === "verify" ? true : user.verified };
+    const patch: Partial<AdminUser> = { status: action === "suspend" ? "suspended" : "active" };
     setNotice(null);
+    setError(null);
     try {
       const res = await fetch(`/api/backend/platform/accounts/users/${encodeURIComponent(user.id)}/status`, {
         method: "PATCH",
@@ -206,15 +215,8 @@ export default function AccountsPage() {
       setNotice(`Aksi ${action} berhasil diterapkan.`);
       await load();
     } catch (e) {
-      setNotice(e instanceof Error ? e.message : "Aksi gagal diterapkan.");
+      setError(e instanceof Error ? e.message : "Aksi gagal diterapkan.");
     }
-  }
-
-  async function saveNote() {
-    if (!selected) return;
-    if (!canNote(role)) { setNotice("Aksi catatan butuh role superadmin/admin/support."); return; }
-    patchLocal(selected.id, { note: noteDraft });
-    setNotice("Catatan disimpan di sesi ini. Backend belum menyediakan endpoint catatan admin.");
   }
 
   return (
@@ -224,17 +226,13 @@ export default function AccountsPage() {
         title="User & bisnis"
         description="Kelola akun, verifikasi, status, dan catatan admin."
         actions={
-          <Button type="button" variant="secondary" onClick={() => void load()} disabled={loading}>
+          <Button type="button" variant="secondary" onClick={refresh} disabled={loading}>
             <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} /> Refresh
           </Button>
         }
       />
 
-      {source === "demo" ? (
-        <Banner tone="warning">
-          Data contoh karena backend belum bisa dihubungi. Aksi tulis tetap dicoba ke backend.
-        </Banner>
-      ) : null}
+      {error ? <Banner tone="danger">{error}</Banner> : null}
       {notice ? <Banner tone="success">{notice}</Banner> : null}
 
       <KpiGrid className="sm:grid-cols-3 xl:grid-cols-3">
@@ -262,19 +260,17 @@ export default function AccountsPage() {
           <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_180px_180px]">
             <div className="relative">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-              <Input className="pl-9" placeholder="Cari nama, email, bisnis..." value={query} onChange={(e) => setQuery(e.target.value)} />
+              <Input className="pl-9" placeholder="Cari nama, email, bisnis..." value={query} onChange={(e) => { setQuery(e.target.value); setPage(1); }} />
             </div>
-            <Select value={status} onChange={(e) => setStatus(e.target.value as "all" | UserStatus)} aria-label="Filter status">
+            <Select value={status} onChange={(e) => { setStatus(e.target.value as "all" | UserStatus); setPage(1); }} aria-label="Filter status">
               <option value="all">Semua status</option>
               <option value="active">Aktif</option>
               <option value="pending">Pending</option>
               <option value="suspended">Suspend</option>
             </Select>
-            <Select value={plan} onChange={(e) => setPlan(e.target.value as "all" | "Free" | "Basic" | "Pro")} aria-label="Filter paket">
+            <Select value={plan} onChange={(e) => { setPlan(e.target.value); setPage(1); }} aria-label="Filter paket">
               <option value="all">Semua paket</option>
-              <option value="Free">Free</option>
-              <option value="Basic">Basic</option>
-              <option value="Pro">Pro</option>
+              {planOptions.map((value) => <option key={value} value={value}>{value}</option>)}
             </Select>
           </div>
         </CardHeader>
@@ -342,11 +338,10 @@ export default function AccountsPage() {
               </button>
             </div>
             <div className="space-y-5 px-5 py-4">
-              <div className="flex flex-wrap gap-2">{statusBadge(selected.status)}{roleBadge(selected.role)}<Badge tone="neutral">{selected.plan}</Badge>{selected.verified ? <Badge tone="success">Terverifikasi</Badge> : <Badge tone="warning">Belum verifikasi</Badge>}</div>
+              <div className="flex flex-wrap gap-2">{statusBadge(selected.status)}{roleBadge(selected.role)}<Badge tone="neutral">{selected.plan}</Badge></div>
               <div className="grid gap-3 sm:grid-cols-2">
                 <div><p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Nama</p><p className="mt-1 text-sm text-slate-900">{selected.name}</p></div>
                 <div><p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Bisnis</p><p className="mt-1 text-sm text-slate-900">{selected.business}</p></div>
-                <div><p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Telepon</p><p className="mt-1 text-sm text-slate-700">{selected.phone || "-"}</p></div>
                 <div><p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Bergabung</p><p className="mt-1 text-sm text-slate-700">{formatDate(selected.joinedAt)}</p></div>
                 <div><p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Terakhir login</p><p className="mt-1 text-sm text-slate-700">{selected.lastLogin ? formatDate(selected.lastLogin) : "-"}</p></div>
               </div>
@@ -357,18 +352,6 @@ export default function AccountsPage() {
                 <div className="mt-3 flex flex-wrap gap-2">
                   <Button type="button" size="sm" disabled={!canManageAccount(role) || selected.status === "active"} onClick={() => void runAction(selected, "activate")}>Activate</Button>
                   <Button type="button" size="sm" variant="secondary" disabled={!canManageAccount(role) || selected.status === "suspended"} onClick={() => void runAction(selected, "suspend")}>Suspend</Button>
-                  <Button type="button" size="sm" variant="ghost" disabled={!canManageAccount(role) || !!selected.verified} onClick={() => void runAction(selected, "verify")}>
-                    <ShieldCheck className="h-4 w-4" /> Verifikasi
-                  </Button>
-                </div>
-              </div>
-
-              <div>
-                <label className="mb-1 block text-sm font-medium text-slate-900" htmlFor="admin-note">Catatan admin</label>
-                <textarea id="admin-note" className="min-h-[120px] w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:border-brand-400" value={noteDraft} onChange={(e) => setNoteDraft(e.target.value)} placeholder="Tambahkan catatan internal..." />
-                <div className="mt-2 flex items-center justify-between gap-3">
-                  <p className="text-xs text-slate-500">{canNote(role) ? "Role support/admin bisa menyimpan catatan." : "Role Anda read-only."}</p>
-                  <Button type="button" size="sm" disabled={!canNote(role)} onClick={() => void saveNote()}>Simpan catatan</Button>
                 </div>
               </div>
             </div>

@@ -131,7 +131,7 @@ const planCreateSchema = z.object({
   description: z.string().trim().max(240).nullable().optional(),
   priceMonthly: z.coerce.number().min(0),
   durationDays: z.coerce.number().int().positive().max(3660).default(30),
-  features: z.array(z.string().trim().min(1).max(160)).max(20).default([]),
+  features: z.array(z.string().trim().min(1).max(160)).max(200).default([]),
   isActive: z.boolean().default(true),
   isFeatured: z.boolean().default(false),
   sortOrder: z.coerce.number().int().min(0).max(9999).default(0),
@@ -149,7 +149,7 @@ const planUpdateSchema = z.object({
   description: z.string().trim().max(240).nullable().optional(),
   priceMonthly: z.coerce.number().min(0).optional(),
   durationDays: z.coerce.number().int().positive().max(3660).optional(),
-  features: z.array(z.string().trim().min(1).max(160)).max(20).optional(),
+  features: z.array(z.string().trim().min(1).max(160)).max(200).optional(),
   isActive: z.boolean().optional(),
   isFeatured: z.boolean().optional(),
   sortOrder: z.coerce.number().int().min(0).max(9999).optional(),
@@ -412,6 +412,58 @@ billingRouter.patch(
     }
     await logPlatformAudit(req, 'invoice.update', 'invoice', id, { status });
     ok(res, result.rows[0]);
+  }),
+);
+
+billingRouter.get(
+  '/tenant-omzet',
+  validate(paginationQuery, 'query'),
+  asyncHandler(async (req, res) => {
+    const query = req.validated.query as z.infer<typeof paginationQuery>;
+    const params: unknown[] = [];
+    const clauses: string[] = [];
+    if (query.search) {
+      params.push(`%${query.search}%`);
+      clauses.push(
+        `(t.name ILIKE $${params.length} OR u.email ILIKE $${params.length} OR u.display_name ILIKE $${params.length})`,
+      );
+    }
+    const where = clauses.length ? `WHERE ${clauses.join(' AND ')}` : '';
+    const offset = (query.page - 1) * query.limit;
+    const db = requestContext.db();
+
+    const total = await db.query<{ count: number }>(
+      `SELECT count(DISTINCT t.id)::int AS count
+       FROM ${table('tenants')} t
+       LEFT JOIN ${table('tenant_memberships')} m ON m.tenant_id = t.id AND m.role = 'owner'
+       LEFT JOIN ${table('users')} u ON u.id = m.user_id
+       ${where}`,
+      params,
+    );
+
+    const rows = await db.query(
+      `SELECT
+         t.id AS tenant_id,
+         t.name AS tenant_name,
+         t.status AS tenant_status,
+         u.id AS owner_user_id,
+         u.display_name AS owner_name,
+         u.email AS owner_email,
+         (SELECT count(*)::int FROM ${table('sales')} s WHERE s.tenant_id = t.id AND s.status = 'completed') AS sales_count,
+         (SELECT coalesce(sum(s.total_amount), 0)::float8 FROM ${table('sales')} s WHERE s.tenant_id = t.id AND s.status = 'completed') AS total_omzet,
+         (SELECT coalesce(sum(s.total_amount), 0)::float8 FROM ${table('sales')} s WHERE s.tenant_id = t.id AND s.status = 'completed' AND s.sold_at >= date_trunc('month', now())) AS omzet_month,
+         (SELECT coalesce(sum(s.total_amount), 0)::float8 FROM ${table('sales')} s WHERE s.tenant_id = t.id AND s.status = 'completed' AND s.sold_at::date = current_date) AS omzet_today,
+         (SELECT max(s.sold_at) FROM ${table('sales')} s WHERE s.tenant_id = t.id AND s.status = 'completed') AS last_sale_at
+       FROM ${table('tenants')} t
+       LEFT JOIN ${table('tenant_memberships')} m ON m.tenant_id = t.id AND m.role = 'owner'
+       LEFT JOIN ${table('users')} u ON u.id = m.user_id
+       ${where}
+       ORDER BY total_omzet DESC, t.name ASC
+       LIMIT $${params.length + 1} OFFSET $${params.length + 2}`,
+      [...params, query.limit, offset],
+    );
+
+    ok(res, rows.rows, paginationMeta(total.rows[0]!.count, query.page, query.limit));
   }),
 );
 

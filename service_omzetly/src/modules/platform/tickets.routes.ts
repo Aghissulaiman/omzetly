@@ -75,15 +75,17 @@ ticketsRouter.get(
     const rows = await db.query(
       `SELECT
          t.id, t.subject, t.category, t.status, t.priority, t.created_at, t.updated_at,
-         t.tenant_id, t.user_id,
+         t.tenant_id, t.user_id, t.assigned_admin_id,
          tn.name AS tenant_name,
          u.email AS user_email, u.display_name AS user_name,
+         a.email AS assigned_email, a.display_name AS assigned_name,
          (SELECT count(*)::int FROM ${table('support_messages')} m WHERE m.ticket_id = t.id) AS message_count,
          (SELECT max(m.created_at) FROM ${table('support_messages')} m WHERE m.ticket_id = t.id) AS last_message_at,
-         (SELECT count(*)::int FROM ${table('support_attachments')} a WHERE a.ticket_id = t.id) AS attachment_count
+         (SELECT count(*)::int FROM ${table('support_attachments')} att WHERE att.ticket_id = t.id) AS attachment_count
        FROM ${table('support_tickets')} t
        LEFT JOIN ${table('users')} u ON u.id = t.user_id
        LEFT JOIN ${table('tenants')} tn ON tn.id = t.tenant_id
+       LEFT JOIN ${table('users')} a ON a.id = t.assigned_admin_id
        ${where}
        ORDER BY t.updated_at DESC
        LIMIT $${params.length + 1} OFFSET $${params.length + 2}`,

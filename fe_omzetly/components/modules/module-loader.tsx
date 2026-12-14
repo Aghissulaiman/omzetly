@@ -2,7 +2,7 @@ import { notFound, redirect } from "next/navigation";
 import { ButtonLink, Card, CardContent } from "@/components/ui";
 import { fetchResourceItem, fetchResourceList } from "@/lib/api/resources";
 import type { ResourceConfig } from "@/lib/modules/types";
-import { resourceByKey } from "@/lib/modules/generated";
+import { resourceByKey } from "@/lib/modules/registry";
 import { readPlatformSession } from "@/lib/session";
 import { ModuleHeader } from "./module-header";
 import { ResourceManager } from "./resource-manager";
@@ -66,7 +66,7 @@ export async function ModuleLoader({ params }: { params: Promise<{ key: string }
     return (
       <div className="space-y-6">
         <ModuleHeader config={config} />
-        <TenantProfile config={config} initial={result.item} />
+        <TenantProfile initial={result.item} />
       </div>
     );
   }

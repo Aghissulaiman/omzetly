@@ -11,9 +11,10 @@
  * aplikasi saling menimpa sesi dan memicu redirect bolak-balik.
  */
 export const SESSION_COOKIE = "omzetly_admin_session";
-export const SESSION_MAX_AGE = 60 * 60 * 24 * 7;
+/** Cookie sesi admin bertahan 30 hari (login ulang setelah 1 bulan). */
+export const SESSION_MAX_AGE = 60 * 60 * 24 * 30;
 
-/** Toleransi clock skew sebelum token akses dianggap kedaluwarsa. */
+/** Toleransi clock skew sebelum token dianggap kedaluwarsa. */
 const EXPIRY_SKEW_SECONDS = 30;
 
 export type SessionUser = {
@@ -86,14 +87,22 @@ export function decodeAccessToken(
   }
 }
 
+export function isJwtExpired(token: string | undefined | null): boolean {
+  const payload = decodeAccessToken(token);
+  if (!payload) return true;
+  if (typeof payload.exp !== "number") return false;
+  return payload.exp * 1000 <= Date.now() + EXPIRY_SKEW_SECONDS * 1000;
+}
+
 export function isAccessTokenExpired(
   accessToken: string | undefined | null,
 ): boolean {
-  const payload = decodeAccessToken(accessToken);
-  if (!payload) return true;
-  if (typeof payload.exp !== "number") return false;
+  return isJwtExpired(accessToken);
+}
 
-  return payload.exp * 1000 <= Date.now() + EXPIRY_SKEW_SECONDS * 1000;
+export function hasUsableRefreshToken(session: Session | null | undefined): boolean {
+  if (!session?.refreshToken) return false;
+  return !isJwtExpired(session.refreshToken);
 }
 
 /**
@@ -103,7 +112,9 @@ export function isAccessTokenExpired(
 export function isPlatformSession(session: Session | null | undefined): boolean {
   if (!session) return false;
 
-  const payload = decodeAccessToken(session.accessToken);
+  // Gunakan access token jika masih bisa dibaca; fallback ke refresh token
+  // saat access token sudah expired agar sesi bisa di-refresh server-side.
+  const payload = decodeAccessToken(session.accessToken) ?? decodeAccessToken(session.refreshToken);
 
   if (payload?.scope === "platform") return true;
   if (payload?.scope === "tenant") return false;
@@ -116,7 +127,10 @@ export function isPlatformSession(session: Session | null | undefined): boolean 
 
 /**
  * Parse and validate the JSON stored in the session cookie. Returns `null`
- * for missing, malformed, expired, or structurally invalid sessions.
+ * for missing, malformed, or structurally invalid sessions.
+ *
+ * Jika access token sudah expired tapi refresh token masih valid, sesi tetap
+ * dikembalikan agar server-side bisa melakukan refresh otomatis.
  */
 export function parseSessionCookie(raw: string | undefined | null): Session | null {
   if (!raw) return null;
@@ -136,10 +150,8 @@ export function parseSessionCookie(raw: string | undefined | null): Session | nu
       return null;
     }
 
-    // Cookie bisa bertahan lebih lama dari access token. Tanpa cek ini,
-    // halaman admin mengira masih login lalu backend menolak dengan 401 —
-    // penyebab utama loop /login <-> /home.
-    if (isAccessTokenExpired(session.accessToken)) {
+    const accessExpired = isAccessTokenExpired(session.accessToken);
+    if (accessExpired && !hasUsableRefreshToken(session)) {
       return null;
     }
 

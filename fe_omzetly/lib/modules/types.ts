@@ -40,7 +40,7 @@ export type ResourceField = {
   itemFields?: ResourceField[];
   defaultValue?: unknown;
   sendEmpty?: boolean;
-  /* Presentation / form metadata used by the dummy module UI. */
+  /* Presentation / form metadata used by the module UI. */
   section?: string;
   help?: string;
   placeholder?: string;

@@ -1,7 +1,7 @@
 import type { ResourceColumn, ResourceConfig, ResourceField } from "./types";
 
 /** ------------------------------------------------------------------
- *  KONFIGURASI FIELD DUMMY
+ *  KONFIGURASI FIELD MODUL
  *  File ini menambal metadata hasil generate (lib/modules/generated.ts)
  *  tanpa mengubah file generated. Aman dijalankan ulang kapan saja.
  *  ------------------------------------------------------------------ */
@@ -575,7 +575,7 @@ const fieldReplacements: Record<string, ResourceField[]> = {
         { value: "completed", label: "Selesai — sudah dijalankan" },
         { value: "expired", label: "Kedaluwarsa — sudah tidak berlaku" },
       ],
-      help: "Perubahan status hanya mengubah state lokal pada mode dummy.",
+      help: "Perubahan status akan disimpan ke backend saat form dikirim.",
     },
     {
       name: "feedback",
@@ -650,8 +650,8 @@ const fieldReplacements: Record<string, ResourceField[]> = {
       name: "occurredAt",
       label: "Waktu penyesuaian",
       type: "datetime",
-      defaultValue: "2026-12-07T09:00",
       section: "Detail penyesuaian",
+      help: "Kosongkan untuk memakai waktu saat penyesuaian disimpan.",
     },
     {
       name: "sourceType",
@@ -669,13 +669,6 @@ const fieldReplacements: Record<string, ResourceField[]> = {
       section: "Referensi & catatan",
       placeholder: "Contoh: Selisih hasil stock opname rak belakang.",
       fullWidth: true,
-    },
-    {
-      name: "idempotencyKey",
-      label: "Idempotency key",
-      type: "text",
-      defaultValue: "dummy-adjustment",
-      hidden: true,
     },
   ],
 };
@@ -839,7 +832,7 @@ export function applyResourceOverrides(resources: ResourceConfig[]): ResourceCon
     columns: applyColumns(config.key, config.columns),
     supports: {
       ...config.supports,
-      // Detail view selalu tersedia di mode dummy agar semua baris bisa diperiksa.
+      // Detail view selalu tersedia agar semua baris bisa diperiksa.
       detail: true,
     },
   }));

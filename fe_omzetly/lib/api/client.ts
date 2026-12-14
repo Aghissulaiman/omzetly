@@ -17,6 +17,7 @@ type RequestOptions = {
   body?: unknown;
   token?: string;
   query?: Record<string, string | number | undefined>;
+  headers?: Record<string, string>;
 };
 
 export async function backendEnvelope<T>(
@@ -34,6 +35,7 @@ export async function backendEnvelope<T>(
       Accept: "application/json",
       ...(options.body !== undefined ? { "Content-Type": "application/json" } : {}),
       ...(options.token ? { Authorization: `Bearer ${options.token}` } : {}),
+      ...(options.headers ?? {}),
     },
     body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
     cache: "no-store",

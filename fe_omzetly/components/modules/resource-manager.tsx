@@ -454,7 +454,7 @@ export function ResourceManager({
                   <p className="text-xs text-slate-500">
                     {itemSection
                       ? `Lengkapi data utama, lalu tambahkan ${itemSection.label.toLowerCase()}.`
-                      : "Field bertanda * wajib diisi. Data dikirim ke backend; jika gagal, disimpan sementara di sesi ini."}
+                      : "Field bertanda * wajib diisi. Data langsung dikirim ke backend dan tidak disimpan lokal."}
                   </p>
                 </div>
                 <button

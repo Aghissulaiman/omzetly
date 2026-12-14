@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { Badge } from "@/components/ui";
 import { initials, roleLabel } from "@/lib/format";
+import { supabase } from "@/lib/supabase/client";
 
 type SessionUser = {
   displayName: string;
@@ -150,20 +151,19 @@ export function SessionMenu() {
     setIsLoggingOut(true);
 
     try {
-      const res = await fetch("/api/auth/logout", {
+      // Hapus sesi app (cookie + refresh token backend)
+      await fetch("/api/auth/logout", {
         method: "POST",
         credentials: "include",
       });
-      const data = (await res.json().catch(() => null)) as {
-        success?: boolean;
-      } | null;
-      if (data?.success) {
-        router.push("/login");
-        router.refresh();
-      } else {
-        setIsLoggingOut(false);
-      }
     } catch {
+      // Tetap lanjut bersihkan sesi lokal.
+    } finally {
+      // Hapus total sesi token login Supabase di browser.
+      await supabase.auth.signOut({ scope: "local" }).catch(() => undefined);
+      setIsProfileOpen(false);
+      router.replace("/login");
+      router.refresh();
       setIsLoggingOut(false);
     }
   };

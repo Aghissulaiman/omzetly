@@ -153,7 +153,7 @@ export function ForgotPasswordForm({ year }: ForgotPasswordFormProps) {
       setLoading(true);
 
       // 1) Update password di Supabase Auth
-      const { data: updateData, error: updateError } = await supabase.auth.updateUser({
+      const { error: updateError } = await supabase.auth.updateUser({
         password,
       });
       if (updateError) throw new Error(toIndonesianAuthError(updateError.message));

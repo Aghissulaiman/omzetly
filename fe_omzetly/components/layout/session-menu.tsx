@@ -19,35 +19,12 @@ type NotificationItem = {
   unread: boolean;
 };
 
-const INITIAL_NOTIFICATIONS: NotificationItem[] = [
-  {
-    id: "1",
-    title: "Laporan harian berhasil disinkronkan",
-    time: "5 menit lalu",
-    unread: true,
-  },
-  {
-    id: "2",
-    title: "Pembaruan sistem tersedia",
-    time: "1 jam lalu",
-    unread: true,
-  },
-  {
-    id: "3",
-    title: "Sesi masuk aktif dari perangkat ini",
-    time: "Kemarin",
-    unread: false,
-  },
-];
-
 export function SessionMenu({ user }: { user: SessionMenuUser }) {
   const pathname = usePathname();
   const [isProfileOpen, setIsProfileOpen] = useState(false);
   const [isNotifOpen, setIsNotifOpen] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
-  const [notifications, setNotifications] = useState<NotificationItem[]>(
-    INITIAL_NOTIFICATIONS,
-  );
+  const [notifications, setNotifications] = useState<NotificationItem[]>([]);
 
   const wrapperRef = useRef<HTMLDivElement>(null);
 
@@ -117,7 +94,7 @@ export function SessionMenu({ user }: { user: SessionMenuUser }) {
         success?: boolean;
       } | null;
       if (data?.success) {
-        window.location.href = "/";
+        window.location.replace("/");
       } else {
         setIsLoggingOut(false);
       }

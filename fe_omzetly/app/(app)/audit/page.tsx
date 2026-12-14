@@ -14,6 +14,7 @@ import {
   Select,
 } from "@/components/ui";
 import { Banner, KpiCard, KpiGrid, PageHeader } from "@/components/layout/page-primitives";
+import { redirectToLogin } from "@/lib/api/proxy";
 import { formatDateTime } from "@/lib/format";
 
 type AuditAction = "login" | "update" | "suspend" | "activate" | "reset_password" | "impersonate" | "broadcast" | "create" | "delete";
@@ -28,8 +29,6 @@ type AuditLog = {
   target: string;
   detail: string;
   ip: string;
-  before?: Record<string, unknown> | null;
-  after?: Record<string, unknown> | null;
   meta?: Record<string, unknown> | null;
 };
 
@@ -65,9 +64,19 @@ function mapEntity(entityType: string | null): AuditEntity {
   if (e.includes("invoice") || e.includes("subscription") || e.includes("billing") || e.includes("plan") || e.includes("promo")) return "billing";
   if (e.includes("ticket") || e.includes("support")) return "ticket";
   if (e.includes("announcement")) return "announcement";
-  if (e.includes("role")) return "role";
+  if (e.includes("role") || e.includes("platform_admin")) return "role";
   if (e.includes("setting")) return "settings";
   return "system";
+}
+
+function targetFromDetails(details: Record<string, unknown> | null, fallback: string): string {
+  if (details) {
+    for (const key of ["email", "name", "title", "number", "code"]) {
+      const value = details[key];
+      if (typeof value === "string" && value.trim()) return value;
+    }
+  }
+  return fallback;
 }
 
 function mapAudit(row: ApiAuditRow): AuditLog {
@@ -85,25 +94,12 @@ function mapAudit(row: ApiAuditRow): AuditLog {
     admin: row.admin_name || row.admin_email || "Admin",
     action: mapAction(row.action),
     entity: mapEntity(row.entity_type),
-    target: row.entity_id ?? row.entity_type ?? "-",
+    target: targetFromDetails(details, row.entity_id ?? row.entity_type ?? "-"),
     detail: detailText,
     ip: row.ip_address ?? "-",
-    before: null,
-    after: null,
     meta: details,
   };
 }
-
-const SEED: AuditLog[] = [
-  { id: "l1", at: "2026-05-18T10:12:00+07:00", admin: "Admin Utama", action: "suspend", entity: "user", target: "sari@warungbusari.id", detail: "Menonaktifkan akun pengguna.", ip: "103.21.44.10", before: { status: "active" }, after: { status: "suspended", reason: "Permintaan pemilik" } },
-  { id: "l2", at: "2026-05-18T09:45:00+07:00", admin: "Admin Utama", action: "broadcast", entity: "announcement", target: "Semua pengguna", detail: "Mengirim pengumuman pembaruan fitur laporan.", ip: "103.21.44.10", meta: { audience: "all", channel: "in_app" } },
-  { id: "l3", at: "2026-05-18T09:10:00+07:00", admin: "Admin Utama", action: "reset_password", entity: "user", target: "dimas@laundrycepat.id", detail: "Mengirim tautan reset password.", ip: "103.21.44.10" },
-  { id: "l4", at: "2026-05-17T16:30:00+07:00", admin: "Admin Support", action: "impersonate", entity: "user", target: "rani@kopisenja.id", detail: "Login sebagai user untuk investigasi tiket TCK-1042.", ip: "36.72.10.5", meta: { ticket: "TCK-1042" } },
-  { id: "l5", at: "2026-05-17T14:05:00+07:00", admin: "Admin Support", action: "update", entity: "ticket", target: "TCK-1039", detail: "Mengubah status tiket menjadi diproses.", ip: "36.72.10.5", before: { status: "open", assignee: null }, after: { status: "in_progress", assignee: "Admin Support" } },
-  { id: "l6", at: "2026-05-17T08:00:00+07:00", admin: "Admin Utama", action: "activate", entity: "tenant", target: "Toko Berkah", detail: "Mengaktifkan kembali tenant.", ip: "103.21.44.10", before: { status: "suspended" }, after: { status: "active" } },
-  { id: "l7", at: "2026-05-16T11:20:00+07:00", admin: "Admin Utama", action: "login", entity: "system", target: "Console admin", detail: "Login admin berhasil.", ip: "103.21.44.10" },
-  { id: "l8", at: "2026-05-16T09:00:00+07:00", admin: "Admin Utama", action: "update", entity: "settings", target: "Platform config", detail: "Memperbarui konfigurasi feature flags.", ip: "103.21.44.10", before: { "feature.flags.reports_v2": false }, after: { "feature.flags.reports_v2": true } },
-];
 
 const actionLabel: Record<AuditAction, string> = {
   login: "Login",
@@ -132,7 +128,7 @@ function toCsvValue(value: unknown) {
 }
 
 function downloadCsv(rows: AuditLog[]) {
-  const header = ["Waktu", "Admin", "Aksi", "Entitas", "Target", "Detail", "IP", "Before", "After", "Meta"];
+  const header = ["Waktu", "Admin", "Aksi", "Entitas", "Target", "Detail", "IP", "Metadata"];
   const lines = [header.join(",")];
   for (const row of rows) {
     lines.push([
@@ -143,8 +139,6 @@ function downloadCsv(rows: AuditLog[]) {
       row.target,
       row.detail,
       row.ip,
-      row.before ? JSON.stringify(row.before) : "",
-      row.after ? JSON.stringify(row.after) : "",
       row.meta ? JSON.stringify(row.meta) : "",
     ].map(toCsvValue).join(","));
   }
@@ -157,15 +151,12 @@ function downloadCsv(rows: AuditLog[]) {
   URL.revokeObjectURL(url);
 }
 
-async function tryFetchAudit(): Promise<AuditLog[] | null> {
-  try {
-    const res = await fetch("/api/backend/platform/audit?limit=200", { cache: "no-store", credentials: "include" });
-    if (!res.ok) return null;
-    const payload = (await res.json()) as { data?: ApiAuditRow[] };
-    return Array.isArray(payload.data) ? payload.data.map(mapAudit) : null;
-  } catch {
-    return null;
-  }
+async function tryFetchAudit(): Promise<AuditLog[]> {
+  const res = await fetch("/api/backend/platform/audit?limit=100", { cache: "no-store", credentials: "include" });
+  if (res.status === 401) { redirectToLogin(); throw new Error("Sesi berakhir."); }
+  const payload = (await res.json().catch(() => null)) as { data?: ApiAuditRow[]; error?: { message?: string } } | null;
+  if (!res.ok) throw new Error(payload?.error?.message ?? `Gagal memuat audit log (${res.status})`);
+  return Array.isArray(payload?.data) ? payload.data.map(mapAudit) : [];
 }
 
 function JsonBlock({ label, value }: { label: string; value: Record<string, unknown> | null | undefined }) {
@@ -178,22 +169,31 @@ function JsonBlock({ label, value }: { label: string; value: Record<string, unkn
 }
 
 export default function AuditPage() {
-  const [logs, setLogs] = useState<AuditLog[]>(SEED);
-  const [source, setSource] = useState<"demo" | "api">("demo");
+  const [logs, setLogs] = useState<AuditLog[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [action, setAction] = useState<"all" | AuditAction>("all");
   const [entity, setEntity] = useState<"all" | AuditEntity>("all");
   const [selected, setSelected] = useState<AuditLog | null>(null);
 
+  async function load() {
+    setLoading(true);
+    setError(null);
+    try {
+      setLogs(await tryFetchAudit());
+    } catch (e) {
+      setLogs([]);
+      setError(e instanceof Error ? e.message : "Gagal memuat audit log.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
   useEffect(() => {
-    let active = true;
-    void (async () => {
-      const data = await tryFetchAudit();
-      if (!active || !data || data.length === 0) return;
-      setLogs(data);
-      setSource("api");
-    })();
-    return () => { active = false; };
+    // Muat data awal dari backend.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    void load();
   }, []);
 
   const filtered = useMemo(() => {
@@ -223,9 +223,8 @@ export default function AuditPage() {
         }
       />
 
-      {source === "demo" ? (
-        <Banner tone="warning">Data contoh karena backend belum bisa dihubungi.</Banner>
-      ) : null}
+      {loading ? <Banner tone="info">Memuat audit log…</Banner> : null}
+      {error ? <Banner tone="danger">{error}</Banner> : null}
 
       <KpiGrid className="sm:grid-cols-3 xl:grid-cols-3">
         <KpiCard label="Total log" value={logs.length} icon={<ShieldCheck className="h-5 w-5" />} />
@@ -315,10 +314,6 @@ export default function AuditPage() {
               <div className="grid gap-3 sm:grid-cols-2">
                 <div><p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Target</p><p className="mt-1 text-sm text-slate-900">{selected.target}</p></div>
                 <div><p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Ringkasan</p><p className="mt-1 text-sm text-slate-700">{selected.detail}</p></div>
-              </div>
-              <div className="grid gap-4 md:grid-cols-2">
-                <JsonBlock label="Before" value={selected.before} />
-                <JsonBlock label="After" value={selected.after} />
               </div>
               <JsonBlock label="Metadata" value={selected.meta} />
             </div>

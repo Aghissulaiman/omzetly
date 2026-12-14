@@ -1,7 +1,7 @@
 import { cookies, headers } from "next/headers";
 
 export const SESSION_COOKIE = "omzetly_session";
-export const SESSION_MAX_AGE = 60 * 60 * 24 * 7;
+export const SESSION_MAX_AGE = 60 * 60 * 24 * 90; // 3 bulan
 
 export type SessionUser = {
   id: string;
@@ -57,5 +57,18 @@ export async function saveSession(session: Session): Promise<void> {
 }
 
 export async function clearSession(): Promise<void> {
-  (await cookies()).delete(SESSION_COOKIE);
+  const cookieStore = await cookies();
+  const requestHeaders = await headers();
+  const forwardedProto = requestHeaders.get("x-forwarded-proto")?.split(",")[0]?.trim();
+  const secure = (forwardedProto ?? "http") === "https";
+
+  // Hapus total cookie sesi (bukan hanya menyimpan state kosong).
+  cookieStore.set(SESSION_COOKIE, "", {
+    httpOnly: true,
+    sameSite: "lax",
+    secure,
+    path: "/",
+    maxAge: 0,
+  });
+  cookieStore.delete(SESSION_COOKIE);
 }

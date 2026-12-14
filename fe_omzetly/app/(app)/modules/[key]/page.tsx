@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { ModuleLoader } from "@/components/modules/module-loader";
 import { ModuleSkeleton } from "@/components/modules/module-skeleton";
-import { resourceByKey, resources } from "@/lib/modules/generated";
+import { resourceByKey, resources } from "@/lib/modules/registry";
 
 type PageProps = { params: Promise<{ key: string }> };
 

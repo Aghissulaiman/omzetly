@@ -21,7 +21,7 @@ BASE=http://localhost:3000/api/v1
 
 ## Konvensi umum
 
-- Semua endpoint `/api/v1` kecuali `auth/register`, `auth/login`, `auth/refresh`, dan `/public/*` membutuhkan header `Authorization: Bearer <accessToken>`.
+- Semua endpoint `/api/v1` membutuhkan header `Authorization: Bearer <accessToken>`, kecuali `auth/refresh`, endpoint publik `/onboarding/*` dan `/public/*`, serta endpoint autentikasi platform yang tidak memakai bearer (`/platform/auth/check`, `/platform/auth/check-email`, `/platform/auth/supabase`, `/platform/auth/refresh`).
 - Request body memakai `camelCase`; response mengembalikan baris database (`snake_case`) apa adanya.
 - Semua ID adalah UUID. Uang dan kuantitas dikirim sebagai **string desimal** (`"18000.00"`), bukan `number`, agar `NUMERIC` tetap eksak.
 - Query list umum: `?page=1&limit=20&sort=created_at&order=desc&search=...`. `limit` maksimal 100. Filter spesifik modul memakai `snake_case`, mis. `?branch_id=...&status=completed`.
@@ -42,26 +42,28 @@ Kode error: `BAD_REQUEST` (400), `UNAUTHORIZED` (401), `FORBIDDEN` (403), `NOT_F
 
 ## Autentikasi & tenant
 
-1. `POST /auth/register` membuat tenant, user owner, dan branch default (tanpa token).
-2. `POST /auth/login` mengembalikan access token (15 menit) + refresh token (7 hari). Jika user memiliki banyak tenant, sertakan `tenantId`.
-3. `POST /auth/refresh` memutar refresh token dan menerbitkan pasangan baru.
-4. `POST /auth/switch-tenant` menerbitkan token untuk membership lain.
-5. `POST /auth/logout` mencabut refresh token.
+> `POST /auth/register` dan `POST /auth/login` lama sudah **dinonaktifkan** dan mengembalikan `410 GONE`. Backend tidak lagi menerbitkan token tenant dari email/password saja.
+
+Alur yang dipakai aplikasi:
+
+1. **Registrasi kasir** memakai `/onboarding/register`, verifikasi/OTP, lalu finalisasi profil dan paket. Registrasi tidak menerbitkan sesi; pengguna diarahkan ke halaman login.
+2. **Login kasir** memvalidasi kredensial, mengirim OTP Supabase, lalu menukar sesi yang sudah terverifikasi lewat `/onboarding/oauth/complete`.
+3. **Login admin** memakai `/platform/auth/check` (validasi kredensial tanpa token), lalu OTP/Google, lalu `/platform/auth/supabase`. Token platform hanya terbit setelah token Supabase terverifikasi dan email terdaftar di `platform_admins`.
+4. `POST /auth/refresh` memutar refresh token dan menerbitkan pasangan baru.
+5. `POST /auth/switch-tenant` menerbitkan token untuk membership lain.
+6. `POST /auth/logout` mencabut refresh token.
+
+Contoh memakai refresh token dari sesi aplikasi:
 
 ```bash
-LOGIN=$(curl -sS -X POST "$BASE/auth/login" \
-  -H 'Content-Type: application/json' \
-  -d '{"email":"owner@omzetly.demo","password":"Password123!"}')
-echo "$LOGIN"
+REFRESH="<refreshToken dari sesi>"
 
-TOKEN=$(printf '%s' "$LOGIN" | jq -r .data.accessToken)
-REFRESH=$(printf '%s' "$LOGIN" | jq -r .data.refreshToken)
+TOKEN=$(curl -sS -X POST "$BASE/auth/refresh" \
+  -H 'Content-Type: application/json' \
+  -d "{\"refreshToken\":\"$REFRESH\"}" | jq -r .data.accessToken)
 
 curl -sS "$BASE/auth/me" -H "Authorization: Bearer $TOKEN"
 curl -sS "$BASE/tenants/me" -H "Authorization: Bearer $TOKEN"
-curl -sS -X POST "$BASE/auth/refresh" \
-  -H 'Content-Type: application/json' \
-  -d "{\"refreshToken\":\"$REFRESH\"}"
 ```
 
 RLS membatasi setiap query ke tenant pada token. Mengakses UUID tenant lain akan terlihat seperti `404 NOT_FOUND`, bukan bocor data.

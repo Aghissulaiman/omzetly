@@ -32,8 +32,12 @@ const envSchema = z
       .string()
       .min(16, 'JWT_REFRESH_SECRET must be at least 16 characters')
       .default('dev-only-refresh-secret-change-me'),
-    JWT_ACCESS_TTL: z.string().default('15m'),
-    JWT_REFRESH_TTL: z.string().default('7d'),
+    // Tenant/user app tokens (cashier/web user)
+    JWT_ACCESS_TTL: z.string().default('1d'),
+    JWT_REFRESH_TTL: z.string().default('90d'),
+    // Platform admin console tokens
+    JWT_PLATFORM_ACCESS_TTL: z.string().default('1d'),
+    JWT_PLATFORM_REFRESH_TTL: z.string().default('30d'),
     BCRYPT_ROUNDS: positiveInt.max(15).default(12),
 
     // Optional email provider for registration OTP delivery.

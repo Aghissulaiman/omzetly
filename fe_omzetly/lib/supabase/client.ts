@@ -34,6 +34,6 @@ export const supabase: SupabaseClient = new Proxy({} as SupabaseClient, {
   get(_target, prop) {
     const client = getSupabaseClient() as unknown as Record<string | symbol, unknown>;
     const value = client[prop];
-    return typeof value === "function" ? (value as Function).bind(client) : value;
+    return typeof value === "function" ? value.bind(client) : value;
   },
 });

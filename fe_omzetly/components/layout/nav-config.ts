@@ -38,7 +38,7 @@ export const navGroups: NavGroup[] = [
   {
     id: "overview",
     title: "Overview",
-    items: [{ href: "/home", label: "Ringkasan", allowedRoles: ALL_ADMINS }],
+    items: [{ href: "/home", label: "Dashboard", allowedRoles: ALL_ADMINS }],
   },
   {
     id: "tickets",
@@ -57,7 +57,11 @@ export const navGroups: NavGroup[] = [
   {
     id: "billing",
     title: "Billing",
-    items: [{ href: "/billing", label: "Paket & Invoice", allowedRoles: FINANCE.concat("viewer") }],
+    items: [
+      { href: "/billing", label: "Paket & Invoice", allowedRoles: FINANCE.concat("viewer") },
+      { href: "/billing/subscriptions", label: "Masa Aktif Langganan", allowedRoles: FINANCE.concat("viewer") },
+      { href: "/billing/omzet", label: "Omzet Pengguna", allowedRoles: FINANCE.concat("viewer") },
+    ],
   },
   {
     id: "broadcast",

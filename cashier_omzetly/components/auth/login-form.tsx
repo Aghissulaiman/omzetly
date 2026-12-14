@@ -2,6 +2,7 @@
 
 import { FormEvent, useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import { supabase } from "@/lib/supabase/client";
 import { readApiErrorMessage } from "@/lib/api/error";
@@ -39,18 +40,39 @@ function safeNextPath(): string | null {
 }
 
 export function LoginForm() {
-  const [step, setStep] = useState<Step>("credentials");
-  const [email, setEmail] = useState("");
+  const searchParams = useSearchParams();
+  const initialEmail = (searchParams.get("email") ?? "").trim().toLowerCase();
+  const startInOtp = searchParams.get("otp") === "1" && Boolean(initialEmail);
+
+  const [step, setStep] = useState<Step>(startInOtp ? "otp" : "credentials");
+  const [email, setEmail] = useState(initialEmail);
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [otp, setOtp] = useState("");
-  const [cooldown, setCooldown] = useState(0);
-  const [otpExpiresIn, setOtpExpiresIn] = useState(0);
+  const [cooldown, setCooldown] = useState(startInOtp ? 60 : 0);
+  const [otpExpiresIn, setOtpExpiresIn] = useState(startInOtp ? 5 * 60 : 0);
   const [loading, setLoading] = useState(false);
   const [isSendingOtp, setIsSendingOtp] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
   const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
+  const [notice, setNotice] = useState(() => {
+    if (startInOtp) {
+      return "Kode OTP 6 digit telah dikirim ke email Anda. Masukkan kode untuk melanjutkan.";
+    }
+    if (searchParams.get("registered") === "1") {
+      return "Pendaftaran berhasil. Silakan masuk dan verifikasi kode OTP yang dikirim ke email Anda.";
+    }
+    if (searchParams.get("paid") === "1") {
+      return "Pembayaran berhasil dikonfirmasi. Silakan masuk menggunakan kode OTP.";
+    }
+    if (searchParams.get("reset") === "success") {
+      return "Password berhasil diubah. Silakan masuk dengan password baru.";
+    }
+    if (searchParams.get("register") === "cancelled") {
+      return "Pendaftaran dibatalkan. Anda bisa mendaftar lagi kapan saja.";
+    }
+    return "";
+  });
 
   const otpRef = useRef<HTMLInputElement>(null);
   const sendOtpGuardRef = useRef(false);
@@ -68,31 +90,10 @@ export function LoginForm() {
   }, []);
 
   useEffect(() => {
-    const sp = new URLSearchParams(window.location.search);
-    const qEmail = sp.get("email");
-    const otpMode = sp.get("otp");
-    if (qEmail) setEmail(qEmail.trim().toLowerCase());
-
-    if (otpMode === "1" && qEmail) {
-      // Dari callback Google OAuth: OTP sudah dikirim, langsung tampilkan input OTP (jangan kirim ulang)
-      setStep("otp");
-      setCooldown(60);
-      setOtpExpiresIn(5 * 60);
-      setNotice("Kode OTP 6 digit telah dikirim ke email Anda. Masukkan kode untuk melanjutkan.");
-      setTimeout(() => otpRef.current?.focus(), 50);
-      return;
-    }
-
-    if (sp.get("registered") === "1") {
-      setNotice("Pendaftaran berhasil. Silakan masuk dan verifikasi kode OTP yang dikirim ke email Anda.");
-    } else if (sp.get("paid") === "1") {
-      setNotice("Pembayaran berhasil dikonfirmasi. Silakan masuk menggunakan kode OTP.");
-    } else if (sp.get("reset") === "success") {
-      setNotice("Password berhasil diubah. Silakan masuk dengan password baru.");
-    } else if (sp.get("register") === "cancelled") {
-      setNotice("Pendaftaran dibatalkan. Anda bisa mendaftar lagi kapan saja.");
-    }
-  }, []);
+    if (step !== "otp") return;
+    const t = setTimeout(() => otpRef.current?.focus(), 50);
+    return () => clearTimeout(t);
+  }, [step]);
 
   useEffect(() => {
     if (cooldown <= 0) return;

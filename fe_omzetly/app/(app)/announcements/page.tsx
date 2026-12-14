@@ -15,15 +15,18 @@ import {
   Select,
 } from "@/components/ui";
 import { Banner, KpiCard, KpiGrid, PageHeader } from "@/components/layout/page-primitives";
+import { redirectToLogin } from "@/lib/api/proxy";
 import { formatDateTime } from "@/lib/format";
 
-type Audience = "all" | "free_basic" | "pro" | "new_users" | "inactive";
-type AnnouncementStatus = "draft" | "scheduled" | "sent" | "failed";
+type Audience = "all" | "free" | "pro" | "enterprise";
+type AnnouncementType = "info" | "maintenance" | "feature" | "warning";
+type AnnouncementStatus = "draft" | "scheduled" | "sent";
 
 type Announcement = {
   id: string;
   title: string;
   message: string;
+  type: AnnouncementType;
   audience: Audience;
   status: AnnouncementStatus;
   scheduledAt: string | null;
@@ -35,6 +38,7 @@ type ApiAnnouncement = {
   id: string;
   title: string;
   body: string;
+  type: string | null;
   audience: string;
   is_active: boolean;
   starts_at: string | null;
@@ -44,22 +48,33 @@ type ApiAnnouncement = {
 
 const audienceLabel: Record<Audience, string> = {
   all: "Semua pengguna",
-  free_basic: "Paket Free & Basic",
+  free: "Paket Free",
   pro: "Paket Pro",
-  new_users: "Pengguna baru (30 hari)",
-  inactive: "Pengguna tidak aktif",
+  enterprise: "Paket Enterprise",
 };
 
-function mapAudienceToApi(audience: Audience): "all" | "free" | "pro" | "enterprise" {
-  if (audience === "pro") return "pro";
-  if (audience === "free_basic") return "free";
-  return "all";
+const announcementTypeLabel: Record<AnnouncementType, string> = {
+  info: "Info",
+  maintenance: "Maintenance",
+  feature: "Fitur baru",
+  warning: "Peringatan",
+};
+
+function announcementTypeTone(type: AnnouncementType) {
+  if (type === "maintenance") return "warning" as const;
+  if (type === "feature") return "success" as const;
+  if (type === "warning") return "danger" as const;
+  return "info" as const;
 }
 
 function mapAudienceFromApi(audience: string): Audience {
-  if (audience === "pro") return "pro";
-  if (audience === "free") return "free_basic";
+  if (audience === "free" || audience === "pro" || audience === "enterprise") return audience;
   return "all";
+}
+
+function mapTypeFromApi(type: string | null): AnnouncementType {
+  if (type === "maintenance" || type === "feature" || type === "warning") return type;
+  return "info";
 }
 
 function mapAnnouncement(row: ApiAnnouncement): Announcement {
@@ -71,6 +86,7 @@ function mapAnnouncement(row: ApiAnnouncement): Announcement {
     id: row.id,
     title: row.title,
     message: row.body,
+    type: mapTypeFromApi(row.type),
     audience: mapAudienceFromApi(row.audience),
     status,
     scheduledAt: scheduled ? row.starts_at : null,
@@ -83,25 +99,18 @@ const statusLabel: Record<AnnouncementStatus, string> = {
   draft: "Draft",
   scheduled: "Terjadwal",
   sent: "Terkirim",
-  failed: "Gagal",
 };
 
 function statusTone(status: AnnouncementStatus) {
   if (status === "sent") return "success" as const;
   if (status === "scheduled") return "info" as const;
-  if (status === "failed") return "danger" as const;
   return "neutral" as const;
 }
-
-const SEED: Announcement[] = [
-  { id: "a1", title: "Pembaruan fitur laporan", message: "Kini laporan harian bisa diekspor ke CSV langsung dari dashboard.", audience: "all", status: "sent", scheduledAt: null, sentAt: "2026-05-15T10:00:00+07:00", createdAt: "2026-05-15T09:45:00+07:00" },
-  { id: "a2", title: "Promo upgrade Pro", message: "Dapatkan diskon 20% untuk upgrade ke paket Pro bulan ini. Gunakan kode OMZETLYPRO.", audience: "free_basic", status: "sent", scheduledAt: null, sentAt: "2026-05-10T08:00:00+07:00", createdAt: "2026-05-09T16:00:00+07:00" },
-  { id: "a3", title: "Maintenance terjadwal", message: "Akan ada maintenance pada 25 Mei 2026 pukul 01:00-03:00 WIB.", audience: "all", status: "scheduled", scheduledAt: "2026-05-25T01:00:00+07:00", sentAt: null, createdAt: "2026-05-18T11:00:00+07:00" },
-];
 
 type FormState = {
   title: string;
   message: string;
+  type: AnnouncementType;
   audience: Audience;
   scheduleMode: "now" | "schedule" | "draft";
   scheduledAt: string;
@@ -110,41 +119,48 @@ type FormState = {
 const emptyForm: FormState = {
   title: "",
   message: "",
+  type: "info",
   audience: "all",
   scheduleMode: "draft",
   scheduledAt: "",
 };
 
-async function tryFetchAnnouncements(): Promise<Announcement[] | null> {
-  try {
-    const res = await fetch("/api/backend/platform/announcements", { cache: "no-store", credentials: "include" });
-    if (!res.ok) return null;
-    const payload = (await res.json()) as { data?: ApiAnnouncement[] };
-    return Array.isArray(payload.data) ? payload.data.map(mapAnnouncement) : null;
-  } catch {
-    return null;
-  }
+async function tryFetchAnnouncements(): Promise<Announcement[]> {
+  const res = await fetch("/api/backend/platform/announcements", { cache: "no-store", credentials: "include" });
+  if (res.status === 401) { redirectToLogin(); throw new Error("Sesi berakhir."); }
+  const payload = (await res.json().catch(() => null)) as { data?: ApiAnnouncement[]; error?: { message?: string } } | null;
+  if (!res.ok) throw new Error(payload?.error?.message ?? `Gagal memuat pengumuman (${res.status})`);
+  return Array.isArray(payload?.data) ? payload.data.map(mapAnnouncement) : [];
 }
 
 export default function AnnouncementsPage() {
-  const [items, setItems] = useState<Announcement[]>(SEED);
-  const [source, setSource] = useState<"demo" | "api">("demo");
+  const [items, setItems] = useState<Announcement[]>([]);
   const [form, setForm] = useState<FormState>(emptyForm);
   const [preview, setPreview] = useState(false);
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<"all" | AnnouncementStatus>("all");
   const [notice, setNotice] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [loading, setLoading] = useState(true);
+
+  async function load() {
+    setLoading(true);
+    setError(null);
+    try {
+      setItems(await tryFetchAnnouncements());
+    } catch (e) {
+      setItems([]);
+      setError(e instanceof Error ? e.message : "Gagal memuat pengumuman.");
+    } finally {
+      setLoading(false);
+    }
+  }
 
   useEffect(() => {
-    let active = true;
-    void (async () => {
-      const data = await tryFetchAnnouncements();
-      if (!active || !data || data.length === 0) return;
-      setItems(data);
-      setSource("api");
-    })();
-    return () => { active = false; };
+    // Muat data awal dari backend.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    void load();
   }, []);
 
   const filtered = useMemo(() => {
@@ -162,28 +178,18 @@ export default function AnnouncementsPage() {
 
   async function submit() {
     if (!form.title.trim() || !form.message.trim()) {
-      setNotice("Judul dan pesan wajib diisi.");
+      setError("Judul dan pesan wajib diisi.");
       return;
     }
     if (form.scheduleMode === "schedule" && !form.scheduledAt) {
-      setNotice("Pilih waktu jadwal kirim.");
+      setError("Pilih waktu jadwal kirim.");
       return;
     }
 
     setBusy(true);
+    setError(null);
     setNotice(null);
-    const now = new Date().toISOString();
     const status: AnnouncementStatus = form.scheduleMode === "now" ? "sent" : form.scheduleMode === "schedule" ? "scheduled" : "draft";
-    const local: Announcement = {
-      id: `local-${Date.now()}`,
-      title: form.title.trim(),
-      message: form.message.trim(),
-      audience: form.audience,
-      status,
-      scheduledAt: form.scheduleMode === "schedule" ? new Date(form.scheduledAt).toISOString() : null,
-      sentAt: status === "sent" ? now : null,
-      createdAt: now,
-    };
 
     try {
       const res = await fetch("/api/backend/platform/announcements", {
@@ -191,31 +197,29 @@ export default function AnnouncementsPage() {
         credentials: "include",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          title: local.title,
-          body: local.message,
-          type: "info",
-          audience: mapAudienceToApi(local.audience),
+          title: form.title.trim(),
+          body: form.message.trim(),
+          type: form.type,
+          audience: form.audience,
           isActive: status !== "draft",
-          startsAt: local.scheduledAt ?? new Date().toISOString(),
+          startsAt: form.scheduleMode === "schedule" ? new Date(form.scheduledAt).toISOString() : new Date().toISOString(),
           endsAt: null,
         }),
       });
       const payload = (await res.json().catch(() => null)) as { data?: ApiAnnouncement; error?: { message?: string } } | null;
-      if (res.ok && payload?.data) {
-        setItems((prev) => [mapAnnouncement(payload.data as ApiAnnouncement), ...prev]);
-        setSource("api");
-      } else {
-        setItems((prev) => [local, ...prev]);
-        if (!res.ok) setNotice(payload?.error?.message ?? `Gagal menyimpan ke backend (${res.status}). Ditampilkan lokal.`);
+      if (res.status === 401) { redirectToLogin(); return; }
+      if (!res.ok || !payload?.data) {
+        throw new Error(payload?.error?.message ?? `Gagal menyimpan pengumuman (${res.status}).`);
       }
-    } catch {
-      setItems((prev) => [local, ...prev]);
+      setItems((prev) => [mapAnnouncement(payload.data as ApiAnnouncement), ...prev]);
+      setNotice(status === "sent" ? "Pengumuman dikirim." : status === "scheduled" ? "Pengumuman dijadwalkan." : "Draft pengumuman disimpan.");
+      setForm(emptyForm);
+      setPreview(false);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Gagal menyimpan pengumuman.");
+    } finally {
+      setBusy(false);
     }
-
-    setNotice(status === "sent" ? "Pengumuman dikirim." : status === "scheduled" ? "Pengumuman dijadwalkan." : "Draft pengumuman disimpan.");
-    setForm(emptyForm);
-    setPreview(false);
-    setBusy(false);
   }
 
   const counts = {
@@ -232,11 +236,8 @@ export default function AnnouncementsPage() {
         description="Buat pengumuman, pilih target audiens, jadwalkan pengiriman, dan pantau riwayat."
       />
 
-      {source === "demo" ? (
-        <Banner tone="warning">
-          Data contoh karena backend belum bisa dihubungi. Pengumuman baru tetap dicoba dikirim ke backend.
-        </Banner>
-      ) : null}
+      {loading ? <Banner tone="info">Memuat pengumuman…</Banner> : null}
+      {error ? <Banner tone="danger">{error}</Banner> : null}
       {notice ? <Banner tone="success">{notice}</Banner> : null}
 
       <KpiGrid className="sm:grid-cols-3 xl:grid-cols-3">
@@ -267,6 +268,12 @@ export default function AnnouncementsPage() {
                 </Select>
               </div>
               <div className="space-y-2">
+                <Label htmlFor="ann-type">Jenis pengumuman</Label>
+                <Select id="ann-type" value={form.type} onChange={(e) => update("type", e.target.value as AnnouncementType)}>
+                  {Object.entries(announcementTypeLabel).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                </Select>
+              </div>
+              <div className="space-y-2 sm:col-span-2">
                 <Label htmlFor="ann-mode">Mode kirim</Label>
                 <Select id="ann-mode" value={form.scheduleMode} onChange={(e) => update("scheduleMode", e.target.value as FormState["scheduleMode"])}>
                   <option value="draft">Simpan sebagai draft</option>
@@ -296,7 +303,7 @@ export default function AnnouncementsPage() {
               <div className="rounded-xl border border-brand-200 bg-brand-50/40 p-4">
                 <p className="text-[11px] font-semibold uppercase tracking-wide text-brand-600">Preview</p>
                 <p className="mt-2 text-base font-semibold text-slate-900">{form.title || "(Judul pengumuman)"}</p>
-                <p className="mt-1 text-xs text-slate-500">Target: {audienceLabel[form.audience]}{form.scheduleMode === "schedule" && form.scheduledAt ? ` · Jadwal: ${formatDateTime(form.scheduledAt)}` : ""}</p>
+                <p className="mt-1 text-xs text-slate-500">{announcementTypeLabel[form.type]} · Target: {audienceLabel[form.audience]}{form.scheduleMode === "schedule" && form.scheduledAt ? ` · Jadwal: ${formatDateTime(form.scheduledAt)}` : ""}</p>
                 <p className="mt-3 whitespace-pre-wrap text-sm text-slate-700">{form.message || "(Isi pesan akan tampil di sini)"}</p>
               </div>
             ) : null}
@@ -316,7 +323,6 @@ export default function AnnouncementsPage() {
                 <option value="draft">Draft</option>
                 <option value="scheduled">Terjadwal</option>
                 <option value="sent">Terkirim</option>
-                <option value="failed">Gagal</option>
               </Select>
             </div>
           </CardHeader>
@@ -331,7 +337,10 @@ export default function AnnouncementsPage() {
                       <p className="font-semibold text-slate-900">{item.title}</p>
                       <p className="mt-1 text-xs text-slate-500">Target: {audienceLabel[item.audience]}</p>
                     </div>
-                    <Badge tone={statusTone(item.status)}>{statusLabel[item.status]}</Badge>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Badge tone={announcementTypeTone(item.type)}>{announcementTypeLabel[item.type]}</Badge>
+                      <Badge tone={statusTone(item.status)}>{statusLabel[item.status]}</Badge>
+                    </div>
                   </div>
                   <p className="mt-2 line-clamp-2 text-sm text-slate-600">{item.message}</p>
                   <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-slate-400">

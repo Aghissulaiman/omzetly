@@ -861,56 +861,35 @@ export default function PosPage() {
                 Keranjang kosong. Klik produk untuk menambah.
               </p>
             ) : (
-              <div className="space-y-3">
+              <div className="space-y-2">
                 {cart.map((item) => (
                   <div
                     key={item.productId}
-                    className="rounded-xl border border-slate-200 p-3"
+                    className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 px-3 py-2"
                   >
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="min-w-0">
-                        <p className="font-medium text-slate-900">
-                          {item.name}
-                        </p>
-                        <p className="text-sm text-slate-500">
-                          {formatCurrency(item.price)}
-                        </p>
-                      </div>
+                    <p className="min-w-0 flex-1 truncate font-medium text-slate-900">
+                      {item.name}
+                    </p>
+                    <div className="inline-flex shrink-0 items-center rounded-lg border border-slate-200">
                       <button
                         type="button"
-                        className="text-xs text-rose-600 hover:underline"
-                        onClick={() => updateQty(item.productId, 0)}
+                        className="px-2.5 py-1 text-slate-700 hover:bg-slate-50"
+                        onClick={() => updateQty(item.productId, item.qty - 1)}
+                        aria-label={`Kurangi ${item.name}`}
                       >
-                        Hapus
+                        -
                       </button>
-                    </div>
-                    <div className="mt-3 flex items-center justify-between gap-3">
-                      <div className="inline-flex items-center rounded-lg border border-slate-200">
-                        <button
-                          type="button"
-                          className="px-3 py-1.5 text-slate-700 hover:bg-slate-50"
-                          onClick={() =>
-                            updateQty(item.productId, item.qty - 1)
-                          }
-                        >
-                          -
-                        </button>
-                        <span className="min-w-10 px-2 text-center text-sm font-medium">
-                          {item.qty}
-                        </span>
-                        <button
-                          type="button"
-                          className="px-3 py-1.5 text-slate-700 hover:bg-slate-50"
-                          onClick={() =>
-                            updateQty(item.productId, item.qty + 1)
-                          }
-                        >
-                          +
-                        </button>
-                      </div>
-                      <p className="font-semibold text-slate-900">
-                        {formatCurrency(item.price * item.qty)}
-                      </p>
+                      <span className="min-w-8 px-1 text-center text-sm font-medium">
+                        {item.qty}
+                      </span>
+                      <button
+                        type="button"
+                        className="px-2.5 py-1 text-slate-700 hover:bg-slate-50"
+                        onClick={() => updateQty(item.productId, item.qty + 1)}
+                        aria-label={`Tambah ${item.name}`}
+                      >
+                        +
+                      </button>
                     </div>
                   </div>
                 ))}

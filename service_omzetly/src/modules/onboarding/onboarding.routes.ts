@@ -7,7 +7,6 @@ import {
   cancelRegistrationSchema,
   completeOAuthSchema,
   completeOnboardingSchema,
-  completeRegistrationSchema,
   finalizeRegistrationSchema,
   resendOtpSchema,
   startRegisterSchema,
@@ -61,17 +60,19 @@ onboardingRouter.post(
   }),
 );
 
-onboardingRouter.post(
-  '/register/complete',
-  authLimiter,
-  validate(completeRegistrationSchema),
-  asyncHandler(async (req, res) => {
-    const data = await service.completeRegistration(
-      req.validated.body as Parameters<typeof service.completeRegistration>[0],
-    );
-    ok(res, data);
-  }),
-);
+// Endpoint lama yang menerbitkan sesi langsung setelah registrasi tanpa OTP.
+// Registrasi sekarang memakai /register + /register/finalize; sesi hanya terbit
+// setelah login OTP terverifikasi.
+onboardingRouter.post('/register/complete', (_req, res) => {
+  res.status(410).json({
+    success: false,
+    error: {
+      code: 'GONE',
+      message:
+        'Penyelesaian registrasi dengan sesi langsung sudah dinonaktifkan. Selesaikan registrasi lalu masuk dengan OTP.',
+    },
+  });
+});
 
 onboardingRouter.post(
   '/register/finalize',

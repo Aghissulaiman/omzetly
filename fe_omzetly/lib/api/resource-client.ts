@@ -4,8 +4,8 @@ import { apiList, apiRequest, proxyPath } from "./proxy";
  * Helper client-side untuk modul resource.
  *
  * Semua request melewati route proxy `/api/backend/...` agar cookie sesi
- * diteruskan ke backend. Fungsi di sini sengaja tidak melempar error saat
- * response kosong: pemanggil tetap bisa memakai fallback state lokal.
+ * diteruskan ke backend. Response kosong dikembalikan sebagai array kosong;
+ * tidak ada data contoh yang dibuat di sisi klien.
  */
 
 type EnvelopeLike<T> = { success?: boolean; data?: T };
