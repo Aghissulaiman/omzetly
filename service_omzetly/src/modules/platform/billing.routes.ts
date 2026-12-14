@@ -5,6 +5,7 @@ import { paginationQuery, uuid } from '../../common/schema';
 import { requestContext } from '../../database/context';
 import { table } from '../../database/pool';
 import { validate } from '../../middleware/validate';
+import { asStringFeatures, derivePlanTier } from '../../common/plan-features';
 import { logPlatformAudit } from './platform-audit';
 
 export const billingRouter = Router();
@@ -135,6 +136,7 @@ const planCreateSchema = z.object({
   isActive: z.boolean().default(true),
   isFeatured: z.boolean().default(false),
   sortOrder: z.coerce.number().int().min(0).max(9999).default(0),
+  maxPurchasesPerTenant: z.coerce.number().int().positive().max(9999).nullable().optional(),
 });
 
 const planUpdateSchema = z.object({
@@ -153,6 +155,7 @@ const planUpdateSchema = z.object({
   isActive: z.boolean().optional(),
   isFeatured: z.boolean().optional(),
   sortOrder: z.coerce.number().int().min(0).max(9999).optional(),
+  maxPurchasesPerTenant: z.coerce.number().int().positive().max(9999).nullable().optional(),
 });
 
 billingRouter.post(
@@ -164,8 +167,8 @@ billingRouter.post(
     const result = await db.query(
       `INSERT INTO ${table('plans')}
          (code, name, description, price_monthly, duration_days, features,
-          is_active, is_featured, sort_order)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING *`,
+          is_active, is_featured, sort_order, max_purchases_per_tenant)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING *`,
       [
         body.code,
         body.name,
@@ -176,6 +179,7 @@ billingRouter.post(
         body.isActive,
         body.isFeatured,
         body.sortOrder,
+        body.maxPurchasesPerTenant ?? null,
       ],
     );
     await logPlatformAudit(req, 'plan.create', 'plan', result.rows[0].id, {
@@ -203,6 +207,7 @@ billingRouter.patch(
       isActive: 'is_active',
       isFeatured: 'is_featured',
       sortOrder: 'sort_order',
+      maxPurchasesPerTenant: 'max_purchases_per_tenant',
     };
     for (const [key, column] of Object.entries(mapping)) {
       const value = (body as Record<string, unknown>)[key];
@@ -232,6 +237,22 @@ billingRouter.patch(
       });
       return;
     }
+
+    // Editing a plan's features should immediately affect existing subscribers:
+    // keep tenants.plan_tier (used by reports/forecasts) aligned with the plan.
+    const updatedPlan = result.rows[0];
+    const tier = derivePlanTier(asStringFeatures(updatedPlan.features));
+    await requestContext.db().query(
+      `UPDATE ${table('tenants')} t
+       SET plan_tier = $2
+       FROM ${table('subscriptions')} s
+       WHERE s.tenant_id = t.id
+         AND s.plan_id = $1
+         AND s.status IN ('active', 'trialing')
+         AND (s.current_period_end IS NULL OR s.current_period_end > now())`,
+      [id, tier],
+    );
+
     await logPlatformAudit(req, 'plan.update', 'plan', id, body);
     ok(res, result.rows[0]);
   }),
@@ -339,6 +360,25 @@ billingRouter.patch(
         .json({ success: false, error: { code: 'NOT_FOUND', message: 'Subscription not found' } });
       return;
     }
+
+    // Switching a subscription's plan must also switch the tenant's feature
+    // tier so the cashier shell, reports, and forecasts follow the new plan.
+    if (body.planId !== undefined) {
+      const planRow = await requestContext
+        .db()
+        .query<{ features: unknown }>(`SELECT features FROM ${table('plans')} WHERE id = $1`, [
+          body.planId,
+        ]);
+      const tier = derivePlanTier(asStringFeatures(planRow.rows[0]?.features));
+      await requestContext.db().query(
+        `UPDATE ${table('tenants')} t
+         SET plan_tier = $2
+         FROM ${table('subscriptions')} s
+         WHERE s.id = $1 AND t.id = s.tenant_id`,
+        [id, tier],
+      );
+    }
+
     await logPlatformAudit(req, 'subscription.update', 'subscription', id, body);
     ok(res, result.rows[0]);
   }),

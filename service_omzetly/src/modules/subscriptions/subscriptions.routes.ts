@@ -31,6 +31,15 @@ subscriptionsRouter.get(
   }),
 );
 
+// Authenticated: sertakan info pemakaian paket untuk tenant ini (agar FE bisa sembunyikan paket yang sudah habis limit).
+subscriptionsRouter.get(
+  '/plans/for-me',
+  authenticate,
+  asyncHandler(async (req, res) => {
+    ok(res, await service.listPlans(req.user!.tenantId));
+  }),
+);
+
 subscriptionsRouter.get(
   '/current',
   authenticate,
@@ -78,5 +87,13 @@ subscriptionsRouter.post(
   authenticate,
   asyncHandler(async (req, res) => {
     ok(res, await service.cancelPending(req.user!.tenantId));
+  }),
+);
+
+subscriptionsRouter.get(
+  '/history',
+  authenticate,
+  asyncHandler(async (req, res) => {
+    ok(res, await service.listPaymentHistory(req.user!.tenantId));
   }),
 );

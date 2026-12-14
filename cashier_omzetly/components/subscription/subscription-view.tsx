@@ -190,6 +190,15 @@ function PlanCard({
   onSelect: (planId: string) => void;
 }) {
   const isCurrent = current.plan?.id === plan.id;
+  const canCheckout = !busy;
+  const label = current.active
+    ? isCurrent
+      ? "Perpanjang sekarang"
+      : "Upgrade / ganti paket"
+    : isCurrent
+      ? "Pilih paket ini"
+      : "Pilih paket ini";
+
   return (
     <div
       className={[
@@ -227,15 +236,21 @@ function PlanCard({
           type="button"
           variant={selected ? "primary" : "secondary"}
           className="w-full"
-          disabled={busy || current.active}
+          disabled={!canCheckout}
           onClick={() => onSelect(plan.id)}
         >
-          {current.active
-            ? "Tersedia saat masa aktif berakhir"
-            : isCurrent
-              ? "Pilih paket ini"
-              : "Pilih paket ini"}
+          {busy ? "Memproses..." : label}
         </Button>
+        {current.active && isCurrent ? (
+          <p className="mt-2 text-center text-[11px] text-slate-500">
+            Perpanjangan membuat periode baru yang berjalan bersamaan. Sisa waktu tiap periode ditampilkan terpisah.
+          </p>
+        ) : null}
+        {current.active && !isCurrent ? (
+          <p className="mt-2 text-center text-[11px] text-slate-500">
+            Upgrade bisa dilakukan sekarang tanpa menunggu masa aktif berakhir.
+          </p>
+        ) : null}
       </div>
     </div>
   );
@@ -254,12 +269,18 @@ export function SubscriptionView() {
   async function load() {
     try {
       const [plans, current] = await Promise.all([
-        subscriptionApi<SubscriptionPlan[]>("/api/backend/subscriptions/plans"),
+        subscriptionApi<SubscriptionPlan[]>("/api/backend/subscriptions/plans/for-me"),
         subscriptionApi<CurrentSubscription>(
           "/api/backend/subscriptions/current",
         ),
       ]);
-      setState({ kind: "ready", plans, current });
+      const visiblePlans = plans.filter((p) => {
+        const max = p.maxPurchasesPerTenant;
+        const used = p.purchasesUsed ?? 0;
+        if (max == null) return true; // tanpa batas
+        return used < max; // sembunyikan jika sudah habis limit
+      });
+      setState({ kind: "ready", plans: visiblePlans, current });
     } catch (error) {
       setState({
         kind: "error",
@@ -421,9 +442,14 @@ export function SubscriptionView() {
             Kelola paket, masa berlaku, dan perpanjangan langganan kasir Anda.
           </p>
         </div>
-        <ButtonLink href="/settings" variant="secondary" size="sm">
-          Kembali ke pengaturan
-        </ButtonLink>
+        <div className="flex items-center gap-2">
+          <ButtonLink href={"/subscription/history" as const} variant="secondary" size="sm">
+            Riwayat pembayaran
+          </ButtonLink>
+          <ButtonLink href="/settings" variant="secondary" size="sm">
+            Kembali ke pengaturan
+          </ButtonLink>
+        </div>
       </div>
 
       {notice ? (
@@ -526,6 +552,38 @@ export function SubscriptionView() {
               </div>
             </div>
 
+            {current.periods.length > 0 ? (
+              <div className="rounded-2xl border border-slate-200 p-4">
+                <p className="text-xs font-medium uppercase tracking-wide text-slate-500">
+                  Masa aktif terpisah
+                </p>
+                <p className="mt-1 text-xs text-slate-500">
+                  Setiap pembelian berjalan bersamaan. Sisa waktu dihitung per paket,
+                  tidak digabung menjadi satu total.
+                </p>
+                <div className="mt-3 space-y-2">
+                  {current.periods.map((period) => (
+                    <div
+                      key={period.invoiceId}
+                      className="flex items-start justify-between gap-3 rounded-lg border border-slate-100 bg-slate-50 px-3 py-2"
+                    >
+                      <div className="min-w-0">
+                        <p className="text-sm font-medium text-slate-900">
+                          {period.planName}
+                        </p>
+                        <p className="text-xs text-slate-500">
+                          Aktif sampai {formatDate(period.expiresAt)}
+                        </p>
+                      </div>
+                      <Badge tone={period.daysRemaining > 0 ? "info" : "neutral"}>
+                        {period.daysRemaining} hari
+                      </Badge>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ) : null}
+
             {pending ? (
               <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4">
                 <div className="flex items-start gap-3">
@@ -599,8 +657,7 @@ export function SubscriptionView() {
                       {current.currentPeriodEnd
                         ? formatDate(current.currentPeriodEnd)
                         : "masa berlaku berakhir"}
-                      . Perpanjangan atau ganti paket bisa dilakukan setelah
-                      masa aktif berakhir.
+                      . Perpanjang atau ganti paket bisa dilakukan sekarang. Setiap pembelian punya masa aktif sendiri yang berjalan bersamaan.
                     </p>
                   </div>
                 </div>
@@ -623,6 +680,14 @@ export function SubscriptionView() {
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-3">
+            <div className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-[11px] text-slate-600">
+              <p>
+                <span className="font-medium text-slate-700">Masa aktif berjalan bersamaan:</span> setiap pembelian punya sisa waktunya sendiri dan tidak digabung menjadi satu total.
+              </p>
+              <p className="mt-1">
+                <span className="font-medium text-slate-700">Contoh:</span> trial 30 hari lalu beli paket 30 hari tetap tampil terpisah (bukan 60 hari).
+              </p>
+            </div>
             {plans.map((plan) => (
               <PlanCard
                 key={plan.id}

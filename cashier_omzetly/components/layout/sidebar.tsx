@@ -297,11 +297,13 @@ function SidebarNav({
   onNavigate,
   planCode = "lite",
   role = "owner",
+  features = [],
 }: {
   collapsed?: boolean;
   onNavigate?: () => void;
   planCode?: PlanCode;
   role?: TenantRole;
+  features?: string[];
 }) {
   const pathname = usePathname();
   const [hoveredGroupId, setHoveredGroupId] = useState<string | null>(null);
@@ -311,8 +313,8 @@ function SidebarNav({
   }));
 
   const visibleGroups = useMemo(
-    () => filterNavGroups(navGroups, { planCode, role }),
-    [planCode, role],
+    () => filterNavGroups(navGroups, { planCode, role, features }),
+    [planCode, role, features],
   );
 
   function toggle(id: string, current: boolean) {
@@ -421,9 +423,11 @@ function SidebarFooter({ collapsed = false }: { collapsed?: boolean }) {
 export function Sidebar({
   planCode = "lite",
   role = "owner",
+  features = [],
 }: {
   planCode?: PlanCode;
   role?: TenantRole;
+  features?: string[];
 }) {
   const [collapsed, setCollapsed] = useState(false);
 
@@ -466,6 +470,7 @@ export function Sidebar({
         collapsed={collapsed}
         planCode={planCode}
         role={role}
+        features={features}
       />
       <SidebarFooter collapsed={collapsed} />
     </aside>
@@ -480,11 +485,13 @@ export function MobileSidebar({
   onClose,
   planCode = "lite",
   role = "owner",
+  features = [],
 }: {
   open: boolean;
   onClose: () => void;
   planCode?: PlanCode;
   role?: TenantRole;
+  features?: string[];
 }) {
   const pathname = usePathname();
 
@@ -524,7 +531,12 @@ export function MobileSidebar({
           </button>
         </div>
         <div className="border-t border-slate-100" />
-        <SidebarNav onNavigate={onClose} planCode={planCode} role={role} />
+        <SidebarNav
+          onNavigate={onClose}
+          planCode={planCode}
+          role={role}
+          features={features}
+        />
         <SidebarFooter />
       </aside>
     </div>

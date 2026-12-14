@@ -43,11 +43,12 @@ export function Button({
   );
 }
 
-type ButtonLinkProps = Omit<ComponentProps<typeof Link>, "children"> & {
+type ButtonLinkProps = Omit<ComponentProps<typeof Link>, "children" | "href"> & {
   className?: string;
   variant?: Variant;
   size?: Size;
   children: ReactNode;
+  href: ComponentProps<typeof Link>["href"] | (string & {});
 };
 
 export function ButtonLink({
@@ -55,10 +56,15 @@ export function ButtonLink({
   size = "md",
   className,
   children,
+  href,
   ...props
 }: ButtonLinkProps) {
   return (
-    <Link className={cn(base, variants[variant], sizes[size], className)} {...props}>
+    <Link
+      href={href as ComponentProps<typeof Link>["href"]}
+      className={cn(base, variants[variant], sizes[size], className)}
+      {...props}
+    >
       {children}
     </Link>
   );

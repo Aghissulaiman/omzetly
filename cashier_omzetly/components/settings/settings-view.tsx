@@ -40,6 +40,10 @@ import {
   subscriptionApi,
   type CurrentSubscription,
 } from "@/lib/api/subscription";
+import {
+  hasFeatureAccess,
+  hasFeatureCatalog,
+} from "@/components/layout/nav-config";
 import { initials, roleLabel } from "@/lib/format";
 import {
   clearQrisSettings,
@@ -331,7 +335,7 @@ export function SettingsView() {
   const [form, setForm] = useState<TenantForm>(emptyForm);
   const [loadingTenant, setLoadingTenant] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [savingPlan, setSavingPlan] = useState(false);
+
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<{
     tone: "success" | "warning";
@@ -447,39 +451,7 @@ export function SettingsView() {
     setNotice(null);
   }
 
-  async function handlePlanTierChange(next: "lite" | "advance") {
-    if (savingPlan || next === form.planTier) return;
-    setSavingPlan(true);
-    setError(null);
-    setNotice(null);
-    try {
-      const envelope = await apiSend<TenantRow>("/tenants/me", "PATCH", {
-        planTier: next,
-      });
-      setTenant(envelope.data);
-      setForm(toForm(envelope.data));
-      setNotice({
-        tone: "success",
-        message:
-          next === "advance"
-            ? "Paket ADVANCE aktif. Menu lengkap sekarang tersedia."
-            : "Paket LITE aktif. Menu lanjutan disembunyikan.",
-      });
-      // Refresh the server layout so the sidebar and route guards pick up the
-      // new tier immediately.
-      router.refresh();
-    } catch (cause) {
-      setNotice({
-        tone: "warning",
-        message:
-          cause instanceof Error
-            ? cause.message
-            : "Gagal mengubah paket keanggotaan.",
-      });
-    } finally {
-      setSavingPlan(false);
-    }
-  }
+  // Plan tier mengikuti langganan yang dibeli (bukan diubah manual dari settings).
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -501,7 +473,6 @@ export function SettingsView() {
         businessType: form.businessType.trim(),
         timezone: form.timezone,
         currency: form.currency,
-        planTier: form.planTier,
       });
       setTenant(envelope.data);
       setForm(toForm(envelope.data));
@@ -818,92 +789,89 @@ export function SettingsView() {
                 Keanggotaan &amp; paket fitur
               </CardTitle>
               <CardDescription>
-                Pilih tingkat fitur yang tampil di aplikasi kasir. Perubahan
-                langsung diterapkan ke menu setelah disimpan.
+                Paket dan akses fitur mengikuti langganan yang Anda beli. Perubahan paket hanya bisa dilakukan lewat upgrade/perpanjangan.
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
-              <div className="grid gap-3 sm:grid-cols-2">
-                {(
-                  [
-                    {
-                      value: "lite" as const,
-                      title: "LITE",
-                      description:
-                        "Kasir, produk & barcode, stok sederhana, biaya, arus kas, forecast, dan laporan inti.",
-                    },
-                    {
-                      value: "advance" as const,
-                      title: "ADVANCE",
-                      description:
-                        "Semua modul LITE plus resep, pembelian, multi cabang, traceability, margin, valuasi, dan audit.",
-                    },
-                  ] as const
-                ).map((option) => {
-                  const active = form.planTier === option.value;
-                  return (
-                    <button
-                      key={option.value}
-                      type="button"
-                      onClick={() => void handlePlanTierChange(option.value)}
-                      disabled={savingPlan}
-                      aria-pressed={active}
-                      className={`rounded-xl border p-4 text-left transition ${
-                        active
-                          ? "border-brand-500 bg-brand-50/70 ring-1 ring-brand-500/30"
-                          : "border-slate-200 bg-white hover:border-brand-300 hover:bg-slate-50"
-                      }`}
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-sm font-semibold text-slate-900">
-                          {option.title}
-                        </span>
-                        {active ? (
-                          <Badge tone="success">Aktif</Badge>
-                        ) : savingPlan ? (
-                          <span className="text-[11px] text-slate-400">
-                            Menyimpan…
-                          </span>
-                        ) : (
-                          <span className="text-[11px] font-medium text-brand-700">
-                            Pilih
-                          </span>
-                        )}
+              <div className="rounded-xl border border-brand-200 bg-brand-50/50 p-4">
+                <p className="text-xs font-medium uppercase tracking-wide text-slate-500">Paket Anda</p>
+                <div className="mt-1 flex flex-wrap items-center gap-2">
+                  <p className="text-lg font-semibold text-slate-900">
+                    {subscription?.plan?.name ?? (form.planTier === "advance" ? "ADVANCE" : form.planTier === "lite" ? "LITE" : "Free")}
+                  </p>
+                  <Badge tone={subscription?.active ? "success" : subscription?.pending ? "warning" : "neutral"}>
+                    {subscription?.active ? "Aktif" : subscription?.pending ? "Menunggu pembayaran" : "Belum aktif"}
+                  </Badge>
+                </div>
+                <div className="mt-3 space-y-1 text-sm text-slate-600">
+                  <p>
+                    Masa aktif sampai:{" "}
+                    <span className="font-medium text-slate-900">
+                      {subscription?.currentPeriodEnd
+                        ? new Date(subscription.currentPeriodEnd).toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric" })
+                        : "-"}
+                    </span>
+                  </p>
+                  {typeof subscription?.daysRemaining === "number" ? (
+                    <p>Sisa waktu: <span className="font-medium text-slate-900">{subscription.daysRemaining} hari</span></p>
+                  ) : null}
+                </div>
+
+                {subscription?.periods && subscription.periods.length > 0 ? (
+                  <div className="mt-3 space-y-2">
+                    <p className="text-xs font-medium uppercase tracking-wide text-slate-500">
+                      Masa aktif terpisah
+                    </p>
+                    <p className="text-[11px] text-slate-500">
+                      Setiap pembelian berjalan bersamaan. Sisa waktu dihitung per paket, tidak digabung.
+                    </p>
+                    {subscription.periods.map((period) => (
+                      <div
+                        key={period.invoiceId}
+                        className="flex items-start justify-between gap-3 rounded-lg border border-slate-200 bg-white px-3 py-2"
+                      >
+                        <div className="min-w-0">
+                          <p className="text-sm font-medium text-slate-900">{period.planName}</p>
+                          <p className="text-[11px] text-slate-500">
+                            Aktif sampai{" "}
+                            {new Date(period.expiresAt).toLocaleDateString("id-ID", {
+                              day: "numeric",
+                              month: "long",
+                              year: "numeric",
+                            })}
+                          </p>
+                        </div>
+                        <Badge tone={period.daysRemaining > 0 ? "info" : "neutral"}>
+                          {period.daysRemaining} hari
+                        </Badge>
                       </div>
-                      <p className="mt-2 text-xs leading-5 text-slate-600">
-                        {option.description}
-                      </p>
-                    </button>
-                  );
-                })}
+                    ))}
+                  </div>
+                ) : null}
+
+                <p className="mt-3 text-xs text-slate-500">
+                  Akses fitur mengikuti paket yang dibeli. Untuk upgrade atau perpanjang, gunakan tombol di bawah.
+                </p>
               </div>
-              <p className="text-xs leading-5 text-slate-500">
-                Paket ini mengatur menu yang tersedia, terpisah dari tagihan
-                langganan. Anda dapat berpindah paket kapan saja.
-              </p>
-              {notice ? (
-                <p
-                  className={
-                    notice.tone === "success"
-                      ? "rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-700"
-                      : "rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-700"
-                  }
-                >
-                  {notice.message}
-                </p>
-              ) : null}
-              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4">
-                <p className="text-xs text-slate-500">
-                  Langganan aktif:{" "}
-                  <span className="font-medium text-slate-700">
-                    {subscription?.active
-                      ? subscription.plan?.name ?? "Aktif"
-                      : "Belum aktif"}
-                  </span>
-                </p>
-                <ButtonLink href="/subscription" variant="secondary" size="sm">
-                  Kelola langganan
+
+              <div className="flex flex-wrap gap-2 border-t border-slate-100 pt-4">
+                <ButtonLink href="/subscription" variant="primary" size="sm">
+                  Upgrade / Ganti Paket
                 </ButtonLink>
+                <ButtonLink href="/subscription" variant="secondary" size="sm">
+                  Perpanjang Sekarang
+                </ButtonLink>
+                <ButtonLink href={"/subscription/history" as const} variant="ghost" size="sm">
+                  Riwayat pembayaran
+                </ButtonLink>
+              </div>
+              <div className="space-y-1 text-[11px] text-slate-500">
+                <p>
+                  <span className="font-medium text-slate-600">Masa aktif berjalan bersamaan:</span> setiap pembelian punya sisa waktunya sendiri dan tidak digabung menjadi satu total.
+                </p>
+                <p>
+                  <span className="font-medium text-slate-600">Contoh:</span> trial 30 hari lalu beli paket 30 hari tetap tampil terpisah (bukan 60 hari).
+                </p>
               </div>
             </CardContent>
           </Card>
@@ -914,7 +882,9 @@ export function SettingsView() {
 
       {/* ==================== IZIN PERAN ==================== */}
       {section === "peran" ? (
-        form.planTier === "advance" ? (
+        (hasFeatureCatalog(subscription?.plan?.features)
+          ? hasFeatureAccess(subscription?.plan?.features, "Izin peran")
+          : form.planTier === "advance") ? (
           <RolesSection />
         ) : (
           <Card>

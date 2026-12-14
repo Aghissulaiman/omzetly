@@ -19,6 +19,7 @@ import {
 } from '../../common/midtrans';
 import { requestContext } from '../../database/context';
 import { table } from '../../database/pool';
+import { asStringFeatures, derivePlanTier } from '../../common/plan-features';
 import { withTransaction } from '../../database/transaction';
 import type { MidtransWebhookInput } from './subscriptions.schema';
 
@@ -33,6 +34,7 @@ type PlanRow = {
   is_active: boolean;
   is_featured: boolean;
   sort_order: number;
+  max_purchases_per_tenant: number | null;
 };
 
 type SubscriptionRow = {
@@ -70,6 +72,8 @@ type InvoiceStatusRow = {
   period_days: number | null;
   amount: string | number;
   status: string;
+  activated_at: Date | string | null;
+  expires_at: Date | string | null;
   subscription_plan_id: string | null;
   subscription_period_days: number | null;
   subscription_order_id: string | null;
@@ -87,6 +91,18 @@ export type SubscriptionPlan = {
   isActive: boolean;
   isFeatured: boolean;
   sortOrder: number;
+  maxPurchasesPerTenant: number | null;
+  purchasesUsed?: number;
+};
+
+export type SubscriptionPeriod = {
+  invoiceId: string;
+  planId: string;
+  planName: string;
+  amount: number;
+  activatedAt: string;
+  expiresAt: string;
+  daysRemaining: number;
 };
 
 export type CurrentSubscription = {
@@ -101,6 +117,7 @@ export type CurrentSubscription = {
   pending: boolean;
   priceAmount: number | null;
   periodDays: number | null;
+  periods: SubscriptionPeriod[];
 };
 
 const SUBSCRIPTION_SELECT = `
@@ -121,7 +138,7 @@ function asFeatures(value: unknown): string[] {
   return value.filter((item): item is string => typeof item === 'string');
 }
 
-function serializePlan(row: PlanRow): SubscriptionPlan {
+function serializePlan(row: PlanRow, purchasesUsed?: number): SubscriptionPlan {
   return {
     id: row.id,
     code: row.code,
@@ -133,6 +150,8 @@ function serializePlan(row: PlanRow): SubscriptionPlan {
     isActive: row.is_active,
     isFeatured: row.is_featured,
     sortOrder: row.sort_order,
+    maxPurchasesPerTenant: row.max_purchases_per_tenant ?? null,
+    ...(purchasesUsed !== undefined ? { purchasesUsed } : {}),
   };
 }
 
@@ -148,6 +167,7 @@ function planFromSubscription(row: SubscriptionRow): SubscriptionPlan {
     isActive: row.plan_is_active,
     isFeatured: row.plan_is_featured,
     sortOrder: row.plan_sort_order,
+    maxPurchasesPerTenant: null,
   };
 }
 
@@ -177,6 +197,7 @@ function serializeSubscription(row: SubscriptionRow): CurrentSubscription {
     pending: row.status === 'pending',
     priceAmount: row.price_amount === null ? null : Number(row.price_amount),
     periodDays: row.period_days,
+    periods: [],
   };
 }
 
@@ -193,6 +214,7 @@ function emptySubscription(): CurrentSubscription {
     pending: false,
     priceAmount: null,
     periodDays: null,
+    periods: [],
   };
 }
 
@@ -202,13 +224,27 @@ function isCurrentlyActive(row: SubscriptionRow): boolean {
   return new Date(row.current_period_end).getTime() > Date.now();
 }
 
-export async function listPlans(): Promise<SubscriptionPlan[]> {
-  const result = await requestContext.db().query<PlanRow>(
+export async function listPlans(tenantId?: string): Promise<SubscriptionPlan[]> {
+  const db = requestContext.db();
+  const result = await db.query<PlanRow>(
     `SELECT * FROM ${table('plans')}
      WHERE is_active = true
      ORDER BY sort_order ASC, price_monthly ASC`,
   );
-  return result.rows.map(serializePlan);
+
+  let usedByPlan = new Map<string, number>();
+  if (tenantId) {
+    const used = await db.query<{ plan_id: string; count: number }>(
+      `SELECT plan_id, count(*)::int AS count
+       FROM ${table('invoices')}
+       WHERE tenant_id = $1 AND status = 'paid' AND plan_id IS NOT NULL
+       GROUP BY plan_id`,
+      [tenantId],
+    );
+    usedByPlan = new Map(used.rows.map((r) => [r.plan_id, Number(r.count)]));
+  }
+
+  return result.rows.map((row) => serializePlan(row, tenantId ? (usedByPlan.get(row.id) ?? 0) : undefined));
 }
 
 export async function getCurrent(tenantId: string): Promise<CurrentSubscription> {
@@ -230,7 +266,44 @@ export async function getCurrent(tenantId: string): Promise<CurrentSubscription>
     tenantId,
   ]);
   const row = result.rows[0];
-  return row ? serializeSubscription(row) : emptySubscription();
+  const base = row ? serializeSubscription(row) : emptySubscription();
+
+  // Each paid invoice is its own active window. Periods run concurrently, so
+  // trial and paid time are shown separately (not summed into one total).
+  const periodsResult = await db.query<{
+    invoice_id: string;
+    plan_id: string | null;
+    plan_name: string;
+    amount: string | number;
+    activated_at: Date | string;
+    expires_at: Date | string;
+    days_remaining: number;
+  }>(
+    `SELECT i.id AS invoice_id, i.plan_id, COALESCE(p.name, 'Langganan') AS plan_name, i.amount,
+            i.activated_at, i.expires_at,
+            GREATEST(0, CEIL(EXTRACT(EPOCH FROM (i.expires_at - now())) / 86400))::int AS days_remaining
+     FROM ${table('invoices')} i
+     LEFT JOIN ${table('plans')} p ON p.id = i.plan_id
+     WHERE i.tenant_id = $1
+       AND i.status = 'paid'
+       AND i.expires_at IS NOT NULL
+       AND i.expires_at > now()
+     ORDER BY i.expires_at ASC`,
+    [tenantId],
+  );
+
+  return {
+    ...base,
+    periods: periodsResult.rows.map((p) => ({
+      invoiceId: p.invoice_id,
+      planId: p.plan_id ?? '',
+      planName: p.plan_name,
+      amount: Number(p.amount),
+      activatedAt: toIso(p.activated_at) ?? '',
+      expiresAt: toIso(p.expires_at) ?? '',
+      daysRemaining: Number(p.days_remaining),
+    })),
+  };
 }
 
 type CheckoutPreparation =
@@ -264,10 +337,23 @@ export async function startCheckout(input: { userId: string; tenantId: string; p
       );
       const current = subscriptionResult.rows[0];
 
-      if (current && isCurrentlyActive(current)) {
-        throw new ConflictError(
-          'Langganan Anda masih aktif. Silakan perpanjang saat masa aktif berakhir.',
+      const renewingActive = !!(current && isCurrentlyActive(current));
+
+      if (plan.max_purchases_per_tenant != null) {
+        const used = await client.query<{ count: number }>(
+          `SELECT count(*)::int AS count
+           FROM ${table('invoices')}
+           WHERE tenant_id = $1 AND plan_id = $2 AND status = 'paid'`,
+          [input.tenantId, plan.id],
         );
+        const usedCount = used.rows[0]?.count ?? 0;
+        if (usedCount >= plan.max_purchases_per_tenant) {
+          throw new ConflictError(
+            plan.max_purchases_per_tenant === 1
+              ? 'Paket ini hanya bisa dibeli 1 kali per akun.'
+              : `Paket ini sudah mencapai batas pembelian (${plan.max_purchases_per_tenant}x) untuk akun ini.`,
+          );
+        }
       }
 
       if (
@@ -316,10 +402,20 @@ export async function startCheckout(input: { userId: string; tenantId: string; p
         `INSERT INTO ${table('subscriptions')}
            (tenant_id, plan_id, status, started_at, midtrans_order_id, midtrans_status,
             price_amount, period_days)
-         VALUES ($1, $2, 'pending', now(), $3, 'pending', $4, $5)
+         VALUES ($1, $2, $3, now(), $4, 'pending', $5, $6)
          ON CONFLICT (tenant_id) DO UPDATE SET
-           plan_id = EXCLUDED.plan_id,
-           status = 'pending',
+           plan_id = CASE
+             WHEN ${table('subscriptions')}.status = 'active'
+               AND ${table('subscriptions')}.current_period_end > now()
+             THEN ${table('subscriptions')}.plan_id
+             ELSE EXCLUDED.plan_id
+           END,
+           status = CASE
+             WHEN ${table('subscriptions')}.status = 'active'
+               AND ${table('subscriptions')}.current_period_end > now()
+             THEN 'active'
+             ELSE 'pending'
+           END,
            midtrans_order_id = EXCLUDED.midtrans_order_id,
            midtrans_transaction_id = NULL,
            midtrans_status = 'pending',
@@ -331,7 +427,7 @@ export async function startCheckout(input: { userId: string; tenantId: string; p
            canceled_at = NULL,
            updated_at = now()
          RETURNING id`,
-        [input.tenantId, plan.id, orderId, amount, periodDays],
+        [input.tenantId, plan.id, renewingActive ? 'active' : 'pending', orderId, amount, periodDays],
       );
       const subscriptionId = subscriptionUpsert.rows[0]!.id;
 
@@ -496,6 +592,7 @@ async function findInvoiceByOrderId(
 
   const result = await db.query<InvoiceStatusRow>(
     `SELECT i.id, i.subscription_id, i.plan_id, i.period_days, i.amount, i.status,
+            i.activated_at, i.expires_at,
             s.plan_id AS subscription_plan_id,
             s.period_days AS subscription_period_days,
             s.midtrans_order_id AS subscription_order_id,
@@ -524,43 +621,65 @@ async function activateSubscription(
     midtransStatus: string | null;
   },
 ): Promise<void> {
+  // Mark this invoice as paid and give it its own active window.
+  await client.query(
+    `UPDATE ${table('invoices')}
+     SET status = 'paid', paid_at = $2, midtrans_transaction_id = $3,
+         activated_at = $2,
+         expires_at = $2::timestamptz + make_interval(days => $4::int)
+     WHERE id = $1`,
+    [input.invoiceId, input.paidAt.toISOString(), input.transactionId, input.periodDays],
+  );
+
+  // Periods run concurrently: subscription stays active until the LATEST
+  // period ends. Recompute from all paid invoices (do NOT sum periods).
   await client.query(
     `UPDATE ${table('subscriptions')} s
      SET plan_id = $2,
          status = 'active',
-         current_period_end = GREATEST(
-           COALESCE(s.current_period_end, $3::timestamptz),
-           $3::timestamptz
-         ) + make_interval(days => $4::int),
+         current_period_end = (
+           SELECT MAX(i.expires_at)
+           FROM ${table('invoices')} i
+           WHERE i.subscription_id = s.id
+             AND i.status = 'paid'
+             AND i.expires_at IS NOT NULL
+         ),
          canceled_at = NULL,
-         midtrans_order_id = $5,
-         midtrans_transaction_id = $6,
-         midtrans_status = $7,
-         payment_type = $8,
+         midtrans_order_id = $3,
+         midtrans_transaction_id = $4,
+         midtrans_status = $5,
+         payment_type = $6,
          snap_token = NULL,
          snap_redirect_url = NULL,
-         price_amount = $9,
-         period_days = $4,
+         price_amount = $7,
+         period_days = $8,
          updated_at = now()
      WHERE s.id = $1`,
     [
       input.subscriptionId,
       input.planId,
-      input.paidAt.toISOString(),
-      input.periodDays,
       input.orderId,
       input.transactionId,
       input.midtransStatus,
       input.paymentType,
       input.amount,
+      input.periodDays,
     ],
   );
 
+  // Access tier follows the purchased plan (feature list drives LITE/ADVANCE).
+  // This also keeps reports/forecasts that still read tenants.plan_tier in sync.
+  const planResult = await client.query<{ features: unknown }>(
+    `SELECT features FROM ${table('plans')} WHERE id = $1`,
+    [input.planId],
+  );
+  const tier = derivePlanTier(asStringFeatures(planResult.rows[0]?.features));
   await client.query(
-    `UPDATE ${table('invoices')}
-     SET status = 'paid', paid_at = $2, midtrans_transaction_id = $3
-     WHERE id = $1`,
-    [input.invoiceId, input.paidAt.toISOString(), input.transactionId],
+    `UPDATE ${table('tenants')} t
+     SET plan_tier = $2
+     FROM ${table('subscriptions')} s
+     WHERE s.id = $1 AND t.id = s.tenant_id`,
+    [input.subscriptionId, tier],
   );
 }
 
@@ -596,6 +715,7 @@ async function applyTransactionStatus(
   db: PoolClient,
   invoice: InvoiceStatusRow,
   status: TransactionStatusInput,
+  orderId?: string | null,
 ): Promise<'paid' | 'pending' | 'canceled' | 'refunded' | 'ignored'> {
   const transactionStatus = (status.transaction_status ?? '').toLowerCase();
   const fraudStatus = (status.fraud_status ?? '').toLowerCase();
@@ -613,6 +733,9 @@ async function applyTransactionStatus(
   const refunded = ['refund', 'partial_refund', 'chargeback'].includes(transactionStatus);
 
   if (settled) {
+    // Idempotent: invoice already paid.
+    if (invoice.status === 'paid') return 'paid';
+
     const planId = invoice.plan_id ?? invoice.subscription_plan_id;
     if (!planId) {
       throw new BadRequestError('Paket langganan untuk pembayaran ini tidak ditemukan.');
@@ -624,12 +747,18 @@ async function applyTransactionStatus(
       periodDays: invoice.period_days ?? invoice.subscription_period_days ?? 30,
       amount: Number(invoice.amount),
       paidAt: new Date(),
-      orderId: null,
+      orderId: orderId ?? null,
       transactionId,
       paymentType,
       midtransStatus,
     });
     return 'paid';
+  }
+
+  // Don't let late expire/cancel events on a superseded (void) invoice
+  // downgrade an active subscription.
+  if (invoice.status === 'void') {
+    return 'ignored';
   }
 
   if (denied) {
@@ -691,12 +820,57 @@ export async function checkStatus(input: { tenantId: string; orderId: string }) 
     throw new NotFoundError('Transaksi pembayaran');
   }
 
-  if (invoice.status !== 'unpaid') {
-    return getCurrent(input.tenantId);
+  // Allow re-checking void invoices too: a superseded checkout may have been
+  // paid by the user on the old link (common when checkout was recreated).
+  if (invoice.status === 'unpaid' || invoice.status === 'void') {
+    try {
+      const status = await loadTransactionStatus(invoice, input.orderId);
+      await applyTransactionStatus(db, invoice, status, input.orderId);
+    } catch (error) {
+      // If the current order can't be resolved (e.g. not found on Midtrans),
+      // fall through to self-heal scan below instead of failing hard.
+      if (invoice.status !== 'void') throw error;
+    }
   }
 
-  const status = await loadTransactionStatus(invoice, input.orderId);
-  await applyTransactionStatus(db, invoice, status);
+  // Self-heal: if this tenant has other recent voided invoices (superseded
+  // checkouts) that were actually paid on the old Midtrans link, confirm them.
+  // This fixes "paid but subscription not updated" when the user paid an old
+  // checkout link after a newer checkout replaced it.
+  const voided = await db.query<InvoiceStatusRow & { midtrans_order_id: string }>(
+    `SELECT i.id, i.subscription_id, i.plan_id, i.period_days, i.amount, i.status,
+            i.midtrans_order_id,
+            s.plan_id AS subscription_plan_id,
+            s.period_days AS subscription_period_days,
+            s.midtrans_order_id AS subscription_order_id,
+            s.snap_token AS subscription_snap_token
+     FROM ${table('invoices')} i
+     LEFT JOIN ${table('subscriptions')} s ON s.id = i.subscription_id
+     WHERE i.tenant_id = $1
+       AND i.status = 'void'
+       AND i.midtrans_order_id IS NOT NULL
+       AND i.subscription_id IS NOT NULL
+       AND i.created_at > now() - interval '30 days'
+     ORDER BY i.created_at DESC
+     LIMIT 5`,
+    [input.tenantId],
+  );
+  for (const row of voided.rows) {
+    if (!row.midtrans_order_id) continue;
+    try {
+      const st = await loadTransactionStatus(row, row.midtrans_order_id);
+      const txStatus = (st.transaction_status ?? '').toLowerCase();
+      const fraud = (st.fraud_status ?? '').toLowerCase();
+      const settled =
+        txStatus === 'settlement' || (txStatus === 'capture' && fraud !== 'challenge' && fraud !== 'deny');
+      if (settled) {
+        await applyTransactionStatus(db, row, st, row.midtrans_order_id);
+      }
+    } catch {
+      // Ignore individual lookup failures; best-effort self-heal.
+    }
+  }
+
   return getCurrent(input.tenantId);
 }
 
@@ -723,11 +897,20 @@ export async function handleNotification(payload: MidtransWebhookInput) {
   }
 
   const transactionStatus = payload.transaction_status.toLowerCase();
+  const fraudStatus = (payload.fraud_status ?? '').toLowerCase();
   const isRefund = ['refund', 'partial_refund', 'chargeback'].includes(transactionStatus);
+  const isSettled =
+    transactionStatus === 'settlement' ||
+    (transactionStatus === 'capture' && fraudStatus !== 'challenge' && fraudStatus !== 'deny');
 
-  // A void invoice belongs to a superseded or expired checkout. Never revive
-  // it, and never downgrade a paid invoice on a late cancellation event.
-  if (invoice.status === 'void' || invoice.status === 'refunded') {
+  // A refunded invoice is final.
+  if (invoice.status === 'refunded') {
+    return { success: true, ignored: true };
+  }
+  // A void invoice belongs to a superseded checkout. Normally ignore late
+  // events, BUT if the user actually paid the old checkout link, honor the
+  // settlement so the subscription still gets activated (self-heal).
+  if (invoice.status === 'void' && !isSettled) {
     return { success: true, ignored: true };
   }
   if (invoice.status === 'paid' && !isRefund) {
@@ -737,8 +920,72 @@ export async function handleNotification(payload: MidtransWebhookInput) {
     return { success: true, ignored: true };
   }
 
-  const result = await applyTransactionStatus(db, invoice, payload);
+  const result = await applyTransactionStatus(db, invoice, payload, payload.order_id);
   return { success: true, status: result };
+}
+
+export type PaymentHistoryItem = {
+  id: string;
+  orderId: string | null;
+  invoiceNumber: string;
+  amount: number;
+  status: string;
+  planName: string | null;
+  periodDays: number | null;
+  paidAt: string | null;
+  activatedAt: string | null;
+  expiresAt: string | null;
+  createdAt: string;
+  paymentType: string | null;
+  midtransStatus: string | null;
+};
+
+export async function listPaymentHistory(tenantId: string): Promise<PaymentHistoryItem[]> {
+  const db = requestContext.db();
+  const result = await db.query<{
+    id: string;
+    number: string;
+    amount: string | number;
+    status: string;
+    midtrans_order_id: string | null;
+    midtrans_transaction_id: string | null;
+    paid_at: Date | string | null;
+    activated_at: Date | string | null;
+    expires_at: Date | string | null;
+    created_at: Date | string;
+    period_days: number | null;
+    plan_name: string | null;
+    payment_type: string | null;
+    midtrans_status: string | null;
+  }>(
+    `SELECT i.id, i.number, i.amount, i.status, i.midtrans_order_id, i.midtrans_transaction_id,
+            i.paid_at, i.activated_at, i.expires_at, i.created_at, i.period_days,
+            p.name AS plan_name,
+            s.payment_type, s.midtrans_status
+     FROM ${table('invoices')} i
+     LEFT JOIN ${table('plans')} p ON p.id = i.plan_id
+     LEFT JOIN ${table('subscriptions')} s ON s.id = i.subscription_id
+     WHERE i.tenant_id = $1
+     ORDER BY i.created_at DESC
+     LIMIT 50`,
+    [tenantId],
+  );
+
+  return result.rows.map((row) => ({
+    id: row.id,
+    orderId: row.midtrans_order_id,
+    invoiceNumber: row.number,
+    amount: Number(row.amount),
+    status: row.status,
+    planName: row.plan_name,
+    periodDays: row.period_days,
+    paidAt: toIso(row.paid_at),
+    activatedAt: toIso(row.activated_at),
+    expiresAt: toIso(row.expires_at),
+    createdAt: toIso(row.created_at) ?? new Date().toISOString(),
+    paymentType: row.payment_type,
+    midtransStatus: row.midtrans_status,
+  }));
 }
 
 export async function cancelPending(tenantId: string) {
@@ -769,7 +1016,7 @@ export async function cancelPending(tenantId: string) {
       : await getMidtransTransactionStatus(orderId);
     transactionStatus = status.transaction_status?.toLowerCase();
     if ((transactionStatus === 'settlement' || transactionStatus === 'capture') && invoice) {
-      await applyTransactionStatus(db, invoice, status);
+      await applyTransactionStatus(db, invoice, status, orderId);
       return {
         success: true,
         cancelled: false,

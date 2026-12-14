@@ -410,6 +410,7 @@ export function hasRoleAccess(
 
 type FlatNavItem = {
   href: string;
+  label: string;
   minPlan: PlanCode;
   allowedRoles?: TenantRole[];
 };
@@ -418,10 +419,52 @@ const flatNavItems: FlatNavItem[] = navGroups.flatMap((group) => {
   const groupMin = group.minPlan ?? "lite";
   return group.items.map((item) => ({
     href: item.href,
+    label: item.label,
     minPlan: item.minPlan ?? groupMin,
     allowedRoles: item.allowedRoles,
   }));
 });
+
+/**
+ * Label fitur yang dikenal (sama dengan katalog di admin paket).
+ * Dipakai untuk gating berbasis isi paket langganan.
+ */
+export const KNOWN_FEATURE_LABELS = new Set(
+  navGroups.flatMap((group) => group.items.map((item) => item.label)),
+);
+
+/**
+ * Apakah daftar fitur paket memakai label menu yang dikenal. Paket lama yang
+ * hanya berisi bullet marketing (mis. Free) tidak dianggap feature-managed,
+ * sehingga fallback ke tier lite/advance.
+ */
+export function hasFeatureCatalog(features?: string[] | null): boolean {
+  if (!features || features.length === 0) return false;
+  return features.some((feature) => KNOWN_FEATURE_LABELS.has(feature));
+}
+
+/**
+ * Menu sistem yang tidak boleh terkunci oleh daftar fitur paket yang belum
+ * lengkap. Ini menjaga pengguna tetap bisa mengelola toko, printer, dan akun.
+ */
+const ALWAYS_ALLOWED_FEATURES = new Set([
+  "Dashboard",
+  "Profil Toko",
+  "Printer",
+  "Profil usaha",
+  "Anggota",
+  "Keanggotaan",
+]);
+
+export function hasFeatureAccess(
+  features: string[] | null | undefined,
+  label?: string,
+): boolean {
+  if (!hasFeatureCatalog(features)) return true;
+  if (!label) return true;
+  if (ALWAYS_ALLOWED_FEATURES.has(label)) return true;
+  return features!.includes(label);
+}
 
 /**
  * Cari aturan akses untuk sebuah path. Path yang tidak terdaftar di sidebar
@@ -429,7 +472,7 @@ const flatNavItems: FlatNavItem[] = navGroups.flatMap((group) => {
  */
 export function navRequirementForPath(
   pathname: string,
-): { minPlan: PlanCode; allowedRoles?: TenantRole[] } | null {
+): { minPlan: PlanCode; allowedRoles?: TenantRole[]; feature: string } | null {
   const matches = flatNavItems.filter(
     (item) => pathname === item.href || pathname.startsWith(`${item.href}/`),
   );
@@ -440,41 +483,66 @@ export function navRequirementForPath(
       b.href.length - a.href.length ||
       PLAN_RANK[a.minPlan] - PLAN_RANK[b.minPlan],
   );
-  return { minPlan: matches[0].minPlan, allowedRoles: matches[0].allowedRoles };
+  const match = matches[0];
+  return {
+    minPlan: match.minPlan,
+    allowedRoles: match.allowedRoles,
+    feature: match.label,
+  };
 }
 
 export function canAccessPath(
-  ctx: { planCode: PlanCode; role: TenantRole },
+  ctx: { planCode: PlanCode; role: TenantRole; features?: string[] | null },
   pathname: string,
 ): boolean {
   const requirement = navRequirementForPath(pathname);
   if (!requirement) return true;
-  return (
-    hasPlanAccess(ctx.planCode, requirement.minPlan) &&
-    hasRoleAccess(ctx.role, requirement.allowedRoles)
-  );
+
+  // Dashboard & Settings must always be reachable so the user has a landing
+  // page and can always renew/manage the plan regardless of plan features.
+  if (
+    pathname === "/dashboard" ||
+    pathname === "/settings" ||
+    pathname.startsWith("/settings/")
+  ) {
+    return hasRoleAccess(ctx.role, requirement.allowedRoles);
+  }
+
+  const featureManaged = hasFeatureCatalog(ctx.features);
+  const planOk = featureManaged
+    ? hasFeatureAccess(ctx.features, requirement.feature)
+    : hasPlanAccess(ctx.planCode, requirement.minPlan);
+
+  return planOk && hasRoleAccess(ctx.role, requirement.allowedRoles);
 }
 
 /**
  * Filter daftar navGroups berdasarkan paket aktif & role user.
- * - Item di atas paket → disembunyikan.
+ * - Jika paket punya daftar fitur menu, akses mengikuti fitur tersebut.
+ * - Jika tidak, fallback ke perbandingan tier lite/advance.
  * - Item tanpa hak role → disembunyikan.
  * - Grup yang semua itemnya tersembunyi → grup otomatis hilang.
  */
 export function filterNavGroups(
   groups: NavGroup[],
-  ctx: { planCode: PlanCode; role: TenantRole },
+  ctx: { planCode: PlanCode; role: TenantRole; features?: string[] | null },
 ): NavGroup[] {
+  const featureManaged = hasFeatureCatalog(ctx.features);
+
   return groups
     .filter((group) => !group.hidden)
     .map((group) => {
       const groupMin = group.minPlan ?? "lite";
-      if (!hasPlanAccess(ctx.planCode, groupMin)) {
+      if (!featureManaged && !hasPlanAccess(ctx.planCode, groupMin)) {
         return { ...group, items: [] };
       }
       const items = group.items.filter((item) => {
         const itemMin = item.minPlan ?? groupMin;
-        if (!hasPlanAccess(ctx.planCode, itemMin)) return false;
+        if (featureManaged) {
+          if (!hasFeatureAccess(ctx.features, item.label)) return false;
+        } else if (!hasPlanAccess(ctx.planCode, itemMin)) {
+          return false;
+        }
         if (!hasRoleAccess(ctx.role, item.allowedRoles)) return false;
         return true;
       });

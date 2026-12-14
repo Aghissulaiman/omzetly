@@ -1,4 +1,5 @@
 import { UnprocessableError } from '../../common/errors';
+import { asStringFeatures, derivePlanTier } from '../../common/plan-features';
 import { requestContext } from '../../database/context';
 import { insertRecord, listRecords, requireById } from '../../database/repository';
 import { table } from '../../database/pool';
@@ -111,12 +112,25 @@ export async function monthlyForecast(input: MonthlyForecastInput) {
   const tenantId = requestContext.tenantId();
   const days = input.days;
 
-  const tenant = await db.query<{ timezone: string | null; plan_tier: string | null }>(
-    `SELECT timezone, plan_tier FROM ${table('tenants')} WHERE id = $1`,
+  const tenant = await db.query<{
+    timezone: string | null;
+    plan_tier: string | null;
+    features: unknown;
+  }>(
+    `SELECT t.timezone, t.plan_tier, p.features
+     FROM ${table('tenants')} t
+     LEFT JOIN ${table('subscriptions')} s
+       ON s.tenant_id = t.id
+      AND s.status IN ('active', 'trialing')
+      AND (s.current_period_end IS NULL OR s.current_period_end > now())
+     LEFT JOIN ${table('plans')} p ON p.id = s.plan_id
+     WHERE t.id = $1`,
     [tenantId],
   );
   const timezone = tenant.rows[0]?.timezone ?? 'Asia/Jakarta';
-  const planTier = tenant.rows[0]?.plan_tier === 'advance' ? 'advance' : 'lite';
+  const storedTier = tenant.rows[0]?.plan_tier === 'advance' ? 'advance' : 'lite';
+  const features = asStringFeatures(tenant.rows[0]?.features);
+  const planTier = features.length > 0 ? derivePlanTier(features, storedTier) : storedTier;
 
   const until = new Date();
   const since = new Date(until.getTime() - days * DAY_MS);

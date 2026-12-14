@@ -18,15 +18,18 @@ export function AppShell({
   children,
   planCode,
   role,
+  features = [],
 }: {
   children: ReactNode;
   planCode: PlanCode;
   role: TenantRole;
+  features?: string[];
 }) {
   return (
     <AppShellFrame
       planCode={planCode}
       role={role}
+      features={features}
       sessionMenu={
         <Suspense fallback={<SessionMenuFallback />}>
           <SessionMenu />

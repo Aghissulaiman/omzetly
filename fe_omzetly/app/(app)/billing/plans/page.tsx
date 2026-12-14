@@ -30,6 +30,7 @@ type BillingPlan = {
   isFeatured: boolean;
   sortOrder: number;
   subscriberCount: number;
+  maxPurchasesPerTenant: number | null;
 };
 
 type FormState = {
@@ -42,6 +43,7 @@ type FormState = {
   isActive: boolean;
   isFeatured: boolean;
   sortOrder: string;
+  maxPurchasesPerTenant: string;
 };
 
 type ApiPlan = {
@@ -56,6 +58,7 @@ type ApiPlan = {
   is_featured: boolean;
   sort_order: number;
   subscriber_count?: number;
+  max_purchases_per_tenant?: number | null;
 };
 
 type AdminRole = "superadmin" | "admin" | "support" | "finance" | "viewer";
@@ -112,6 +115,8 @@ function mapPlan(row: ApiPlan): BillingPlan {
     isFeatured: !!row.is_featured,
     sortOrder: Number(row.sort_order ?? 0),
     subscriberCount: Number(row.subscriber_count ?? 0),
+    maxPurchasesPerTenant:
+      row.max_purchases_per_tenant == null ? null : Number(row.max_purchases_per_tenant),
   };
 }
 
@@ -190,6 +195,7 @@ const emptyForm: FormState = {
   isActive: true,
   isFeatured: false,
   sortOrder: "0",
+  maxPurchasesPerTenant: "",
 };
 export default function BillingPlansPage() {
   const [plans, setPlans] = useState<BillingPlan[]>([]);
@@ -270,6 +276,7 @@ export default function BillingPlansPage() {
       isActive: plan.isActive,
       isFeatured: plan.isFeatured,
       sortOrder: String(plan.sortOrder),
+      maxPurchasesPerTenant: plan.maxPurchasesPerTenant == null ? "" : String(plan.maxPurchasesPerTenant),
     });
     // Buka grup yang sudah punya fitur terpilih agar langsung terlihat.
     const open: Record<string, boolean> = {};
@@ -325,6 +332,10 @@ export default function BillingPlansPage() {
         isActive: form.isActive,
         isFeatured: form.isFeatured,
         sortOrder: Math.max(0, Math.round(Number(form.sortOrder) || 0)),
+        maxPurchasesPerTenant:
+          form.maxPurchasesPerTenant.trim() === ""
+            ? null
+            : Math.max(1, Math.round(Number(form.maxPurchasesPerTenant) || 1)),
       };
 
       if (editingId) {
@@ -470,6 +481,18 @@ export default function BillingPlansPage() {
                     onChange={(e) => setForm((c) => ({ ...c, sortOrder: e.target.value }))}
                     placeholder="0"
                   />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="plan-max-purchases">Batas beli per akun</Label>
+                  <Input
+                    id="plan-max-purchases"
+                    type="number"
+                    min="1"
+                    value={form.maxPurchasesPerTenant}
+                    onChange={(e) => setForm((c) => ({ ...c, maxPurchasesPerTenant: e.target.value }))}
+                    placeholder="Kosong = tanpa batas"
+                  />
+                  <p className="text-[11px] text-slate-500">Contoh: isi 1 agar paket (mis. Free) hanya bisa dibeli 1x per akun.</p>
                 </div>
                 <div className="space-y-2 sm:col-span-2 xl:col-span-1">
                   <Label htmlFor="plan-desc">Deskripsi (opsional)</Label>
@@ -651,7 +674,7 @@ export default function BillingPlansPage() {
                   </div>
 
                   <p className="mt-2 text-xs text-slate-500">
-                    {plan.subscriberCount} pelanggan · berlaku {plan.durationDays} hari
+                    {plan.subscriberCount} pelanggan · berlaku {plan.durationDays} hari · {plan.maxPurchasesPerTenant == null ? "beli: tanpa batas" : `beli: maks ${plan.maxPurchasesPerTenant}x / akun`}
                   </p>
 
                   <div className="mt-3">

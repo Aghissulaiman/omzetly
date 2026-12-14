@@ -1,3 +1,4 @@
+import { asStringFeatures, derivePlanTier } from '../../common/plan-features';
 import { requestContext } from '../../database/context';
 import { table } from '../../database/pool';
 
@@ -110,12 +111,21 @@ export async function cashFlow(filters: ReportFilters) {
   const tenantId = requestContext.tenantId();
   const tenant = await requestContext
     .db()
-    .query<{ timezone: string | null; plan_tier: string | null }>(
-      `SELECT timezone, plan_tier FROM ${table('tenants')} WHERE id = $1`,
+    .query<{ timezone: string | null; plan_tier: string | null; features: unknown }>(
+      `SELECT t.timezone, t.plan_tier, p.features
+       FROM ${table('tenants')} t
+       LEFT JOIN ${table('subscriptions')} s
+         ON s.tenant_id = t.id
+        AND s.status IN ('active', 'trialing')
+        AND (s.current_period_end IS NULL OR s.current_period_end > now())
+       LEFT JOIN ${table('plans')} p ON p.id = s.plan_id
+       WHERE t.id = $1`,
       [tenantId],
     );
   const timezone = tenant.rows[0]?.timezone ?? 'Asia/Jakarta';
-  const planTier = tenant.rows[0]?.plan_tier === 'advance' ? 'advance' : 'lite';
+  const storedTier = tenant.rows[0]?.plan_tier === 'advance' ? 'advance' : 'lite';
+  const features = asStringFeatures(tenant.rows[0]?.features);
+  const planTier = features.length > 0 ? derivePlanTier(features, storedTier) : storedTier;
   const includePurchaseOrders = planTier === 'advance';
 
   const from = filters.fromDate ? filters.fromDate.toISOString().slice(0, 10) : null;

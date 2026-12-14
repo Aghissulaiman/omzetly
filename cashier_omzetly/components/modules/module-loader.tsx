@@ -1,6 +1,8 @@
 import { notFound, redirect } from "next/navigation";
 import { ButtonLink, Card, CardContent } from "@/components/ui";
 import {
+  hasFeatureAccess,
+  hasFeatureCatalog,
   hasPlanAccess,
   navRequirementForPath,
   type PlanCode,
@@ -33,31 +35,37 @@ export async function ModuleLoader({ params }: { params: Promise<{ key: string }
   if (!session) redirect("/login");
 
   const requirement = navRequirementForPath(`/modules/${key}`);
-  if (requirement?.minPlan === "advance") {
+  if (requirement) {
     let planCode: PlanCode = "lite";
+    let features: string[] = [];
     try {
-      const tenant = await backendRequest<{ planTier?: string | null }>(
-        "/tenants/me/features",
-        { token: session.accessToken },
-      );
-      planCode = tenant.planTier === "advance" ? "advance" : "lite";
+      const access = await backendRequest<{
+        planTier?: string | null;
+        features?: string[] | null;
+      }>("/tenants/me/features", { token: session.accessToken });
+      planCode = access.planTier === "advance" ? "advance" : "lite";
+      features = Array.isArray(access.features) ? access.features : [];
     } catch (error) {
       if (error instanceof BackendApiError && error.status === 401) {
         redirect("/api/auth/logout?next=/login");
       }
     }
 
-    if (!hasPlanAccess(planCode, requirement.minPlan)) {
+    const planOk = hasFeatureCatalog(features)
+      ? hasFeatureAccess(features, requirement.feature)
+      : hasPlanAccess(planCode, requirement.minPlan);
+
+    if (!planOk) {
       return (
         <Card>
           <CardContent className="flex flex-col items-start gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <h1 className="text-lg font-semibold text-slate-950">
-                {config.label} tersedia di paket ADVANCE
+                {config.label} tidak termasuk paket Anda
               </h1>
               <p className="text-sm text-slate-500">
-                Modul ini belum termasuk paket LITE Anda. Buka Pengaturan →
-                Keanggotaan untuk mengaktifkan paket ADVANCE.
+                Modul ini belum termasuk paket langganan aktif Anda. Buka
+                Pengaturan → Keanggotaan untuk melihat atau mengubah paket.
               </p>
             </div>
             <ButtonLink href="/settings" size="sm">

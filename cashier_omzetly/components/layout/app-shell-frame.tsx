@@ -27,16 +27,18 @@ export function AppShellFrame({
   sessionMenu,
   planCode,
   role,
+  features = [],
 }: {
   children: ReactNode;
   sessionMenu: ReactNode;
   planCode: PlanCode;
   role: TenantRole;
+  features?: string[];
 }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const pathname = usePathname();
   const router = useRouter();
-  const allowed = canAccessPath({ planCode, role }, pathname);
+  const allowed = canAccessPath({ planCode, role, features }, pathname);
 
   useEffect(() => {
     if (!allowed) router.replace("/dashboard");
@@ -45,12 +47,13 @@ export function AppShellFrame({
   return (
     <div className="min-h-screen bg-slate-50 text-slate-950">
       <div className="flex min-h-screen">
-        <Sidebar planCode={planCode} role={role} />
+        <Sidebar planCode={planCode} role={role} features={features} />
         <MobileSidebar
           open={mobileOpen}
           onClose={() => setMobileOpen(false)}
           planCode={planCode}
           role={role}
+          features={features}
         />
 
         <div className="flex min-w-0 flex-1 flex-col">

@@ -12,6 +12,18 @@ export type SubscriptionPlan = {
   isActive: boolean;
   isFeatured: boolean;
   sortOrder: number;
+  maxPurchasesPerTenant?: number | null;
+  purchasesUsed?: number;
+};
+
+export type SubscriptionPeriod = {
+  invoiceId: string;
+  planId: string;
+  planName: string;
+  amount: number;
+  activatedAt: string;
+  expiresAt: string;
+  daysRemaining: number;
 };
 
 export type CurrentSubscription = {
@@ -26,6 +38,7 @@ export type CurrentSubscription = {
   pending: boolean;
   priceAmount: number | null;
   periodDays: number | null;
+  periods: SubscriptionPeriod[];
 };
 
 export type CheckoutResult = {
@@ -44,6 +57,22 @@ export type CancelCheckoutResult = {
   cancelled: boolean;
   active: boolean;
   message?: string;
+};
+
+export type PaymentHistoryItem = {
+  id: string;
+  orderId: string | null;
+  invoiceNumber: string;
+  amount: number;
+  status: string;
+  planName: string | null;
+  periodDays: number | null;
+  paidAt: string | null;
+  activatedAt: string | null;
+  expiresAt: string | null;
+  createdAt: string;
+  paymentType: string | null;
+  midtransStatus: string | null;
 };
 
 export class SubscriptionApiError extends Error {

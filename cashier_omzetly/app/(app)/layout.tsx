@@ -39,12 +39,16 @@ export default async function ApplicationLayout({
   }
 
   let subscriptionActive = true;
+  let subscriptionFeatures: string[] = [];
   try {
     const subscription = await backendRequest<CurrentSubscription>(
       "/subscriptions/current",
       { token: session.accessToken },
     );
     subscriptionActive = subscription.active;
+    subscriptionFeatures = Array.isArray(subscription.plan?.features)
+      ? subscription.plan.features
+      : [];
   } catch (error) {
     if (error instanceof BackendApiError && error.status === 401) {
       // Token expired/invalid: clear stale cookie to avoid login<->home redirect loop.
@@ -58,21 +62,29 @@ export default async function ApplicationLayout({
     redirect("/register/subscription");
   }
 
-  // Feature tier is stored on the tenant. Keep LITE as the safe fallback so a
-  // transient backend error never unlocks ADVANCE menus.
+  // Feature access follows the active subscription's plan. Keep LITE as the safe
+  // fallback so a transient backend error never unlocks ADVANCE menus.
   let planCode: PlanCode = "lite";
+  let features: string[] = subscriptionFeatures;
   try {
-    const features = await backendRequest<{ planTier?: string | null }>(
-      "/tenants/me/features",
-      { token: session.accessToken },
-    );
-    planCode = features.planTier === "advance" ? "advance" : "lite";
+    const access = await backendRequest<{
+      planTier?: string | null;
+      features?: string[] | null;
+    }>("/tenants/me/features", { token: session.accessToken });
+    planCode = access.planTier === "advance" ? "advance" : "lite";
+    if (Array.isArray(access.features) && access.features.length > 0) {
+      features = access.features;
+    }
   } catch {
     // Keep the LITE fallback; settings and the sidebar will reconcile later.
   }
 
   return (
-    <AppShell planCode={planCode} role={toTenantRole(session.user.role)}>
+    <AppShell
+      planCode={planCode}
+      role={toTenantRole(session.user.role)}
+      features={features}
+    >
       {children}
     </AppShell>
   );
