@@ -163,7 +163,11 @@ export default function BillingSubscriptionsPage() {
                     const tone = days === null ? "text-slate-500" : days < 0 ? "text-rose-600" : days <= 7 ? "text-amber-600" : "text-emerald-600";
                     const label = days === null ? "-" : days < 0 ? `Lewat ${Math.abs(days)} hari` : `${days} hari`;
                     return (
-                      <tr key={r.id} className="border-b border-slate-100 align-top">
+                      <tr
+                        key={r.id}
+                        className="cursor-pointer border-b border-slate-100 align-top hover:bg-slate-50"
+                        onClick={() => { window.location.href = `/billing/subscriptions/${r.id}`; }}
+                      >
                         <td className="py-3 pr-4">
                           <div className="font-medium text-slate-900">{r.tenant_name}</div>
                           <div className="text-xs text-slate-500">{r.tenant_id}</div>

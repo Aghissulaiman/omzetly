@@ -312,6 +312,32 @@ billingRouter.get(
   }),
 );
 
+billingRouter.get(
+  '/subscriptions/:id',
+  validate(z.object({ id: uuid }), 'params'),
+  asyncHandler(async (req, res) => {
+    const { id } = req.validated.params as { id: string };
+    const db = requestContext.db();
+    const result = await db.query(
+      `SELECT s.id, s.tenant_id, t.name AS tenant_name, s.plan_id, p.code AS plan_code,
+         p.name AS plan_name, p.price_monthly::float8 AS price_monthly,
+         s.status, s.started_at, s.current_period_end, s.canceled_at,
+         s.price_amount::float8 AS price_amount, s.period_days,
+         s.midtrans_order_id, s.midtrans_status
+       FROM ${table('subscriptions')} s
+       JOIN ${table('tenants')} t ON t.id = s.tenant_id
+       JOIN ${table('plans')} p ON p.id = s.plan_id
+       WHERE s.id = $1`,
+      [id],
+    );
+    if (!result.rows[0]) {
+      res.status(404).json({ success: false, error: { code: 'NOT_FOUND', message: 'Subscription not found' } });
+      return;
+    }
+    ok(res, result.rows[0]);
+  }),
+);
+
 const subscriptionUpdateSchema = z.object({
   planId: uuid.optional(),
   status: z.enum(['trialing', 'active', 'past_due', 'canceled', 'pending', 'expired']).optional(),

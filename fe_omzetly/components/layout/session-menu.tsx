@@ -207,6 +207,11 @@ export function SessionMenu({ user }: { user: SessionMenuUser }) {
                 </p>
               )}
             </div>
+            <div className="mt-2 border-t border-slate-100 pt-2">
+              <Link href="/notifications" className="block rounded-lg px-3 py-2 text-center text-xs font-medium text-brand-600 hover:bg-slate-50" onClick={() => setIsNotifOpen(false)}>
+                Lihat semua notifikasi
+              </Link>
+            </div>
           </div>
         )}
       </div>

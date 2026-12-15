@@ -139,7 +139,7 @@ const FEATURE_CATALOG: { id: string; group: string; items: string[] }[] = [
       "Produk",
       "Kategori",
       "Resep",
-      "Ingredient",
+      "Bahan",
       "Satuan",
       "Konversi satuan",
       "Supplier",

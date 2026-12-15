@@ -1,7 +1,9 @@
 import { cookies, headers } from "next/headers";
 
 export const SESSION_COOKIE = "omzetly_session";
-export const SESSION_MAX_AGE = 60 * 60 * 24 * 90; // 3 bulan
+// Sesi kasir disimpan 30 hari agar tidak perlu login ulang saat aplikasi
+// ditutup atau server di-restart. Token akses backend memakai durasi yang sama.
+export const SESSION_MAX_AGE = 60 * 60 * 24 * 30; // 30 hari
 
 export type SessionUser = {
   id: string;

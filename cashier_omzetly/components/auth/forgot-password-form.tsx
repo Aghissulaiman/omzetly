@@ -49,6 +49,41 @@ function toIndonesianAuthError(message: string): string {
   return message || "Terjadi kesalahan. Silakan coba lagi.";
 }
 
+type RecoveryInput = {
+  token: string;
+  mode: "otp" | "token_hash" | "code";
+};
+
+/**
+ * Email recovery Supabase bisa berupa kode 6 digit ({{ .Token }}) atau link
+ * berisi token_hash / code. Terima ketiganya agar pengguna tidak bingung.
+ */
+function parseRecoveryInput(input: string): RecoveryInput {
+  const raw = input.trim();
+  if (!raw) return { token: "", mode: "otp" };
+  if (/^\d{6,8}$/.test(raw)) return { token: raw, mode: "otp" };
+
+  try {
+    const url = new URL(raw, window.location.origin);
+    const hashParams = new URLSearchParams(url.hash.replace(/^#/, ""));
+    const tokenHash =
+      url.searchParams.get("token_hash") ??
+      hashParams.get("token_hash") ??
+      url.searchParams.get("token") ??
+      hashParams.get("token");
+    if (tokenHash) return { token: tokenHash, mode: "token_hash" };
+    const code = url.searchParams.get("code") ?? hashParams.get("code");
+    if (code) return { token: code, mode: "code" };
+  } catch {
+    // Bukan URL; lanjut cek sebagai token_hash mentah.
+  }
+
+  if (/^[A-Za-z0-9_-]{20,}$/.test(raw)) {
+    return { token: raw, mode: "token_hash" };
+  }
+  return { token: raw, mode: "otp" };
+}
+
 export function ForgotPasswordForm({ year }: ForgotPasswordFormProps) {
   const router = useRouter();
   const [step, setStep] = useState<Step>("email");
@@ -68,12 +103,117 @@ export function ForgotPasswordForm({ year }: ForgotPasswordFormProps) {
   const [message, setMessage] = useState("");
 
   const otpRef = useRef<HTMLInputElement>(null);
+  const recoveryAccessTokenRef = useRef<string>("");
 
   useEffect(() => {
     if (cooldown <= 0) return;
     const timer = window.setTimeout(() => setCooldown((v) => v - 1), 1000);
     return () => window.clearTimeout(timer);
   }, [cooldown]);
+
+  async function applyRecoverySession(accessToken: string, sessionEmail?: string) {
+    if (!accessToken) {
+      throw new Error("Sesi pemulihan tidak ditemukan. Silakan ulangi verifikasi OTP.");
+    }
+    recoveryAccessTokenRef.current = accessToken;
+    if (sessionEmail) setEmail(sessionEmail.trim().toLowerCase());
+    setError("");
+    setMessage("Kode terverifikasi. Silakan buat password baru.");
+    setStep("password");
+  }
+
+  async function verifyRecovery(input: string) {
+    const { token, mode } = parseRecoveryInput(input);
+    if (!token) throw new Error("Masukkan kode OTP yang valid.");
+
+    if (mode === "code") {
+      const { data, error: exchangeError } = await supabase.auth.exchangeCodeForSession(token);
+      if (exchangeError) throw new Error(toIndonesianAuthError(exchangeError.message));
+      await applyRecoverySession(
+        data.session?.access_token ?? "",
+        data.session?.user?.email,
+      );
+      return;
+    }
+
+    const type = "recovery" as const;
+    const { data, error: verifyError } = await supabase.auth.verifyOtp(
+      mode === "token_hash"
+        ? { token_hash: token, type }
+        : { email: email.trim().toLowerCase(), token, type },
+    );
+    if (verifyError) throw new Error(toIndonesianAuthError(verifyError.message));
+    await applyRecoverySession(
+      data.session?.access_token ?? "",
+      data.session?.user?.email,
+    );
+  }
+
+  // Jika email memakai template link, Supabase mengembalikan token_hash ke halaman ini.
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    const hashParams = new URLSearchParams(url.hash.replace(/^#/, ""));
+    const isRecovery =
+      url.searchParams.get("type") === "recovery" ||
+      hashParams.get("type") === "recovery";
+    if (!isRecovery) return;
+
+    const tokenHash =
+      url.searchParams.get("token_hash") ??
+      hashParams.get("token_hash") ??
+      url.searchParams.get("token") ??
+      hashParams.get("token");
+    const emailFromUrl =
+      url.searchParams.get("email") ?? hashParams.get("email");
+
+    // Hapus token dari URL supaya tidak terpakai ulang saat refresh.
+    url.searchParams.delete("token_hash");
+    url.searchParams.delete("token");
+    url.searchParams.delete("type");
+    url.searchParams.delete("email");
+    url.hash = "";
+    window.history.replaceState({}, "", `${url.pathname}${url.search}`);
+
+    void (async () => {
+      try {
+        setLoading(true);
+        if (emailFromUrl) setEmail(emailFromUrl.toLowerCase());
+
+        // Template link Supabase langsung membuat sesi recovery. Tunggu
+        // sebentar karena Supabase mem-parsing token dari URL secara async.
+        let recoverySession: Awaited<
+          ReturnType<typeof supabase.auth.getSession>
+        >["data"]["session"] = null;
+        for (let attempt = 0; attempt < 10; attempt += 1) {
+          const { data } = await supabase.auth.getSession();
+          if (data.session?.access_token) {
+            recoverySession = data.session;
+            break;
+          }
+          await new Promise((resolve) => setTimeout(resolve, 200));
+        }
+        if (recoverySession?.access_token) {
+          await applyRecoverySession(
+            recoverySession.access_token,
+            recoverySession.user?.email,
+          );
+          return;
+        }
+        if (tokenHash) {
+          await verifyRecovery(tokenHash);
+          return;
+        }
+        throw new Error("Tautan pemulihan tidak valid atau sudah kedaluwarsa.");
+      } catch (err) {
+        setError(
+          err instanceof Error ? err.message : "Verifikasi OTP gagal.",
+        );
+      } finally {
+        setLoading(false);
+      }
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   async function requestOtp(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -88,7 +228,10 @@ export function ForgotPasswordForm({ year }: ForgotPasswordFormProps) {
 
     try {
       setLoading(true);
-      const { error: resetError } = await supabase.auth.resetPasswordForEmail(normalizedEmail);
+      const { error: resetError } = await supabase.auth.resetPasswordForEmail(
+        normalizedEmail,
+        { redirectTo: `${window.location.origin}/forgot-password` },
+      );
       if (resetError) throw new Error(toIndonesianAuthError(resetError.message));
 
       setEmail(normalizedEmail);
@@ -109,25 +252,14 @@ export function ForgotPasswordForm({ year }: ForgotPasswordFormProps) {
     setMessage("");
 
     const token = otp.trim();
-    if (!/^\d{6,8}$/.test(token)) {
+    if (!token) {
       setError("Masukkan kode OTP yang valid (6 digit).");
       return;
     }
 
     try {
       setLoading(true);
-      const { data, error: verifyError } = await supabase.auth.verifyOtp({
-        email: email.trim().toLowerCase(),
-        token,
-        type: "recovery",
-      });
-      if (verifyError) throw new Error(toIndonesianAuthError(verifyError.message));
-      if (!data.session) {
-        throw new Error("Verifikasi berhasil, tetapi sesi pemulihan tidak ditemukan. Silakan ulangi.");
-      }
-
-      setStep("password");
-      setMessage("Kode OTP terverifikasi. Silakan buat password baru.");
+      await verifyRecovery(token);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Verifikasi OTP gagal.");
     } finally {
@@ -153,14 +285,15 @@ export function ForgotPasswordForm({ year }: ForgotPasswordFormProps) {
       setLoading(true);
 
       // 1) Update password di Supabase Auth
-      const { data: updateData, error: updateError } = await supabase.auth.updateUser({
+      const { error: updateError } = await supabase.auth.updateUser({
         password,
       });
       if (updateError) throw new Error(toIndonesianAuthError(updateError.message));
 
       // 2) Sinkronkan password ke database aplikasi (agar login backend tetap bekerja)
       const { data: sessionData } = await supabase.auth.getSession();
-      const accessToken = sessionData.session?.access_token ?? "";
+      const accessToken =
+        sessionData.session?.access_token ?? recoveryAccessTokenRef.current;
       const response = await fetch("/api/auth/reset-password", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -197,7 +330,10 @@ export function ForgotPasswordForm({ year }: ForgotPasswordFormProps) {
     setMessage("");
     try {
       setResending(true);
-      const { error: resetError } = await supabase.auth.resetPasswordForEmail(email.trim().toLowerCase());
+      const { error: resetError } = await supabase.auth.resetPasswordForEmail(
+        email.trim().toLowerCase(),
+        { redirectTo: `${window.location.origin}/forgot-password` },
+      );
       if (resetError) throw new Error(toIndonesianAuthError(resetError.message));
       setCooldown(60);
       setOtp("");
@@ -298,6 +434,7 @@ export function ForgotPasswordForm({ year }: ForgotPasswordFormProps) {
               <h1 className="mt-5 text-2xl font-bold tracking-tight text-slate-900">Verifikasi kode OTP</h1>
               <p className="mt-2 text-sm leading-6 text-slate-500">
                 Masukkan kode 6 digit yang dikirim ke <span className="font-semibold text-slate-700">{email}</span>.
+                Boleh juga tempel link pemulihan dari email tersebut.
               </p>
 
               <form onSubmit={verifyOtpCode} className="mt-7 space-y-4">
@@ -309,14 +446,14 @@ export function ForgotPasswordForm({ year }: ForgotPasswordFormProps) {
                       ref={otpRef}
                       id="forgot-otp"
                       type="text"
-                      inputMode="numeric"
+                      inputMode="text"
                       autoComplete="one-time-code"
-                      maxLength={8}
+                      maxLength={500}
                       required
                       value={otp}
-                      onChange={(event) => setOtp(event.target.value.replace(/\D/g, "").slice(0, 8))}
+                      onChange={(event) => setOtp(event.target.value.trim().slice(0, 500))}
                       placeholder="000000"
-                      className="h-11 w-full rounded-lg border border-slate-200 bg-white pl-10 pr-3 text-center text-sm font-semibold tracking-[0.35em] text-slate-800 outline-none transition placeholder:font-normal placeholder:tracking-[0.35em] placeholder:text-slate-300 focus:border-blue-400 focus:ring-2 focus:ring-blue-100"
+                      className="h-11 w-full rounded-lg border border-slate-200 bg-white pl-10 pr-3 text-center text-sm font-semibold tracking-[0.18em] text-slate-800 outline-none transition placeholder:font-normal placeholder:tracking-[0.18em] placeholder:text-slate-300 focus:border-blue-400 focus:ring-2 focus:ring-blue-100"
                     />
                   </div>
                 </div>

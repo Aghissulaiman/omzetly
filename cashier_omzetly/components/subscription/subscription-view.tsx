@@ -67,7 +67,7 @@ const FEATURE_GROUPS: { id: string; group: string; items: string[] }[] = [
   { id: "utama", group: "Utama", items: ["Dashboard"] },
   { id: "kasir", group: "Kasir & Pesanan", items: ["Kasir", "Pesanan", "Reservasi", "Riwayat Penjualan", "Cek Stok Cepat"] },
   { id: "operasional", group: "Operasional & Inventori", items: ["Penerimaan barang", "Purchase order", "Saldo stok", "Mutasi stok", "Waste"] },
-  { id: "master-data", group: "Master Data", items: ["Produk", "Kategori", "Resep", "Ingredient", "Satuan", "Konversi satuan", "Supplier", "Lokasi", "Cabang", "Stok menipis"] },
+  { id: "master-data", group: "Master Data", items: ["Produk", "Kategori", "Resep", "Bahan", "Satuan", "Konversi satuan", "Supplier", "Lokasi", "Cabang", "Stok menipis"] },
   { id: "laporan", group: "Laporan & Analitik", items: ["Laporan Utama", "Omzet harian", "Produk terlaris", "Detail Penjualan", "Margin produk", "Valuasi stok", "Arus kas", "Biaya", "Kategori biaya", "Forecast", "Kalkulator", "Rekomendasi", "Audit log"] },
   { id: "traceability", group: "Traceability", items: ["Batch", "Sertifikasi", "Komposisi batch", "QR token"] },
   { id: "toko", group: "Sistem & Pengaturan", items: ["Profil Toko", "Printer", "Chat"] },

@@ -176,7 +176,7 @@ export const navGroups: NavGroup[] = [
       },
       {
         href: "/modules/ingredients",
-        label: "Ingredient",
+        label: "Bahan",
         minPlan: "advance",
         allowedRoles: ["owner", "admin", "manager", "inventory_staff"],
       },

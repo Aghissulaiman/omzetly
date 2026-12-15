@@ -59,8 +59,6 @@ export const navGroups: NavGroup[] = [
     title: "Billing",
     items: [
       { href: "/billing", label: "Paket & Invoice", allowedRoles: FINANCE.concat("viewer") },
-      { href: "/billing/subscriptions", label: "Masa Aktif Langganan", allowedRoles: FINANCE.concat("viewer") },
-      { href: "/billing/omzet", label: "Omzet Pengguna", allowedRoles: FINANCE.concat("viewer") },
     ],
   },
   {
