@@ -1,4 +1,9 @@
+"use client";
+
+import { motion, useReducedMotion } from "framer-motion";
 import { ChevronDownIcon } from "@/components/ui";
+import { LandingMotionProvider } from "./motion-provider";
+import { revealGroup, revealItem, revealViewport } from "./reveal";
 
 const faqs = [
   {
@@ -34,11 +39,20 @@ const faqs = [
 ] as const;
 
 export function LandingFaq() {
+  const shouldReduceMotion = useReducedMotion();
+
   return (
-    <section id="faq" className="scroll-mt-20 py-24">
-      <div className="mx-auto max-w-6xl px-4 sm:px-8">
-        <div className="grid gap-12 lg:grid-cols-[1fr_1.6fr] lg:gap-20">
-          <div>
+    <LandingMotionProvider>
+      <section id="faq" className="scroll-mt-20 py-24">
+        <div className="mx-auto max-w-6xl px-4 sm:px-8">
+          <motion.div
+            variants={shouldReduceMotion ? undefined : revealGroup}
+            initial={shouldReduceMotion ? false : "hidden"}
+            whileInView="visible"
+            viewport={revealViewport}
+            className="grid gap-12 lg:grid-cols-[1fr_1.6fr] lg:gap-20"
+          >
+            <motion.div variants={shouldReduceMotion ? undefined : revealItem}>
             <p className="text-sm font-medium text-brand-600">FAQ</p>
             <h2 className="mt-2 text-3xl font-semibold tracking-tight text-slate-900 sm:text-4xl">
               Pertanyaan yang sering muncul
@@ -53,11 +67,19 @@ export function LandingFaq() {
               </a>
               , kami balas di hari kerja.
             </p>
-          </div>
+            </motion.div>
 
-          <div className="divide-y divide-slate-200 border-t border-slate-200">
+          <motion.div
+            variants={shouldReduceMotion ? undefined : revealGroup}
+            className="divide-y divide-slate-200 border-t border-slate-200"
+          >
             {faqs.map((faq) => (
-              <details key={faq.question} className="group">
+              <motion.details
+                key={faq.question}
+                variants={shouldReduceMotion ? undefined : revealItem}
+                whileHover={shouldReduceMotion ? undefined : { x: 2 }}
+                className="group"
+              >
                 <summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-5 text-left text-base font-medium text-slate-900 transition-colors hover:text-brand-700 [&::-webkit-details-marker]:hidden">
                   {faq.question}
                   <ChevronDownIcon className="h-5 w-5 shrink-0 text-slate-400 transition-transform duration-200 group-open:rotate-180" />
@@ -65,11 +87,12 @@ export function LandingFaq() {
                 <p className="pb-5 pr-9 text-sm leading-relaxed text-slate-600">
                   {faq.answer}
                 </p>
-              </details>
+              </motion.details>
             ))}
-          </div>
+          </motion.div>
+          </motion.div>
         </div>
-      </div>
-    </section>
+      </section>
+    </LandingMotionProvider>
   );
 }

@@ -15,6 +15,7 @@ import {
 } from "@/components/ui";
 import { apiGet } from "@/lib/api/browser";
 import { initials, roleLabel } from "@/lib/format";
+import { ReviewCard } from "./review-card";
 
 type SessionUser = {
   displayName: string;
@@ -307,6 +308,8 @@ export function ProfileView() {
           </CardContent>
         </Card>
       </div>
+
+      {user ? <ReviewCard /> : null}
 
       <Card>
         <CardContent className="flex flex-wrap items-center justify-between gap-3 py-4">

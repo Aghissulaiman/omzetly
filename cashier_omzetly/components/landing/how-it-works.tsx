@@ -1,3 +1,9 @@
+"use client";
+
+import { motion, useReducedMotion } from "framer-motion";
+import { LandingMotionProvider } from "./motion-provider";
+import { revealGroup, revealItem, revealViewport } from "./reveal";
+
 const steps = [
   {
     number: "01",
@@ -17,12 +23,21 @@ const steps = [
 ] as const;
 
 export function LandingHowItWorks() {
+  const shouldReduceMotion = useReducedMotion();
+
   return (
-    <section id="cara-kerja" className="scroll-mt-20 py-24">
+    <LandingMotionProvider>
+      <section id="cara-kerja" className="scroll-mt-20 py-24">
       <div className="mx-auto max-w-6xl px-4 sm:px-8">
-        <div className="grid gap-12 lg:grid-cols-[1fr_1.6fr] lg:gap-20">
+        <motion.div
+          variants={shouldReduceMotion ? undefined : revealGroup}
+          initial={shouldReduceMotion ? false : "hidden"}
+          whileInView="visible"
+          viewport={revealViewport}
+          className="grid gap-12 lg:grid-cols-[1fr_1.6fr] lg:gap-20"
+        >
           {/* Kiri — judul nempel */}
-          <div>
+          <motion.div variants={shouldReduceMotion ? undefined : revealItem}>
             <p className="text-sm font-medium text-brand-600">Cara kerja</p>
             <h2 className="mt-2 text-3xl font-semibold tracking-tight text-slate-900 sm:text-4xl">
               Tiga langkah mulai pakai
@@ -31,12 +46,19 @@ export function LandingHowItWorks() {
               Dari daftar sampai transaksi pertama, semuanya selesai dalam
               hitungan menit.
             </p>
-          </div>
+          </motion.div>
 
           {/* Kanan — daftar langkah, dipisah garis tipis */}
-          <ol className="divide-y divide-slate-200 border-t border-slate-200">
+          <motion.ol
+            variants={shouldReduceMotion ? undefined : revealGroup}
+            className="divide-y divide-slate-200 border-t border-slate-200"
+          >
             {steps.map((step) => (
-              <li key={step.number} className="grid gap-2 py-6 sm:grid-cols-[3rem_1fr] sm:gap-6">
+              <motion.li
+                key={step.number}
+                variants={shouldReduceMotion ? undefined : revealItem}
+                className="grid gap-2 py-6 sm:grid-cols-[3rem_1fr] sm:gap-6"
+              >
                 <span className="text-sm font-medium tabular-nums text-slate-400">
                   {step.number}
                 </span>
@@ -48,11 +70,12 @@ export function LandingHowItWorks() {
                     {step.description}
                   </p>
                 </div>
-              </li>
+              </motion.li>
             ))}
-          </ol>
-        </div>
+          </motion.ol>
+        </motion.div>
       </div>
-    </section>
+      </section>
+    </LandingMotionProvider>
   );
 }

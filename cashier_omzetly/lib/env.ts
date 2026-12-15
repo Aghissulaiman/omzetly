@@ -2,6 +2,9 @@ const rawBackendUrl = process.env.BACKEND_API_URL ?? "http://localhost:3000/api/
 
 export const BACKEND_API_URL = rawBackendUrl.replace(/\/+$/, "");
 
+/** Base URL tanpa prefix /api/v1, untuk endpoint publik seperti /public/testimonials. */
+export const BACKEND_ORIGIN = BACKEND_API_URL.replace(/\/api\/v\d+$/, "");
+
 export const APP_NAME = "Omzetly Kasir";
 
 /**

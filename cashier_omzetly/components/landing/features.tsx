@@ -1,3 +1,6 @@
+"use client";
+
+import { motion, useReducedMotion } from "framer-motion";
 import {
   AlertTriangleIcon,
   LayersIcon,
@@ -6,6 +9,8 @@ import {
   ShieldCheckIcon,
   TrendUpIcon,
 } from "@/components/ui";
+import { LandingMotionProvider } from "./motion-provider";
+import { revealGroup, revealItem, revealViewport } from "./reveal";
 
 const features = [
   {
@@ -41,11 +46,20 @@ const features = [
 ] as const;
 
 export function LandingFeatures() {
+  const shouldReduceMotion = useReducedMotion();
+
   return (
-    <section id="fitur" className="scroll-mt-20 py-24">
-      <div className="mx-auto max-w-6xl px-4 sm:px-8">
+    <LandingMotionProvider>
+      <section id="fitur" className="scroll-mt-20 py-24">
+      <motion.div
+        variants={shouldReduceMotion ? undefined : revealGroup}
+        initial={shouldReduceMotion ? false : "hidden"}
+        whileInView="visible"
+        viewport={revealViewport}
+        className="mx-auto max-w-6xl px-4 sm:px-8"
+      >
         {/* Header — kiri, tenang, tanpa dekorasi */}
-        <div className="max-w-2xl">
+        <motion.div variants={shouldReduceMotion ? undefined : revealItem} className="max-w-2xl">
           <p className="text-sm font-medium text-brand-600">Fitur</p>
           <h2 className="mt-2 text-3xl font-semibold tracking-tight text-slate-900 sm:text-4xl">
             Semua yang dibutuhkan untuk jalan usaha harian
@@ -54,15 +68,20 @@ export function LandingFeatures() {
             Dirancang untuk usaha F&B dan ritel yang ingin rapi tanpa harus
             membeli banyak tools.
           </p>
-        </div>
+        </motion.div>
 
         {/* Grid — pemisah pakai garis tipis, bukan kartu */}
-        <div className="mt-16 grid gap-px overflow-hidden rounded-2xl bg-slate-200 sm:grid-cols-2 lg:grid-cols-3">
+        <motion.div
+          variants={shouldReduceMotion ? undefined : revealGroup}
+          className="mt-16 grid gap-px overflow-hidden rounded-2xl bg-slate-200 sm:grid-cols-2 lg:grid-cols-3"
+        >
           {features.map((feature) => {
             const Icon = feature.icon;
             return (
-              <div
+              <motion.div
                 key={feature.title}
+                variants={shouldReduceMotion ? undefined : revealItem}
+                whileHover={shouldReduceMotion ? undefined : { y: -2 }}
                 className="group bg-white p-8 transition-colors duration-200 hover:bg-slate-50"
               >
                 <Icon className="h-5 w-5 text-brand-600" strokeWidth={1.75} />
@@ -72,11 +91,12 @@ export function LandingFeatures() {
                 <p className="mt-2 text-sm leading-relaxed text-slate-600">
                   {feature.description}
                 </p>
-              </div>
+              </motion.div>
             );
           })}
-        </div>
-      </div>
-    </section>
+        </motion.div>
+      </motion.div>
+      </section>
+    </LandingMotionProvider>
   );
 }
