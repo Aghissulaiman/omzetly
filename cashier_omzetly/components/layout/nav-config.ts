@@ -361,6 +361,12 @@ export const navGroups: NavGroup[] = [
         minPlan: "lite",
         allowedRoles: ALL_ROLES,
       },
+      {
+        href: "/help",
+        label: "Pusat Bantuan",
+        minPlan: "lite",
+        allowedRoles: ALL_ROLES,
+      },
     ],
   },
   {
@@ -461,6 +467,7 @@ const ALWAYS_ALLOWED_FEATURES = new Set([
   "Anggota",
   "Keanggotaan",
   "Notifikasi",
+  "Pusat Bantuan",
 ]);
 
 export function hasFeatureAccess(
