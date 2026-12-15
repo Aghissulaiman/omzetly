@@ -15,9 +15,21 @@ export type SessionMenuUser = {
 type NotificationItem = {
   id: string;
   title: string;
-  time: string;
-  unread: boolean;
+  message?: string;
+  created_at: string;
+  read_at: string | null;
 };
+
+function timeAgo(iso: string) {
+  const d = new Date(iso).getTime();
+  if (Number.isNaN(d)) return '';
+  const diff = Math.floor((Date.now() - d) / 1000);
+  if (diff < 60) return 'Baru saja';
+  if (diff < 3600) return `${Math.floor(diff/60)} menit lalu`;
+  if (diff < 86400) return `${Math.floor(diff/3600)} jam lalu`;
+  if (diff < 172800) return 'Kemarin';
+  return new Date(iso).toLocaleDateString('id-ID');
+}
 
 export function SessionMenu({ user }: { user: SessionMenuUser }) {
   const pathname = usePathname();
@@ -28,7 +40,18 @@ export function SessionMenu({ user }: { user: SessionMenuUser }) {
 
   const wrapperRef = useRef<HTMLDivElement>(null);
 
-  const unreadCount = notifications.filter((item) => item.unread).length;
+  const unreadCount = notifications.filter((item) => !item.read_at).length;
+
+  async function loadNotifications() {
+    try {
+      const res = await fetch('/api/backend/platform/notifications?limit=10', { credentials: 'include', cache: 'no-store' });
+      const payload = await res.json().catch(() => null) as any;
+      const rows = Array.isArray(payload?.data) ? payload.data : [];
+      setNotifications(rows.map((n: any) => ({ id: String(n.id), title: String(n.title ?? ''), message: n.message ?? '', created_at: String(n.created_at ?? ''), read_at: n.read_at ?? null })));
+    } catch { /* ignore */ }
+  }
+
+  useEffect(() => { void loadNotifications(); }, [pathname]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -66,8 +89,10 @@ export function SessionMenu({ user }: { user: SessionMenuUser }) {
   }, []);
 
   const handleToggleNotif = () => {
-    setIsNotifOpen((prev) => !prev);
+    const next = !isNotifOpen;
+    setIsNotifOpen(next);
     setIsProfileOpen(false);
+    if (next) void loadNotifications();
   };
 
   const handleToggleProfile = () => {
@@ -76,9 +101,7 @@ export function SessionMenu({ user }: { user: SessionMenuUser }) {
   };
 
   const handleMarkAllRead = () => {
-    setNotifications((prev) =>
-      prev.map((item) => ({ ...item, unread: false })),
-    );
+    setNotifications((prev) => prev.map((item) => ({ ...item, read_at: item.read_at ?? new Date().toISOString() })));
   };
 
   const handleLogout = async () => {
@@ -165,42 +188,23 @@ export function SessionMenu({ user }: { user: SessionMenuUser }) {
 
             <div className="max-h-64 space-y-1 overflow-y-auto">
               {notifications.length > 0 ? (
-                notifications.map((item) => (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() =>
-                      setNotifications((prev) =>
-                        prev.map((n) =>
-                          n.id === item.id ? { ...n, unread: false } : n,
-                        ),
-                      )
-                    }
-                    className={`flex w-full items-start gap-2.5 rounded-2xl px-3 py-2 text-left transition hover:bg-slate-50 ${
-                      item.unread ? "bg-brand-50/40" : ""
-                    }`}
-                  >
-                    <span
-                      className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${
-                        item.unread ? "bg-brand-500" : "bg-transparent"
-                      }`}
-                    />
-                    <div className="min-w-0 flex-1">
-                      <p
-                        className={`text-xs leading-snug ${
-                          item.unread
-                            ? "font-semibold text-slate-900"
-                            : "text-slate-600"
-                        }`}
-                      >
-                        {item.title}
-                      </p>
-                      <p className="mt-0.5 text-[11px] text-slate-400">
-                        {item.time}
-                      </p>
-                    </div>
-                  </button>
-                ))
+                notifications.map((item) => {
+                  const unread = !item.read_at;
+                  return (
+                    <Link
+                      key={item.id}
+                      href={`/notifications/${item.id}`}
+                      onClick={() => { setNotifications((prev) => prev.map((n) => n.id === item.id ? { ...n, read_at: n.read_at ?? new Date().toISOString() } : n)); setIsNotifOpen(false); }}
+                      className={`flex w-full items-start gap-2.5 rounded-2xl px-3 py-2 text-left transition hover:bg-slate-50 ${unread ? "bg-brand-50/40" : ""}`}
+                    >
+                      <span className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${unread ? "bg-brand-500" : "bg-transparent"}`} />
+                      <div className="min-w-0 flex-1">
+                        <p className={`text-xs leading-snug ${unread ? "font-semibold text-slate-900" : "text-slate-600"}`}>{item.title}</p>
+                        <p className="mt-0.5 text-[11px] text-slate-400">{timeAgo(item.created_at)}</p>
+                      </div>
+                    </Link>
+                  );
+                })
               ) : (
                 <p className="py-6 text-center text-xs text-slate-400">
                   Belum ada notifikasi

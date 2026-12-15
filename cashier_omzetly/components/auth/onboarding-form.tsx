@@ -36,8 +36,20 @@ export type PendingOnboardingProfile = {
 
 export const PENDING_ONBOARDING_KEY = "omzetly_pending_onboarding";
 const PENDING_REGISTER_KEY = "omzetly_pending_register";
+const PENDING_PLAN_KEY = "omzetly_pending_plan";
 
-type PendingRegister = { displayName?: string; email?: string };
+type PendingRegister = { displayName: string; email: string; phone: string; password: string };
+
+function toIndonesianAuthError(message: string): string {
+  const m = message.toLowerCase();
+  if (m.includes("user already registered") || m.includes("already been registered")) {
+    return "Email sudah terdaftar. Silakan masuk.";
+  }
+  if (m.includes("password")) return "Password tidak memenuhi syarat (minimal 8 karakter).";
+  if (m.includes("invalid email")) return "Format email tidak valid.";
+  if (m.includes("rate limit") || m.includes("too many")) return "Terlalu banyak percobaan. Coba lagi sebentar.";
+  return message || "Terjadi kesalahan. Silakan coba lagi.";
+}
 
 export function OnboardingForm() {
   const router = useRouter();
@@ -85,16 +97,16 @@ export function OnboardingForm() {
         const data = await res.json().catch(() => null);
         if (!active) return;
         if (data?.authenticated && data.user) {
-          if (data.user.onboardingCompleted) { router.replace("/register/subscription"); return; }
+          if (data.user.onboardingCompleted) { window.location.replace("/home"); return; }
           setDisplayName(data.user.displayName ?? "");
           if (data.user.tenantName) setBusinessName(data.user.tenantName);
           setMode("authed");
           return;
         }
 
-        router.replace("/register");
+        window.location.replace("/register");
       } catch {
-        if (active) router.replace("/register");
+        if (active) window.location.replace("/register");
       }
     }
     void load();
@@ -118,8 +130,90 @@ export function OnboardingForm() {
     };
 
     if (mode === "register") {
-      sessionStorage.setItem(PENDING_ONBOARDING_KEY, JSON.stringify(profile));
-      router.push("/register/subscription");
+      const regRaw = sessionStorage.getItem(PENDING_REGISTER_KEY);
+      if (!regRaw) {
+        setError("Data pendaftaran tidak ditemukan. Silakan ulangi dari awal.");
+        window.location.replace("/register");
+        return;
+      }
+
+      let account: PendingRegister;
+      try {
+        account = JSON.parse(regRaw) as PendingRegister;
+      } catch {
+        setError("Data pendaftaran rusak. Silakan ulangi dari awal.");
+        window.location.replace("/register");
+        return;
+      }
+
+      if (!account?.email || !account?.password) {
+        setError("Data pendaftaran tidak lengkap. Silakan ulangi dari awal.");
+        window.location.replace("/register");
+        return;
+      }
+
+      setLoading(true);
+      try {
+        // 1) Buat akun Supabase Auth (untuk login password + OTP)
+        const { data: signUpData, error: signUpError } = await supabase.auth.signUp({
+          email: account.email,
+          password: account.password,
+          options: { data: { display_name: account.displayName, phone: account.phone } },
+        });
+        if (signUpError) {
+          const msg = signUpError.message.toLowerCase();
+          const already = msg.includes("already registered") || msg.includes("already been registered");
+          if (!already) throw new Error(toIndonesianAuthError(signUpError.message));
+          // Jika sudah terdaftar di Supabase, lanjut finalisasi ke backend.
+        }
+
+        // 2) Simpan akun + profil usaha ke backend (tanpa pilih paket / tanpa pembayaran)
+        const res = await fetch("/api/auth/register/finalize", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            account: {
+              displayName: account.displayName,
+              email: account.email,
+              phone: account.phone,
+              password: account.password,
+            },
+            profile: {
+              displayName: profile.displayName,
+              businessName: profile.businessName,
+              businessType: profile.businessType,
+              currency: profile.currency,
+              monthlyTarget: profile.monthlyTarget || undefined,
+              city: profile.city || undefined,
+              employeeScale: profile.employeeScale || undefined,
+            },
+            selectedPlanId: null,
+          }),
+        });
+        const payload = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          throw new Error(payload?.error?.message || "Gagal menyimpan pendaftaran. Silakan coba lagi.");
+        }
+
+        // 3) Pastikan tidak ada sesi Supabase aktif, lalu arahkan ke login
+        if (signUpData?.session) {
+          await supabase.auth.signOut();
+        } else {
+          await supabase.auth.signOut().catch(() => undefined);
+        }
+
+        sessionStorage.removeItem(PENDING_REGISTER_KEY);
+        sessionStorage.removeItem(PENDING_ONBOARDING_KEY);
+        sessionStorage.removeItem(PENDING_PLAN_KEY);
+        localStorage.removeItem(PENDING_PLAN_KEY);
+
+        const q = new URLSearchParams({ email: account.email, registered: "1" });
+        window.location.assign(`/login?${q.toString()}`);
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "Gagal menyelesaikan pendaftaran.");
+      } finally {
+        setLoading(false);
+      }
       return;
     }
 
@@ -143,7 +237,7 @@ export function OnboardingForm() {
       if (!response.ok || !payload?.success) {
         throw new Error(readApiErrorMessage(payload, "Gagal menyimpan profil usaha."));
       }
-      router.push("/register/subscription");
+      window.location.assign("/home");
       router.refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Gagal menyimpan profil usaha.");
@@ -177,7 +271,7 @@ export function OnboardingForm() {
 
   return (
     <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35 }} className="space-y-5">
-      <AuthStepIndicator step={2} label="Profil usaha" />
+      <AuthStepIndicator step={2} total={mode === "register" ? 2 : 3} label="Profil usaha" />
 
       <form onSubmit={handleSubmit} className="space-y-4">
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -252,7 +346,7 @@ export function OnboardingForm() {
         {error && <div role="alert" className="rounded-lg border border-red-100 bg-red-50 px-3 py-2.5 text-xs text-red-600">{error}</div>}
 
         <button type="submit" disabled={loading} className="flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-blue-500 px-4 text-xs font-semibold text-white shadow-sm transition hover:bg-blue-600 disabled:opacity-60">
-          {loading ? (<><LoaderCircle size={15} className="animate-spin" />Menyimpan...</>) : (<>Lanjut pilih paket<ArrowRight size={14} /></>)}
+          {loading ? (<><LoaderCircle size={15} className="animate-spin" />{mode === "register" ? "Mendaftarkan akun..." : "Menyimpan..."}</>) : mode === "register" ? (<>Selesaikan pendaftaran<ArrowRight size={14} /></>) : (<>Lanjut<ArrowRight size={14} /></>)}
         </button>
       </form>
 

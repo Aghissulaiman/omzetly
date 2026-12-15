@@ -261,6 +261,7 @@ billingRouter.patch(
 const subscriptionListSchema = paginationQuery.extend({
   status: z.enum(['trialing', 'active', 'past_due', 'canceled', 'pending', 'expired']).optional(),
   planId: uuid.optional(),
+  tenantId: uuid.optional(),
 });
 
 billingRouter.get(
@@ -277,6 +278,10 @@ billingRouter.get(
     if (query.planId) {
       params.push(query.planId);
       clauses.push(`s.plan_id = $${params.length}`);
+    }
+    if (query.tenantId) {
+      params.push(query.tenantId);
+      clauses.push(`s.tenant_id = $${params.length}`);
     }
     if (query.search) {
       params.push(`%${query.search}%`);
@@ -342,6 +347,8 @@ const subscriptionUpdateSchema = z.object({
   planId: uuid.optional(),
   status: z.enum(['trialing', 'active', 'past_due', 'canceled', 'pending', 'expired']).optional(),
   currentPeriodEnd: z.coerce.date().nullable().optional(),
+  periodDays: z.coerce.number().int().positive().max(3660).optional(),
+  reason: z.string().trim().min(3).max(500).optional(),
 });
 
 billingRouter.patch(
@@ -351,6 +358,10 @@ billingRouter.patch(
   asyncHandler(async (req, res) => {
     const { id } = req.validated.params as { id: string };
     const body = req.validated.body as z.infer<typeof subscriptionUpdateSchema>;
+    if ((body.status === 'canceled' || body.status === 'active' || body.status === 'trialing') && !body.reason) {
+      res.status(400).json({ success: false, error: { code: 'BAD_REQUEST', message: 'Alasan wajib diisi saat mengubah status langganan' } });
+      return;
+    }
     const params: unknown[] = [id];
     const sets: string[] = [];
     if (body.planId !== undefined) {
@@ -362,9 +373,16 @@ billingRouter.patch(
       sets.push(`status = $${params.length}`);
       if (body.status === 'canceled') {
         sets.push('canceled_at = now()');
+      } else if (body.status === 'active' || body.status === 'trialing') {
+        sets.push('canceled_at = null');
       }
     }
-    if (body.currentPeriodEnd !== undefined) {
+    if (body.periodDays !== undefined) {
+      params.push(body.periodDays);
+      sets.push(`period_days = $${params.length}::int`);
+      sets.push(`started_at = now()`);
+      sets.push(`current_period_end = now() + ($${params.length}::int * interval '1 day')`);
+    } else if (body.currentPeriodEnd !== undefined) {
       params.push(body.currentPeriodEnd);
       sets.push(`current_period_end = $${params.length}`);
     }
@@ -407,6 +425,82 @@ billingRouter.patch(
 
     await logPlatformAudit(req, 'subscription.update', 'subscription', id, body);
     ok(res, result.rows[0]);
+  }),
+);
+
+const subscriptionCreateSchema = z.object({
+  tenantId: uuid,
+  planId: uuid,
+  periodDays: z.coerce.number().int().positive().max(3660).optional(),
+  reason: z.string().trim().min(3).max(500),
+  status: z.enum(['active', 'trialing', 'pending']).default('active'),
+});
+
+billingRouter.post(
+  '/subscriptions',
+  validate(subscriptionCreateSchema),
+  asyncHandler(async (req, res) => {
+    const body = req.validated.body as z.infer<typeof subscriptionCreateSchema>;
+    const db = requestContext.db();
+    const plan = await db.query<{ id: string; price_monthly: number; duration_days: number; features: unknown }>(
+      `SELECT id, price_monthly::float8 AS price_monthly, duration_days, features FROM ${table('plans')} WHERE id = $1`,
+      [body.planId],
+    );
+    if (!plan.rows[0]) {
+      res.status(404).json({ success: false, error: { code: 'NOT_FOUND', message: 'Plan not found' } });
+      return;
+    }
+    const tenant = await db.query<{ id: string }>(`SELECT id FROM ${table('tenants')} WHERE id = $1`, [body.tenantId]);
+    if (!tenant.rows[0]) {
+      res.status(404).json({ success: false, error: { code: 'NOT_FOUND', message: 'Tenant not found' } });
+      return;
+    }
+    const periodDays = body.periodDays ?? Number(plan.rows[0].duration_days ?? 30);
+    const result = await db.query(
+      `INSERT INTO ${table('subscriptions')}
+         (tenant_id, plan_id, status, started_at, current_period_end, price_amount, period_days, canceled_at, midtrans_order_id, midtrans_status)
+       VALUES ($1, $2, $3, now(), now() + ($4::int * interval '1 day'), $5, $4::int, null, null, null)
+       ON CONFLICT (tenant_id) DO UPDATE SET
+         plan_id = EXCLUDED.plan_id,
+         status = EXCLUDED.status,
+         started_at = now(),
+         current_period_end = now() + ($4::int * interval '1 day'),
+         price_amount = EXCLUDED.price_amount,
+         period_days = EXCLUDED.period_days,
+         canceled_at = null,
+         updated_at = now()
+       RETURNING *`,
+      [body.tenantId, body.planId, body.status, periodDays, plan.rows[0].price_monthly],
+    );
+    const row = result.rows[0];
+    // align tenant tier for active/trialing
+    if (body.status === 'active' || body.status === 'trialing') {
+      const tier = derivePlanTier(asStringFeatures(plan.rows[0].features));
+      await db.query(`UPDATE ${table('tenants')} SET plan_tier = $2 WHERE id = $1`, [body.tenantId, tier]);
+    }
+    await logPlatformAudit(req, 'subscription.create', 'subscription', row.id, {
+      tenantId: body.tenantId, planId: body.planId, periodDays, reason: body.reason, status: body.status,
+    });
+    ok(res, row, undefined, 201);
+  }),
+);
+
+billingRouter.delete(
+  '/subscriptions/:id',
+  validate(z.object({ id: uuid }), 'params'),
+  validate(z.object({ reason: z.string().trim().min(3).max(500) })),
+  asyncHandler(async (req, res) => {
+    const { id } = req.validated.params as { id: string };
+    const { reason } = req.validated.body as { reason: string };
+    const db = requestContext.db();
+    const existing = await db.query<{ id: string; tenant_id: string }>(`SELECT id, tenant_id FROM ${table('subscriptions')} WHERE id = $1`, [id]);
+    if (!existing.rows[0]) {
+      res.status(404).json({ success: false, error: { code: 'NOT_FOUND', message: 'Subscription not found' } });
+      return;
+    }
+    await db.query(`DELETE FROM ${table('subscriptions')} WHERE id = $1`, [id]);
+    await logPlatformAudit(req, 'subscription.delete', 'subscription', id, { reason, tenantId: existing.rows[0].tenant_id });
+    ok(res, { id, deleted: true });
   }),
 );
 

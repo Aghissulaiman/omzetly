@@ -1,25 +1,6 @@
-import type { Metadata } from "next";
-import { Suspense } from "react";
-import { AuthShell, SubscriptionForm } from "@/components/auth";
-import { getCopyrightYear } from "@/lib/copyright";
+import { redirect } from "next/navigation";
 
-export const metadata: Metadata = {
-  title: "Pilih Paket Langganan",
-};
-
-export default async function RegisterSubscriptionPage() {
-  const year = await getCopyrightYear();
-
-  return (
-    <AuthShell
-      mode="register"
-      year={year}
-      title="Pilih paket langganan"
-      description="Aktifkan langganan untuk mulai menggunakan kasir Omzetly."
-    >
-      <Suspense fallback={<div className="h-40" />}>
-        <SubscriptionForm />
-      </Suspense>
-    </AuthShell>
-  );
+export default function RegisterSubscriptionPage() {
+  // Langkah pembayaran saat registrasi dihapus. Pilih paket setelah login.
+  redirect("/register" as never);
 }

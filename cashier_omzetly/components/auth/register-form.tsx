@@ -149,7 +149,7 @@ export function RegisterForm() {
         password,
       };
       sessionStorage.setItem(PENDING_REGISTER_KEY, JSON.stringify(pending));
-      router.push("/register/onboarding");
+      window.location.assign("/register/onboarding");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Terjadi kesalahan. Silakan coba lagi.");
     } finally {
@@ -182,7 +182,7 @@ export function RegisterForm() {
       transition={{ duration: 0.35 }}
       className="space-y-5"
     >
-      <AuthStepIndicator step={1} label="Data akun" />
+      <AuthStepIndicator step={1} total={2} label="Data akun" />
 
       <button
         type="button"

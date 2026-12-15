@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import type { Route } from "next";
 import { usePathname, useRouter } from "next/navigation";
 import { Badge } from "@/components/ui";
 import { initials, roleLabel } from "@/lib/format";
@@ -22,30 +23,21 @@ type SessionState =
 type NotificationItem = {
   id: string;
   title: string;
-  time: string;
-  unread: boolean;
+  message?: string;
+  created_at: string;
+  read_at: string | null;
 };
 
-const INITIAL_NOTIFICATIONS: NotificationItem[] = [
-  {
-    id: "1",
-    title: "Transaksi baru berhasil dicatat",
-    time: "5 menit lalu",
-    unread: true,
-  },
-  {
-    id: "2",
-    title: "Stok bahan perlu dicek kembali",
-    time: "1 jam lalu",
-    unread: true,
-  },
-  {
-    id: "3",
-    title: "Sesi kasir aktif dari perangkat ini",
-    time: "Kemarin",
-    unread: false,
-  },
-];
+function timeAgo(iso: string) {
+  const d = new Date(iso).getTime();
+  if (Number.isNaN(d)) return '';
+  const diff = Math.floor((Date.now() - d) / 1000);
+  if (diff < 60) return 'Baru saja';
+  if (diff < 3600) return `${Math.floor(diff/60)} menit lalu`;
+  if (diff < 86400) return `${Math.floor(diff/3600)} jam lalu`;
+  if (diff < 172800) return 'Kemarin';
+  return new Date(iso).toLocaleDateString('id-ID');
+}
 
 export function SessionMenu() {
   const pathname = usePathname();
@@ -54,13 +46,24 @@ export function SessionMenu() {
   const [isProfileOpen, setIsProfileOpen] = useState(false);
   const [isNotifOpen, setIsNotifOpen] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
-  const [notifications, setNotifications] = useState<NotificationItem[]>(
-    INITIAL_NOTIFICATIONS,
-  );
+  const [notifications, setNotifications] = useState<NotificationItem[]>([]);
 
   const wrapperRef = useRef<HTMLDivElement>(null);
 
-  const unreadCount = notifications.filter((item) => item.unread).length;
+  const unreadCount = notifications.filter((item) => !item.read_at).length;
+
+  async function loadNotifications() {
+    try {
+      const res = await fetch('/api/backend/notifications?limit=10', { credentials: 'include', cache: 'no-store' });
+      const payload = await res.json().catch(() => null) as any;
+      const rows = Array.isArray(payload?.data) ? payload.data : [];
+      setNotifications(rows.map((n: any) => ({ id: String(n.id), title: String(n.title ?? ''), message: n.message ?? '', created_at: String(n.created_at ?? ''), read_at: n.read_at ?? null })));
+    } catch {
+      // ignore
+    }
+  }
+
+  useEffect(() => { if (state.status === 'authenticated') void loadNotifications(); }, [state.status, pathname]);
 
   useEffect(() => {
     let active = true;
@@ -131,8 +134,10 @@ export function SessionMenu() {
   }, []);
 
   const handleToggleNotif = () => {
-    setIsNotifOpen((prev) => !prev);
+    const next = !isNotifOpen;
+    setIsNotifOpen(next);
     setIsProfileOpen(false);
+    if (next) void loadNotifications();
   };
 
   const handleToggleProfile = () => {
@@ -140,10 +145,9 @@ export function SessionMenu() {
     setIsNotifOpen(false);
   };
 
-  const handleMarkAllRead = () => {
-    setNotifications((prev) =>
-      prev.map((item) => ({ ...item, unread: false })),
-    );
+  const handleMarkAllRead = async () => {
+    setNotifications((prev) => prev.map((item) => ({ ...item, read_at: item.read_at ?? new Date().toISOString() })));
+    try { await fetch('/api/backend/notifications/read-all', { method: 'POST', credentials: 'include' }); } catch { /* ignore */ }
   };
 
   const handleLogout = async () => {
@@ -254,26 +258,25 @@ export function SessionMenu() {
                   <button
                     key={item.id}
                     type="button"
-                    onClick={() =>
-                      setNotifications((prev) =>
-                        prev.map((n) =>
-                          n.id === item.id ? { ...n, unread: false } : n,
-                        ),
-                      )
-                    }
+                    onClick={() => {
+                      setNotifications((prev) => prev.map((n) => n.id === item.id ? { ...n, read_at: n.read_at ?? new Date().toISOString() } : n));
+                      void fetch(`/api/backend/notifications/${encodeURIComponent(item.id)}/read`, { method: 'PATCH', credentials: 'include' }).catch(() => null);
+                      setIsNotifOpen(false);
+                      router.push(`/notifications/${item.id}` as any);
+                    }}
                     className={`flex w-full items-start gap-2.5 rounded-2xl px-3 py-2 text-left transition hover:bg-slate-50 ${
-                      item.unread ? "bg-brand-50/40" : ""
+                      !item.read_at ? "bg-brand-50/40" : ""
                     }`}
                   >
                     <span
                       className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${
-                        item.unread ? "bg-brand-500" : "bg-transparent"
+                        !item.read_at ? "bg-brand-500" : "bg-transparent"
                       }`}
                     />
                     <div className="min-w-0 flex-1">
                       <p
                         className={`text-xs leading-snug ${
-                          item.unread
+                          !item.read_at
                             ? "font-semibold text-slate-900"
                             : "text-slate-600"
                         }`}
@@ -281,7 +284,7 @@ export function SessionMenu() {
                         {item.title}
                       </p>
                       <p className="mt-0.5 text-[11px] text-slate-400">
-                        {item.time}
+                        {timeAgo(item.created_at)}
                       </p>
                     </div>
                   </button>
@@ -291,6 +294,11 @@ export function SessionMenu() {
                   Belum ada notifikasi
                 </p>
               )}
+            </div>
+            <div className="mt-1.5 border-t border-slate-100 pt-1.5">
+              <Link href={"/notifications" as Route} onClick={() => setIsNotifOpen(false)} className="block rounded-xl px-3 py-2 text-center text-xs font-medium text-brand-600 hover:bg-slate-50 hover:text-brand-800">
+                Lihat semua notifikasi
+              </Link>
             </div>
           </div>
         )}

@@ -104,7 +104,11 @@ export function translateDatabaseError(error: unknown): AppError {
     case '25P02':
       return new AppError(500, 'DATABASE_ERROR', 'Database transaction aborted');
     default:
-      return new AppError(500, 'DATABASE_ERROR', 'Database operation failed');
+      return new AppError(500, 'DATABASE_ERROR', pgError.message || 'Database operation failed', {
+        pgCode: pgError.code,
+        constraint: pgError.constraint,
+        detail: pgError.detail,
+      });
   }
 }
 

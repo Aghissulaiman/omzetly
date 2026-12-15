@@ -5,6 +5,7 @@ import type { PlanCode, TenantRole } from "@/components/layout/nav-config";
 import { BackendApiError, backendRequest } from "@/lib/api/client";
 import type { CurrentSubscription } from "@/lib/api/subscription";
 import { readSession } from "@/lib/session";
+import { SubscriptionGate } from "@/components/subscription/subscription-gate";
 
 export const instant = false;
 
@@ -58,10 +59,6 @@ export default async function ApplicationLayout({
     // The subscription page performs the same check when it loads.
   }
 
-  if (!subscriptionActive) {
-    redirect("/register/subscription");
-  }
-
   // Feature access follows the active subscription's plan. Keep LITE as the safe
   // fallback so a transient backend error never unlocks ADVANCE menus.
   let planCode: PlanCode = "lite";
@@ -86,6 +83,7 @@ export default async function ApplicationLayout({
       features={features}
     >
       {children}
+      {!subscriptionActive ? <SubscriptionGate /> : null}
     </AppShell>
   );
 }

@@ -31,6 +31,7 @@ import { subscriptionsRouter } from '../modules/subscriptions/subscriptions.rout
 import { printersRouter } from '../modules/printers/printers.routes';
 import { reservationsRouter } from '../modules/reservations/reservations.routes';
 import { chatRouter } from '../modules/chat/chat.routes';
+import { notificationsRouter } from '../modules/notifications/notifications.routes';
 import { platformAuthRouter } from '../modules/platform/platform-auth.routes';
 import { platformRouter } from '../modules/platform/platform.routes';
 import { publicAnnouncementsRouter } from '../modules/platform/public-announcements.routes';
@@ -56,6 +57,7 @@ apiRouter.use('/subscriptions', subscriptionsRouter);
 apiRouter.use('/printers', printersRouter);
 apiRouter.use('/reservations', reservationsRouter);
 apiRouter.use('/chat', chatRouter);
+apiRouter.use('/notifications', notificationsRouter);
 apiRouter.use('/branches', branchesRouter);
 apiRouter.use('/units', unitsRouter);
 apiRouter.use('/unit-conversions', unitConversionsRouter);

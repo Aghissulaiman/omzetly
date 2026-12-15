@@ -355,6 +355,12 @@ export const navGroups: NavGroup[] = [
         minPlan: "advance",
         allowedRoles: OWNER_ADMIN_MANAGER.concat("cashier"),
       },
+      {
+        href: "/notifications",
+        label: "Notifikasi",
+        minPlan: "lite",
+        allowedRoles: ALL_ROLES,
+      },
     ],
   },
   {
@@ -454,6 +460,7 @@ const ALWAYS_ALLOWED_FEATURES = new Set([
   "Profil usaha",
   "Anggota",
   "Keanggotaan",
+  "Notifikasi",
 ]);
 
 export function hasFeatureAccess(
@@ -498,12 +505,13 @@ export function canAccessPath(
   const requirement = navRequirementForPath(pathname);
   if (!requirement) return true;
 
-  // Dashboard & Settings must always be reachable so the user has a landing
-  // page and can always renew/manage the plan regardless of plan features.
+  // Dashboard, Settings, and Notifications must always be reachable.
   if (
     pathname === "/dashboard" ||
     pathname === "/settings" ||
-    pathname.startsWith("/settings/")
+    pathname.startsWith("/settings/") ||
+    pathname === "/notifications" ||
+    pathname.startsWith("/notifications/")
   ) {
     return hasRoleAccess(ctx.role, requirement.allowedRoles);
   }

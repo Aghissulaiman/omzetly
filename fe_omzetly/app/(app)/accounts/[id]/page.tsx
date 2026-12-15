@@ -15,8 +15,8 @@ import {
   ShieldOff,
   User,
 } from "lucide-react";
-import { Badge, Button, Card, CardContent, CardHeader, CardTitle, EmptyState } from "@/components/ui";
-import { formatDate, formatDateTime } from "@/lib/format";
+import { Badge, Button, Card, CardContent, CardHeader, CardTitle, EmptyState, Input, Select } from "@/components/ui";
+import { formatCurrency, formatDate, formatDateTime } from "@/lib/format";
 import { redirectToLogin } from "@/lib/api/proxy";
 
 type Membership = {
@@ -93,6 +93,260 @@ async function api<T>(path: string, init?: RequestInit): Promise<T> {
     throw new Error(payload?.error?.message ?? `Request gagal (${res.status})`);
   }
   return payload.data as T;
+}
+
+
+type SubRow = {
+  id: string; tenant_id: string; tenant_name: string; plan_id: string; plan_code: string; plan_name: string;
+  price_monthly: number; status: string; started_at: string; current_period_end: string | null; canceled_at: string | null;
+  price_amount: number | null; period_days: number | null;
+};
+type PlanRow = { id: string; code: string; name: string; price_monthly: number; duration_days: number; is_active: boolean };
+
+function subTone(status: string) {
+  if (status === "active") return "success" as const;
+  if (status === "trialing" || status === "pending") return "warning" as const;
+  if (status === "past_due") return "danger" as const;
+  return "neutral" as const;
+}
+function subLabel(status: string) {
+  const m: Record<string,string> = { active:"Aktif", trialing:"Coba gratis", pending:"Pending", past_due:"Terlambat", canceled:"Dibatalkan", expired:"Kedaluwarsa" };
+  return m[status] ?? status;
+}
+function daysLeft(end: string | null) {
+  if (!end) return null;
+  return Math.ceil((new Date(end).getTime() - Date.now()) / (1000*60*60*24));
+}
+
+function SubscriptionManager({ tenants }: { tenants: { id: string; name: string }[] }) {
+  const [subs, setSubs] = useState<SubRow[]>([]);
+  const [plans, setPlans] = useState<PlanRow[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  // assign form
+  const [tenantId, setTenantId] = useState(tenants[0]?.id ?? "");
+  const [planId, setPlanId] = useState("");
+  const [periodDays, setPeriodDays] = useState("30");
+  const [assignReason, setAssignReason] = useState("");
+  // per-row reason / days
+  const [reasonMap, setReasonMap] = useState<Record<string, string>>({});
+  const [daysMap, setDaysMap] = useState<Record<string, string>>({});
+
+  async function load() {
+    setLoading(true); setError(null);
+    try {
+      const planRes = await fetch('/api/backend/platform/billing/plans', { credentials: 'include', cache: 'no-store' });
+      const planPayload = await planRes.json().catch(() => null) as any;
+      if (planRes.status === 401) { redirectToLogin(); return; }
+      const planRows = Array.isArray(planPayload?.data) ? planPayload.data : (Array.isArray(planPayload) ? planPayload : []);
+      setPlans(planRows.map((p: any) => ({ id: p.id, code: p.code, name: p.name, price_monthly: Number(p.price_monthly ?? p.priceMonthly ?? 0), duration_days: Number(p.duration_days ?? p.durationDays ?? 30), is_active: Boolean(p.is_active ?? p.isActive ?? true) })));
+      const all: SubRow[] = [];
+      for (const t of tenants) {
+        const res = await fetch(`/api/backend/platform/billing/subscriptions?tenantId=${encodeURIComponent(t.id)}&limit=100`, { credentials: 'include', cache: 'no-store' });
+        const payload = await res.json().catch(() => null) as any;
+        if (res.status === 401) { redirectToLogin(); return; }
+        if (res.ok && payload?.success && Array.isArray(payload.data)) all.push(...payload.data);
+      }
+      // dedupe by id
+      const uniq = Array.from(new Map(all.map(s => [s.id, s])).values());
+      uniq.sort((a,b) => String(b.started_at).localeCompare(String(a.started_at)));
+      setSubs(uniq);
+      if (!planId && planRows[0]?.id) setPlanId(String(planRows[0].id));
+      if (!tenantId && tenants[0]?.id) setTenantId(tenants[0].id);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Gagal memuat langganan.');
+    } finally { setLoading(false); }
+  }
+
+  useEffect(() => { void load(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [tenants.map(t=>t.id).join(',')]);
+
+  function setReason(id: string, v: string) { setReasonMap((m) => ({ ...m, [id]: v })); }
+  function setDays(id: string, v: string) { setDaysMap((m) => ({ ...m, [id]: v })); }
+
+  async function assign() {
+    const reason = assignReason.trim();
+    if (!tenantId) { setError('Pilih tenant.'); return; }
+    if (!planId) { setError('Pilih paket langganan.'); return; }
+    if (!reason) { setError('Alasan pemberian langganan wajib diisi.'); return; }
+    const days = Number(periodDays);
+    if (!Number.isFinite(days) || days <= 0) { setError('Jumlah hari harus lebih dari 0.'); return; }
+    setBusy(true); setError(null); setNotice(null);
+    try {
+      const res = await fetch('/api/backend/platform/billing/subscriptions', {
+        method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ tenantId, planId, periodDays: days, reason, status: 'active' }),
+      });
+      const payload = await res.json().catch(() => null) as any;
+      if (res.status === 401) { redirectToLogin(); return; }
+      if (!res.ok || !payload?.success) throw new Error(payload?.error?.message ?? `Gagal memberi langganan (${res.status})`);
+      setNotice('Langganan berhasil diberikan.');
+      // kirim notifikasi ke tenant (best-effort)
+      fetch('/api/backend/platform/notifications', { method:'POST', credentials:'include', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ tenantId, title: 'Langganan diberikan', message: `Admin memberikan langganan (${days} hari). Alasan: ${reason}`, type: 'subscription' }) }).catch(() => null);
+      setAssignReason('');
+      await load();
+    } catch (e) { setError(e instanceof Error ? e.message : 'Gagal memberi langganan.'); }
+    finally { setBusy(false); }
+  }
+
+  async function deactivate(sub: SubRow) {
+    const reason = (reasonMap[sub.id] ?? '').trim();
+    if (!reason) { setError('Alasan nonaktifkan wajib diisi.'); return; }
+    setBusy(true); setError(null); setNotice(null);
+    try {
+      const res = await fetch(`/api/backend/platform/billing/subscriptions/${encodeURIComponent(sub.id)}`, {
+        method: 'PATCH', credentials: 'include', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status: 'canceled', reason }),
+      });
+      const payload = await res.json().catch(() => null) as any;
+      if (res.status === 401) { redirectToLogin(); return; }
+      if (!res.ok || !payload?.success) throw new Error(payload?.error?.message ?? `Gagal menonaktifkan (${res.status})`);
+      setNotice('Langganan dinonaktifkan.');
+      fetch('/api/backend/platform/notifications', { method:'POST', credentials:'include', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ tenantId: sub.tenant_id, title: 'Langganan dinonaktifkan', message: `Langganan ${sub.plan_name} dinonaktifkan oleh admin. Alasan: ${reason}`, type: 'subscription' }) }).catch(() => null);
+      setReason(sub.id, '');
+      await load();
+    } catch (e) { setError(e instanceof Error ? e.message : 'Gagal menonaktifkan langganan.'); }
+    finally { setBusy(false); }
+  }
+
+  async function activate(sub: SubRow) {
+    const reason = (reasonMap[sub.id] ?? '').trim();
+    if (!reason) { setError('Alasan aktifkan kembali wajib diisi.'); return; }
+    const days = Number(daysMap[sub.id] || sub.period_days || 30);
+    if (!Number.isFinite(days) || days <= 0) { setError('Jumlah hari harus lebih dari 0.'); return; }
+    setBusy(true); setError(null); setNotice(null);
+    try {
+      const res = await fetch(`/api/backend/platform/billing/subscriptions/${encodeURIComponent(sub.id)}`, {
+        method: 'PATCH', credentials: 'include', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status: 'active', reason, periodDays: days }),
+      });
+      const payload = await res.json().catch(() => null) as any;
+      if (res.status === 401) { redirectToLogin(); return; }
+      if (!res.ok || !payload?.success) throw new Error(payload?.error?.message ?? `Gagal mengaktifkan (${res.status})`);
+      setNotice('Langganan berhasil diaktifkan kembali.');
+      fetch('/api/backend/platform/notifications', { method:'POST', credentials:'include', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ tenantId: sub.tenant_id, title: 'Langganan diaktifkan kembali', message: `Langganan ${sub.plan_name} diaktifkan kembali (${days} hari). Alasan: ${reason}`, type: 'subscription' }) }).catch(() => null);
+      setReason(sub.id, '');
+      await load();
+    } catch (e) { setError(e instanceof Error ? e.message : 'Gagal mengaktifkan langganan.'); }
+    finally { setBusy(false); }
+  }
+
+  async function removeSub(sub: SubRow) {
+    const reason = (reasonMap[sub.id] ?? '').trim();
+    if (!reason) { setError('Alasan hapus wajib diisi.'); return; }
+    if (!confirm(`Hapus langganan ${sub.plan_name} untuk ${sub.tenant_name}?`)) return;
+    setBusy(true); setError(null); setNotice(null);
+    try {
+      const res = await fetch(`/api/backend/platform/billing/subscriptions/${encodeURIComponent(sub.id)}`, {
+        method: 'DELETE', credentials: 'include', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ reason }),
+      });
+      const payload = await res.json().catch(() => null) as any;
+      if (res.status === 401) { redirectToLogin(); return; }
+      if (!res.ok || !payload?.success) throw new Error(payload?.error?.message ?? `Gagal menghapus (${res.status})`);
+      setNotice('Langganan dihapus.');
+      fetch('/api/backend/platform/notifications', { method:'POST', credentials:'include', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ tenantId: sub.tenant_id, title: 'Langganan dihapus', message: `Langganan ${sub.plan_name} dihapus oleh admin. Alasan: ${reason}`, type: 'subscription' }) }).catch(() => null);
+      await load();
+    } catch (e) { setError(e instanceof Error ? e.message : 'Gagal menghapus langganan.'); }
+    finally { setBusy(false); }
+  }
+
+  const activePlan = plans.find(p => p.id === planId);
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Langganan Tenant</CardTitle>
+        <p className="mt-1 text-sm text-slate-500">Lihat masa aktif, nonaktifkan/aktifkan kembali/hapus, atau beri langganan baru. Semua aksi wajib alasan.</p>
+      </CardHeader>
+      <CardContent className="space-y-5">
+        {error ? <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">{error}</div> : null}
+        {notice ? <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{notice}</div> : null}
+
+        <div className="rounded-xl border border-slate-200 p-4">
+          <p className="text-sm font-semibold text-slate-900">Beri langganan</p>
+          <div className="mt-3 grid gap-3 sm:grid-cols-2">
+            <label className="block">
+              <span className="mb-1 block text-xs font-medium text-slate-600">Tenant</span>
+              <Select value={tenantId} onChange={(e) => setTenantId(e.target.value)} disabled={tenants.length <= 1}>
+                {tenants.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+              </Select>
+            </label>
+            <label className="block">
+              <span className="mb-1 block text-xs font-medium text-slate-600">Paket</span>
+              <Select value={planId} onChange={(e) => setPlanId(e.target.value)}>
+                <option value="">Pilih paket...</option>
+                {plans.filter(p => p.is_active).map((p) => <option key={p.id} value={p.id}>{p.name} ({p.code}) - {formatCurrency(p.price_monthly)}</option>)}
+              </Select>
+            </label>
+            <label className="block">
+              <span className="mb-1 block text-xs font-medium text-slate-600">Masa aktif (hari)</span>
+              <Input type="number" min={1} max={3660} value={periodDays} onChange={(e) => setPeriodDays(e.target.value)} />
+              <span className="mt-1 block text-[11px] text-slate-500">Default paket: {activePlan?.duration_days ?? '-'} hari</span>
+            </label>
+            <label className="block">
+              <span className="mb-1 block text-xs font-medium text-slate-600">Alasan (wajib)</span>
+              <Input value={assignReason} onChange={(e) => setAssignReason(e.target.value)} placeholder="Contoh: kompensasi / approval manual / promo" />
+            </label>
+          </div>
+          <div className="mt-3">
+            <Button type="button" onClick={() => void assign()} disabled={busy || loading}>{busy ? 'Memproses...' : 'Beri langganan'}</Button>
+          </div>
+        </div>
+
+        <div>
+          <p className="text-sm font-semibold text-slate-900">Daftar langganan</p>
+          {loading ? <p className="mt-2 text-sm text-slate-500">Memuat langganan...</p> : subs.length === 0 ? (
+            <p className="mt-2 text-sm text-slate-500">Belum ada langganan untuk tenant ini.</p>
+          ) : (
+            <div className="mt-3 space-y-3">
+              {subs.map((s) => {
+                const d = daysLeft(s.current_period_end);
+                const dLabel = d === null ? '-' : d < 0 ? `Lewat ${Math.abs(d)} hari` : `${d} hari lagi`;
+                const dTone = d === null ? 'text-slate-500' : d < 0 ? 'text-rose-600' : d <= 7 ? 'text-amber-600' : 'text-emerald-600';
+                const reason = reasonMap[s.id] ?? '';
+                const daysVal = daysMap[s.id] ?? String(s.period_days ?? 30);
+                const canAct = s.status === 'active' || s.status === 'trialing' || s.status === 'past_due' || s.status === 'pending';
+                return (
+                  <div key={s.id} className="rounded-xl border border-slate-200 p-4">
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <p className="font-medium text-slate-900">{s.plan_name}</p>
+                          <Badge tone="neutral">{s.plan_code}</Badge>
+                          <Badge tone={subTone(s.status)}>{subLabel(s.status)}</Badge>
+                        </div>
+                        <p className="mt-1 text-xs text-slate-500">{s.tenant_name} · Mulai {formatDate(s.started_at)} · Berakhir {s.current_period_end ? formatDate(s.current_period_end) : '-'} · <span className={dTone}>{dLabel}</span></p>
+                        <p className="mt-1 text-xs text-slate-500">Harga: {formatCurrency(Number(s.price_amount ?? s.price_monthly ?? 0))} · Periode: {s.period_days ?? '-'} hari</p>
+                      </div>
+                    </div>
+                    <div className="mt-3 grid gap-2 sm:grid-cols-[minmax(0,1fr)_140px_auto_auto_auto] sm:items-end">
+                      <label className="block">
+                        <span className="mb-1 block text-xs font-medium text-slate-600">Alasan (wajib untuk aksi)</span>
+                        <Input value={reason} onChange={(e) => setReason(s.id, e.target.value)} placeholder="Tulis alasan..." />
+                      </label>
+                      <label className="block">
+                        <span className="mb-1 block text-xs font-medium text-slate-600">Hari (aktifkan)</span>
+                        <Input type="number" min={1} max={3660} value={daysVal} onChange={(e) => setDays(s.id, e.target.value)} />
+                      </label>
+                      {canAct ? (
+                        <Button type="button" variant="secondary" disabled={busy} onClick={() => void deactivate(s)}>Nonaktifkan</Button>
+                      ) : (
+                        <Button type="button" disabled={busy} onClick={() => void activate(s)}>Aktifkan kembali</Button>
+                      )}
+                      <Button type="button" variant="danger" disabled={busy} onClick={() => void removeSub(s)}>Hapus</Button>
+                    </div>
+                    {!canAct ? <p className="mt-2 text-[11px] text-slate-500">Langganan nonaktif/berakhir. Isi alasan + jumlah hari lalu klik “Aktifkan kembali”.</p> : null}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      </CardContent>
+    </Card>
+  );
 }
 
 function AccountDetailContent() {
@@ -303,6 +557,8 @@ function AccountDetailContent() {
           </CardContent>
         </Card>
       </div>
+
+      <SubscriptionManager tenants={user.memberships.map((m) => ({ id: m.tenant_id, name: m.tenant_name }))} />
 
       <div className="grid gap-4 xl:grid-cols-2">
         <Card>
