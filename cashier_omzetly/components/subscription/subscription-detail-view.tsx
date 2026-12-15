@@ -141,7 +141,10 @@ export function SubscriptionDetailView() {
     try {
       const data = await subscriptionApi<CheckoutResult>("/api/backend/subscriptions/checkout", {
         method: "POST",
-        body: JSON.stringify({ planId: plan.id }),
+        body: JSON.stringify({
+          planId: plan.id,
+          returnTo: `${window.location.pathname}${window.location.search}`,
+        }),
       });
 
       if (data.free || data.active) {

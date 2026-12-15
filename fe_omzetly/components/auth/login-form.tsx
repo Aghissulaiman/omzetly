@@ -5,6 +5,7 @@ import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
 import { supabase } from "@/lib/supabase/client";
 import { readApiErrorMessage } from "@/lib/api/error";
+import { siteUrl } from "@/lib/env";
 import {
   AlertTriangle,
   ArrowLeft,
@@ -68,20 +69,6 @@ export function LoginForm() {
   const sendOtpGuardRef = useRef(false);
 
   useEffect(() => {
-    let active = true;
-    void fetch("/api/auth/session", { cache: "no-store", credentials: "include" })
-      .then((res) => res.json().catch(() => null))
-      .then((data) => {
-        if (!active) return;
-        if (data?.authenticated) window.location.assign(safeNextPath() ?? "/home");
-      })
-      .catch(() => undefined);
-    return () => {
-      active = false;
-    };
-  }, []);
-
-  useEffect(() => {
     const timer = window.setTimeout(() => {
       const sp = new URLSearchParams(window.location.search);
       const qEmail = sp.get("email");
@@ -110,7 +97,7 @@ export function LoginForm() {
       }
 
       if (sp.get("reset") === "success") {
-        setNotice("Password berhasil diubah. Silakan masuk dengan password baru.");
+        setNotice("Password berhasil diubah. Silakan masuk dan verifikasi kode OTP.");
       } else if (sp.get("expired") === "1") {
         setNotice("Sesi Anda berakhir. Silakan masuk kembali.");
       }
@@ -134,7 +121,10 @@ export function LoginForm() {
   async function sendOtp(targetEmail: string) {
     const { error: otpError } = await supabase.auth.signInWithOtp({
       email: targetEmail,
-      options: { shouldCreateUser: true },
+      options: {
+        shouldCreateUser: true,
+        emailRedirectTo: siteUrl("/auth/callback"),
+      },
     });
     if (otpError) throw new Error(toIndonesianAuthError(otpError.message));
   }
@@ -264,10 +254,11 @@ export function LoginForm() {
     setNotice("");
     try {
       setGoogleLoading(true);
+      document.cookie = "omzetly_oauth_origin=fe; Path=/; Max-Age=600; SameSite=Lax";
       const { error: oauthError } = await supabase.auth.signInWithOAuth({
         provider: "google",
         options: {
-          redirectTo: `${window.location.origin}/auth/callback`,
+          redirectTo: siteUrl("/auth/callback"),
           queryParams: { prompt: "select_account" },
         },
       });

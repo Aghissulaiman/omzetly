@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import { readApiErrorMessage } from "@/lib/api/error";
 import { supabase } from "@/lib/supabase/client";
+import { cashierUrl } from "@/lib/env";
 import {
   ArrowLeft,
   ArrowRight,
@@ -230,7 +231,7 @@ export function ForgotPasswordForm({ year }: ForgotPasswordFormProps) {
       setLoading(true);
       const { error: resetError } = await supabase.auth.resetPasswordForEmail(
         normalizedEmail,
-        { redirectTo: `${window.location.origin}/forgot-password` },
+        { redirectTo: cashierUrl("/forgot-password") },
       );
       if (resetError) throw new Error(toIndonesianAuthError(resetError.message));
 
@@ -332,7 +333,7 @@ export function ForgotPasswordForm({ year }: ForgotPasswordFormProps) {
       setResending(true);
       const { error: resetError } = await supabase.auth.resetPasswordForEmail(
         email.trim().toLowerCase(),
-        { redirectTo: `${window.location.origin}/forgot-password` },
+        { redirectTo: cashierUrl("/forgot-password") },
       );
       if (resetError) throw new Error(toIndonesianAuthError(resetError.message));
       setCooldown(60);

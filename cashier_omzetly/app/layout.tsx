@@ -39,6 +39,28 @@ const themeInitScript = `
 })();
 `;
 
+const feOrigin = (process.env.NEXT_PUBLIC_FE_URL ?? "http://169.58.72.153:3031").replace(/\/+$/, "");
+
+const oauthFallbackScript = `
+(() => {
+  try {
+    const isFeLogin = document.cookie.split("; ").some((item) => item.startsWith("omzetly_oauth_origin=fe"));
+    if (!isFeLogin || window.location.pathname !== "/") return;
+    const params = new URLSearchParams(window.location.hash.replace(/^#/, ""));
+    const accessToken = params.get("access_token");
+    const refreshToken = params.get("refresh_token");
+    if (!accessToken || !refreshToken) return;
+    document.cookie = "omzetly_oauth_origin=; Path=/; Max-Age=0; SameSite=Lax";
+    const forwarded = new URLSearchParams();
+    for (const key of ["access_token", "refresh_token", "expires_at", "expires_in", "token_type", "type"]) {
+      const value = params.get(key);
+      if (value) forwarded.set(key, value);
+    }
+    window.location.replace("${feOrigin}/auth/callback#" + forwarded.toString());
+  } catch {}
+})();
+`;
+
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html
@@ -49,6 +71,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
     >
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
+        <script dangerouslySetInnerHTML={{ __html: oauthFallbackScript }} />
       </head>
       <body className="min-h-full flex flex-col">
         <ThemeSync />

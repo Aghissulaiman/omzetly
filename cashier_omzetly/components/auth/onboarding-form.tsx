@@ -5,6 +5,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { motion } from "framer-motion";
 import { supabase } from "@/lib/supabase/client";
 import { readApiErrorMessage } from "@/lib/api/error";
+import { cashierUrl } from "@/lib/env";
 import {
   ArrowRight,
   BriefcaseBusiness,
@@ -54,6 +55,10 @@ function toIndonesianAuthError(message: string): string {
 export function OnboardingForm() {
   const router = useRouter();
 
+  function isRegisterIntent(): boolean {
+    return new URLSearchParams(window.location.search).get("intent") === "register";
+  }
+
   const [mode, setMode] = useState<"loading" | "register" | "authed">("loading");
   const [displayName, setDisplayName] = useState("");
   const [businessName, setBusinessName] = useState("");
@@ -97,16 +102,25 @@ export function OnboardingForm() {
         const data = await res.json().catch(() => null);
         if (!active) return;
         if (data?.authenticated && data.user) {
-          if (data.user.onboardingCompleted) { window.location.replace("/home"); return; }
+          if (data.user.onboardingCompleted) {
+            if (isRegisterIntent()) {
+              await fetch("/api/auth/logout", { method: "POST" }).catch(() => undefined);
+              await supabase.auth.signOut({ scope: "local" });
+              router.replace("/login?registered=1");
+              return;
+            }
+            router.replace("/home");
+            return;
+          }
           setDisplayName(data.user.displayName ?? "");
           if (data.user.tenantName) setBusinessName(data.user.tenantName);
           setMode("authed");
           return;
         }
 
-        window.location.replace("/register");
+        router.replace("/register");
       } catch {
-        if (active) window.location.replace("/register");
+        if (active) router.replace("/register");
       }
     }
     void load();
@@ -133,7 +147,7 @@ export function OnboardingForm() {
       const regRaw = sessionStorage.getItem(PENDING_REGISTER_KEY);
       if (!regRaw) {
         setError("Data pendaftaran tidak ditemukan. Silakan ulangi dari awal.");
-        window.location.replace("/register");
+        router.replace("/register");
         return;
       }
 
@@ -142,13 +156,13 @@ export function OnboardingForm() {
         account = JSON.parse(regRaw) as PendingRegister;
       } catch {
         setError("Data pendaftaran rusak. Silakan ulangi dari awal.");
-        window.location.replace("/register");
+        router.replace("/register");
         return;
       }
 
       if (!account?.email || !account?.password) {
         setError("Data pendaftaran tidak lengkap. Silakan ulangi dari awal.");
-        window.location.replace("/register");
+        router.replace("/register");
         return;
       }
 
@@ -158,7 +172,10 @@ export function OnboardingForm() {
         const { data: signUpData, error: signUpError } = await supabase.auth.signUp({
           email: account.email,
           password: account.password,
-          options: { data: { display_name: account.displayName, phone: account.phone } },
+          options: {
+            data: { display_name: account.displayName, phone: account.phone },
+            emailRedirectTo: cashierUrl(`/login?email=${encodeURIComponent(account.email)}&registered=1`),
+          },
         });
         if (signUpError) {
           const msg = signUpError.message.toLowerCase();
@@ -208,7 +225,7 @@ export function OnboardingForm() {
         localStorage.removeItem(PENDING_PLAN_KEY);
 
         const q = new URLSearchParams({ email: account.email, registered: "1" });
-        window.location.assign(`/login?${q.toString()}`);
+        router.replace(`/login?${q.toString()}`);
       } catch (err) {
         setError(err instanceof Error ? err.message : "Gagal menyelesaikan pendaftaran.");
       } finally {
@@ -237,7 +254,13 @@ export function OnboardingForm() {
       if (!response.ok || !payload?.success) {
         throw new Error(readApiErrorMessage(payload, "Gagal menyimpan profil usaha."));
       }
-      window.location.assign("/home");
+      if (isRegisterIntent()) {
+        await fetch("/api/auth/logout", { method: "POST" }).catch(() => undefined);
+        await supabase.auth.signOut({ scope: "local" });
+        router.replace("/login?registered=1");
+        return;
+      }
+      router.replace("/home");
       router.refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Gagal menyimpan profil usaha.");
@@ -252,12 +275,12 @@ export function OnboardingForm() {
       sessionStorage.removeItem(PENDING_ONBOARDING_KEY);
       sessionStorage.removeItem("omzetly_pending_plan");
       await supabase.auth.signOut().catch(() => undefined);
-      window.location.assign("/login?register=cancelled");
+      router.replace("/login?register=cancelled");
       return;
     }
     // authed cancel
     await fetch("/api/onboarding/cancel", { method: "POST" }).catch(() => undefined);
-    window.location.assign("/login?register=cancelled");
+    router.replace("/login?register=cancelled");
   }
 
   if (mode === "loading") {

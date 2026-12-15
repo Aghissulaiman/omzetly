@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { motion } from "framer-motion";
 import { supabase } from "@/lib/supabase/client";
+import { cashierUrl } from "@/lib/env";
 import {
   ArrowRight,
   Eye,
@@ -149,7 +150,7 @@ export function RegisterForm() {
         password,
       };
       sessionStorage.setItem(PENDING_REGISTER_KEY, JSON.stringify(pending));
-      window.location.assign("/register/onboarding");
+      router.replace("/register/onboarding");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Terjadi kesalahan. Silakan coba lagi.");
     } finally {
@@ -164,7 +165,7 @@ export function RegisterForm() {
       const { error: oauthError } = await supabase.auth.signInWithOAuth({
         provider: "google",
         options: {
-          redirectTo: `${window.location.origin}/auth/callback`,
+          redirectTo: cashierUrl("/auth/callback?intent=register"),
           queryParams: { prompt: "select_account" },
         },
       });

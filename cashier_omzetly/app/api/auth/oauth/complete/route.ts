@@ -18,7 +18,7 @@ export async function POST(request: Request) {
 
     if (!supabaseAccessToken || !email) {
       return Response.json(
-        { error: { message: "Data autentikasi Google tidak lengkap." } },
+        { error: { message: "Data autentikasi tidak lengkap." } },
         { status: 400 },
       );
     }
@@ -59,7 +59,7 @@ export async function POST(request: Request) {
     return Response.json({ success: true, user: data.user });
   } catch (error) {
     const status = error instanceof BackendApiError ? error.status : 500;
-    const message = error instanceof Error ? error.message : "Gagal menyinkronkan akun Google.";
+    const message = error instanceof Error ? error.message : "Gagal membuat sesi aplikasi.";
     return Response.json({ error: { message } }, { status });
   }
 }

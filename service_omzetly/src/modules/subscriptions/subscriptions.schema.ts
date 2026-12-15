@@ -3,6 +3,7 @@ import { uuid } from '../../common/schema';
 
 export const checkoutSchema = z.object({
   planId: uuid,
+  returnTo: z.string().trim().min(1).max(300).optional(),
 });
 
 export const checkoutStatusSchema = z.object({

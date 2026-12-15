@@ -309,7 +309,10 @@ export function SubscriptionView() {
         "/api/backend/subscriptions/checkout",
         {
           method: "POST",
-          body: JSON.stringify({ planId }),
+          body: JSON.stringify({
+            planId,
+            returnTo: `${window.location.pathname}${window.location.search}`,
+          }),
         },
       );
 

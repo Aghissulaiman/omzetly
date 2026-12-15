@@ -13,6 +13,7 @@ import {
   getSnapTransactionStatus,
   isMidtransNotFound,
   midtransFinishUrl,
+  safeCashierReturnPath,
   verifyMidtransSignature,
   type SnapTransactionPayload,
   type SnapTransactionResult,
@@ -319,7 +320,12 @@ type CheckoutPreparation =
       amount: number;
     };
 
-export async function startCheckout(input: { userId: string; tenantId: string; planId: string }) {
+export async function startCheckout(input: {
+  userId: string;
+  tenantId: string;
+  planId: string;
+  returnTo?: string;
+}) {
   const preparation = await withTransaction<CheckoutPreparation>(
     async (client) => {
       const planResult = await client.query<PlanRow>(
@@ -504,6 +510,11 @@ export async function startCheckout(input: { userId: string; tenantId: string; p
     };
   }
 
+  const returnPath = safeCashierReturnPath(input.returnTo || "/subscription");
+  const querySeparator = returnPath.includes("?") ? "&" : "?";
+  const finishUrl = midtransFinishUrl(`${returnPath}${querySeparator}paid=1`);
+  const pendingUrl = midtransFinishUrl(`${returnPath}${querySeparator}paid=0`);
+
   const payload: SnapTransactionPayload = {
     transaction_details: {
       order_id: preparation.orderId,
@@ -523,9 +534,9 @@ export async function startCheckout(input: { userId: string; tenantId: string; p
       ...(preparation.user.phone ? { phone: preparation.user.phone } : {}),
     },
     callbacks: {
-      finish: midtransFinishUrl(),
-      unfinish: midtransFinishUrl(),
-      error: midtransFinishUrl(),
+      finish: finishUrl,
+      unfinish: pendingUrl,
+      error: pendingUrl,
     },
     expiry: { unit: 'hours', duration: 24 },
   };

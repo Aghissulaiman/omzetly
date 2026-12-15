@@ -29,13 +29,23 @@ type FinishState =
 
 type SubscriptionFinishProps = {
   orderId?: string | string[] | undefined;
+  returnTo?: string | string[] | undefined;
 };
 
-export function SubscriptionFinish({ orderId }: SubscriptionFinishProps) {
+export function SubscriptionFinish({ orderId, returnTo }: SubscriptionFinishProps) {
   const router = useRouter();
   const normalizedOrderId = Array.isArray(orderId)
     ? orderId[0]
     : (orderId ?? "");
+  const rawReturnTo = Array.isArray(returnTo) ? returnTo[0] : returnTo;
+  const normalizedReturnTo =
+    rawReturnTo && rawReturnTo.startsWith("/") && !rawReturnTo.startsWith("//")
+      ? rawReturnTo
+      : null;
+  const destination = normalizedReturnTo
+    ? `${normalizedReturnTo}${normalizedReturnTo.includes("?") ? "&" : "?"}paid=1`
+    : "/login?paid=1";
+  const backHref = normalizedReturnTo ?? "/subscription";
 
   const [state, setState] = useState<FinishState>({ kind: "loading" });
   const [checking, setChecking] = useState(false);
@@ -105,10 +115,10 @@ export function SubscriptionFinish({ orderId }: SubscriptionFinishProps) {
   useEffect(() => {
     if (state.kind !== "success") return;
     const timer = window.setTimeout(() => {
-      window.location.assign("/login?paid=1");
+      window.location.assign(destination);
     }, 2200);
     return () => window.clearTimeout(timer);
-  }, [state.kind]);
+  }, [state.kind, destination]);
 
   return (
     <motion.div
@@ -116,7 +126,7 @@ export function SubscriptionFinish({ orderId }: SubscriptionFinishProps) {
       animate={{ opacity: 1, y: 0 }}
       className="space-y-5"
     >
-      <AuthStepIndicator step={4} label="Langganan" />
+      {!normalizedReturnTo && <AuthStepIndicator step={4} label="Langganan" />}
 
       {state.kind === "loading" && (
         <div className="flex min-h-64 flex-col items-center justify-center gap-3 text-center text-slate-400">
@@ -144,7 +154,7 @@ export function SubscriptionFinish({ orderId }: SubscriptionFinishProps) {
             </p>
             <p className="mt-1 text-[11px] leading-relaxed text-slate-500">
               Langganan {state.subscription.plan?.name ?? "Omzetly"} sudah
-              aktif. Anda akan diarahkan ke kasir secara otomatis.
+              aktif. Anda akan diarahkan kembali secara otomatis.
             </p>
           </div>
           <div className="rounded-xl border border-slate-100 bg-slate-50/80 px-4 py-3 text-left text-[11px] text-slate-600">
@@ -165,10 +175,10 @@ export function SubscriptionFinish({ orderId }: SubscriptionFinishProps) {
           </div>
           <button
             type="button"
-            onClick={() => window.location.assign("/login?paid=1")}
+            onClick={() => window.location.assign(destination)}
             className="flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-blue-500 px-4 text-xs font-semibold text-white shadow-sm transition hover:bg-blue-600"
           >
-            Masuk ke kasir
+            {normalizedReturnTo ? "Kembali ke langganan" : "Masuk ke kasir"}
             <ArrowRight size={14} />
           </button>
         </div>
@@ -202,7 +212,7 @@ export function SubscriptionFinish({ orderId }: SubscriptionFinishProps) {
               Cek status pembayaran
             </button>
             <Link
-              href="/register/subscription"
+              href={backHref as Parameters<typeof Link>[0]["href"]}
               className="flex h-10 w-full items-center justify-center rounded-lg border border-slate-200 bg-white px-4 text-xs font-semibold text-slate-600 transition hover:border-slate-300"
             >
               Kembali ke pilihan paket
@@ -241,7 +251,7 @@ export function SubscriptionFinish({ orderId }: SubscriptionFinishProps) {
               </button>
             )}
             <Link
-              href="/register/subscription"
+              href={backHref as Parameters<typeof Link>[0]["href"]}
               className="flex h-10 w-full items-center justify-center rounded-lg border border-slate-200 bg-white px-4 text-xs font-semibold text-slate-600 transition hover:border-slate-300"
             >
               Kembali ke pilihan paket

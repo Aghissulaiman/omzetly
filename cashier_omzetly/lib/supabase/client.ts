@@ -22,7 +22,10 @@ export function getSupabaseClient(): SupabaseClient {
     auth: {
       persistSession: true,
       autoRefreshToken: true,
-      detectSessionInUrl: true,
+      // Ditangani manual di /auth/callback agar tidak bentrok (double-exchange)
+      // dengan exchangeCodeForSession() saat login Google OAuth PKCE.
+      detectSessionInUrl: false,
+      flowType: "pkce",
     },
   });
 

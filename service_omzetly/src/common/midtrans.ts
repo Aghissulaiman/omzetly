@@ -169,8 +169,19 @@ export function isMidtransConfigured(): boolean {
   return Boolean(env.MIDTRANS_SERVER_KEY);
 }
 
-export function midtransFinishUrl(): string {
-  return `${env.CASHIER_APP_URL.replace(/\/+$/, '')}/register/subscription/finish`;
+export function safeCashierReturnPath(input?: string): string {
+  const value = input?.trim() ?? '';
+  if (!value.startsWith('/') || value.startsWith('//') || value.includes('\\')) {
+    return '/home';
+  }
+  if (value === '/home' || value === '/subscription' || value.startsWith('/subscription/')) {
+    return value;
+  }
+  return '/home';
+}
+
+export function midtransFinishUrl(path = '/subscription'): string {
+  return `${env.CASHIER_APP_URL.replace(/\/+$/, '')}${path}`;
 }
 
 export async function createSnapTransaction(

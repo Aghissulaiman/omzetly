@@ -198,7 +198,10 @@ export function SubscriptionForm() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
-        body: JSON.stringify({ planId: selectedId }),
+        body: JSON.stringify({
+          planId: selectedId,
+          returnTo: `${window.location.pathname}${window.location.search}`,
+        }),
       });
       const payload = await res.json().catch(() => ({}));
       const data = payload?.data ?? payload;

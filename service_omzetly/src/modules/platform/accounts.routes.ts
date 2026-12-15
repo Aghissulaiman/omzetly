@@ -2,9 +2,11 @@ import { randomInt } from 'node:crypto';
 import { Router } from 'express';
 import { z } from 'zod';
 import { asyncHandler, ok, paginationMeta } from '../../common/http';
+import { logger } from '../../common/logger';
 import { paginationQuery, uuid } from '../../common/schema';
+import { env } from '../../config/env';
 import { requestContext } from '../../database/context';
-import { table } from '../../database/pool';
+import { quoteIdentifier, table } from '../../database/pool';
 import { validate } from '../../middleware/validate';
 import { hashPassword, impersonate } from '../auth/auth.service';
 import { logPlatformAudit } from './platform-audit';
@@ -91,8 +93,9 @@ accountsRouter.get(
     const db = requestContext.db();
     const user = await db.query(
       `SELECT u.id, u.email, u.display_name, u.status, u.last_login_at, u.created_at,
-         EXISTS (SELECT 1 FROM ${table('platform_admins')} pa WHERE pa.user_id = u.id) AS is_platform_admin
-       FROM ${table('users')} u WHERE u.id = $1`,
+          EXISTS (SELECT 1 FROM ${table('platform_admins')} pa WHERE pa.user_id = u.id) AS is_platform_admin,
+          (SELECT pa.role FROM ${table('platform_admins')} pa WHERE pa.user_id = u.id LIMIT 1) AS platform_role
+        FROM ${table('users')} u WHERE u.id = $1`,
       [id],
     );
     if (!user.rows[0]) {
@@ -172,6 +175,121 @@ accountsRouter.patch(
       email: result.rows[0].email,
     });
     ok(res, result.rows[0]);
+  }),
+);
+
+async function deleteSupabaseUserByEmail(email: string): Promise<void> {
+  if (!env.SUPABASE_URL || !env.SUPABASE_SECRET_KEY) return;
+  const headers = {
+    Authorization: `Bearer ${env.SUPABASE_SECRET_KEY}`,
+    apikey: env.SUPABASE_SECRET_KEY,
+  };
+  const list = await fetch(
+    `${env.SUPABASE_URL}/auth/v1/admin/users?per_page=1000`,
+    { headers, signal: AbortSignal.timeout(8_000) },
+  ).catch(() => null);
+  if (!list?.ok) {
+    logger.warn({ status: list?.status }, 'Gagal mencari user Supabase saat hapus akun');
+    return;
+  }
+  const payload = (await list.json().catch(() => ({ users: [] }))) as {
+    users?: Array<{ id: string; email?: string }>;
+  };
+  const target = payload.users?.find(
+    (candidate) => candidate.email?.toLowerCase() === email.toLowerCase(),
+  );
+  if (!target) return;
+  const removed = await fetch(
+    `${env.SUPABASE_URL}/auth/v1/admin/users/${encodeURIComponent(target.id)}`,
+    { method: 'DELETE', headers, signal: AbortSignal.timeout(8_000) },
+  ).catch(() => null);
+  if (!removed?.ok) {
+    logger.warn({ status: removed?.status }, 'Gagal menghapus user Supabase saat hapus akun');
+  }
+}
+
+accountsRouter.delete(
+  '/users/:id',
+  validate(z.object({ id: uuid }), 'params'),
+  asyncHandler(async (req, res) => {
+    const { id } = req.validated.params as { id: string };
+    if (id === req.user!.id) {
+      res.status(400).json({
+        success: false,
+        error: { code: 'BAD_REQUEST', message: 'Tidak bisa menghapus akun sendiri.' },
+      });
+      return;
+    }
+
+    const db = requestContext.db();
+    const targetResult = await db.query<{ email: string; platform_role: string | null }>(
+      `SELECT u.email, pa.role AS platform_role
+       FROM ${table('users')} u
+       LEFT JOIN ${table('platform_admins')} pa ON pa.user_id = u.id
+       WHERE u.id = $1`,
+      [id],
+    );
+    const target = targetResult.rows[0];
+    if (!target) {
+      res.status(404).json({ success: false, error: { code: 'NOT_FOUND', message: 'User tidak ditemukan.' } });
+      return;
+    }
+    if (target.platform_role === 'superadmin') {
+      const remaining = await db.query<{ count: number }>(
+        `SELECT count(*)::int AS count FROM ${table('platform_admins')}
+         WHERE role = 'superadmin' AND user_id <> $1`,
+        [id],
+      );
+      if ((remaining.rows[0]?.count ?? 0) < 1) {
+        res.status(400).json({
+          success: false,
+          error: { code: 'BAD_REQUEST', message: 'Minimal harus ada satu superadmin aktif.' },
+        });
+        return;
+      }
+    }
+
+    const references = await db.query<{ table_name: string; column_name: string }>(
+      `SELECT kcu.table_name, kcu.column_name
+       FROM information_schema.table_constraints tc
+       JOIN information_schema.key_column_usage kcu
+         ON kcu.constraint_name = tc.constraint_name AND kcu.constraint_schema = tc.constraint_schema
+       JOIN information_schema.referential_constraints rc
+         ON rc.constraint_name = tc.constraint_name AND rc.constraint_schema = tc.constraint_schema
+       JOIN information_schema.key_column_usage pk
+         ON pk.constraint_name = rc.unique_constraint_name AND pk.constraint_schema = rc.unique_constraint_schema
+       JOIN information_schema.columns c
+         ON c.table_schema = kcu.table_schema AND c.table_name = kcu.table_name AND c.column_name = kcu.column_name
+       WHERE tc.constraint_type = 'FOREIGN KEY'
+         AND tc.table_schema = 'app' AND pk.table_name = 'users'
+         AND c.is_nullable = 'YES' AND rc.delete_rule = 'NO ACTION'`,
+    );
+    for (const reference of references.rows) {
+      await db.query(
+        `UPDATE ${table(reference.table_name)}
+         SET ${quoteIdentifier(reference.column_name)} = NULL
+         WHERE ${quoteIdentifier(reference.column_name)} = $1`,
+        [id],
+      );
+    }
+    await db.query(`DELETE FROM ${table('auth_refresh_tokens')} WHERE user_id = $1`, [id]);
+    await db.query(`DELETE FROM ${table('tenant_memberships')} WHERE user_id = $1`, [id]);
+    const deleted = await db.query<{ id: string; email: string }>(
+      `DELETE FROM ${table('users')} WHERE id = $1 RETURNING id, email`,
+      [id],
+    );
+
+    const deletedUser = deleted.rows[0];
+    if (!deletedUser) {
+      res.status(404).json({ success: false, error: { code: 'NOT_FOUND', message: 'User tidak ditemukan.' } });
+      return;
+    }
+
+    await deleteSupabaseUserByEmail(target.email);
+    await logPlatformAudit(req, 'user.delete', 'user', id, {
+      email: deletedUser.email,
+    });
+    ok(res, { userId: id, email: deletedUser.email });
   }),
 );
 

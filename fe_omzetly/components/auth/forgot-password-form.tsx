@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import { readApiErrorMessage } from "@/lib/api/error";
 import { supabase } from "@/lib/supabase/client";
+import { siteUrl } from "@/lib/env";
 import {
   ArrowLeft,
   ArrowRight,
@@ -88,7 +89,9 @@ export function ForgotPasswordForm({ year }: ForgotPasswordFormProps) {
 
     try {
       setLoading(true);
-      const { error: resetError } = await supabase.auth.resetPasswordForEmail(normalizedEmail);
+      const { error: resetError } = await supabase.auth.resetPasswordForEmail(normalizedEmail, {
+        redirectTo: siteUrl("/forgot-password"),
+      });
       if (resetError) throw new Error(toIndonesianAuthError(resetError.message));
 
       setEmail(normalizedEmail);
@@ -197,7 +200,9 @@ export function ForgotPasswordForm({ year }: ForgotPasswordFormProps) {
     setMessage("");
     try {
       setResending(true);
-      const { error: resetError } = await supabase.auth.resetPasswordForEmail(email.trim().toLowerCase());
+      const { error: resetError } = await supabase.auth.resetPasswordForEmail(email.trim().toLowerCase(), {
+        redirectTo: siteUrl("/forgot-password"),
+      });
       if (resetError) throw new Error(toIndonesianAuthError(resetError.message));
       setCooldown(60);
       setOtp("");

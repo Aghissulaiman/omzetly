@@ -3,7 +3,7 @@
 import Link from "next/link";
 import type { Route } from "next";
 import { Suspense, useEffect, useState } from "react";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import {
   ArrowLeft,
   Building2,
@@ -13,7 +13,9 @@ import {
   Mail,
   ShieldCheck,
   ShieldOff,
+  Trash2,
   User,
+  UserCog,
 } from "lucide-react";
 import { Badge, Button, Card, CardContent, CardHeader, CardTitle, EmptyState, Input, Select } from "@/components/ui";
 import { formatCurrency, formatDate, formatDateTime } from "@/lib/format";
@@ -55,6 +57,7 @@ type ApiUserDetail = {
   last_login_at: string | null;
   created_at: string;
   is_platform_admin: boolean;
+  platform_role: string | null;
   memberships: Membership[];
   loginEvents: LoginEvent[];
   tickets: UserTicket[];
@@ -72,6 +75,9 @@ function statusTone(value: string) {
   if (value === "disabled") return "danger" as const;
   return "neutral" as const;
 }
+
+const PLATFORM_ROLES = ["superadmin", "admin", "support", "finance"] as const;
+type PlatformRole = (typeof PLATFORM_ROLES)[number];
 
 async function api<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(path, {
@@ -351,8 +357,10 @@ function SubscriptionManager({ tenants }: { tenants: { id: string; name: string 
 
 function AccountDetailContent() {
   const params = useParams<{ id: string }>();
+  const router = useRouter();
   const id = typeof params?.id === "string" ? params.id : "";
   const [user, setUser] = useState<ApiUserDetail | null>(null);
+  const [role, setRole] = useState<PlatformRole>("admin");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -362,7 +370,13 @@ function AccountDetailContent() {
     setLoading(true);
     setError(null);
     try {
-      setUser(await api<ApiUserDetail>(`/api/backend/platform/accounts/users/${encodeURIComponent(id)}`));
+      const detail = await api<ApiUserDetail>(`/api/backend/platform/accounts/users/${encodeURIComponent(id)}`);
+      setUser(detail);
+      setRole(
+        PLATFORM_ROLES.includes(detail.platform_role as PlatformRole)
+          ? (detail.platform_role as PlatformRole)
+          : "admin",
+      );
     } catch (e) {
       setUser(null);
       setError(e instanceof Error ? e.message : "Gagal memuat detail akun.");
@@ -412,6 +426,45 @@ function AccountDetailContent() {
     } catch (e) {
       setError(e instanceof Error ? e.message : "Gagal mereset password.");
     } finally {
+      setBusy(false);
+    }
+  }
+
+  async function changeRole() {
+    if (!user || role === user.platform_role) return;
+    setBusy(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const isExistingAdmin = user.is_platform_admin;
+      await api(isExistingAdmin ? `/api/backend/platform/roles/${encodeURIComponent(user.id)}` : "/api/backend/platform/roles", {
+        method: isExistingAdmin ? "PATCH" : "POST",
+        body: JSON.stringify(isExistingAdmin ? { role } : { email: user.email, role }),
+      });
+      setUser((current) =>
+        current ? { ...current, is_platform_admin: true, platform_role: role } : current,
+      );
+      setNotice(`Role ${user.email} diubah menjadi ${role}.`);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Gagal mengubah role akun.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function deleteUser() {
+    if (!user) return;
+    if (!confirm(`Hapus akun ${user.email}? Tindakan ini tidak bisa dibatalkan.`)) return;
+    setBusy(true);
+    setError(null);
+    setNotice(null);
+    try {
+      await api(`/api/backend/platform/accounts/users/${encodeURIComponent(user.id)}`, {
+        method: "DELETE",
+      });
+      router.push("/accounts" as Route);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Gagal menghapus akun.");
       setBusy(false);
     }
   }
@@ -537,6 +590,47 @@ function AccountDetailContent() {
                   {user.loginEvents[0] ? formatDateTime(user.loginEvents[0].occurred_at) : "Belum ada event login."}
                 </p>
               </div>
+            </div>
+
+            <div className="rounded-xl border border-slate-200 p-4">
+              <div className="flex items-center gap-2 text-slate-900">
+                <UserCog className="h-4 w-4 text-slate-500" />
+                <p className="font-medium">Role admin platform</p>
+              </div>
+              <p className="mt-2 text-sm text-slate-600">
+                {user.is_platform_admin
+                  ? `Role saat ini: ${user.platform_role ?? "admin"}.`
+                  : "Akun ini belum menjadi admin platform. Pilih role untuk memberi akses."}
+              </p>
+              <div className="mt-4 flex flex-col gap-2 sm:flex-row">
+                <Select value={role} onChange={(event) => setRole(event.target.value as PlatformRole)} disabled={busy}>
+                  {PLATFORM_ROLES.map((option) => (
+                    <option key={option} value={option}>{option}</option>
+                  ))}
+                </Select>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  disabled={busy || role === user.platform_role}
+                  onClick={() => void changeRole()}
+                >
+                  <UserCog className="h-4 w-4" /> Simpan role
+                </Button>
+              </div>
+            </div>
+
+            <div className="rounded-xl border border-rose-200 bg-rose-50/40 p-4">
+              <div className="flex items-center gap-2 text-slate-900">
+                <Trash2 className="h-4 w-4 text-rose-600" />
+                <p className="font-medium">Hapus akun</p>
+              </div>
+              <p className="mt-2 text-sm text-slate-600">
+                Akun, keanggotaan, sesi, dan akses admin akan dihapus permanen.
+              </p>
+              <Button type="button" variant="danger" size="sm" className="mt-4" disabled={busy} onClick={() => void deleteUser()}>
+                <Trash2 className="h-4 w-4" /> Hapus akun
+              </Button>
             </div>
 
             <div className="rounded-xl border border-rose-200 bg-rose-50/40 p-4">

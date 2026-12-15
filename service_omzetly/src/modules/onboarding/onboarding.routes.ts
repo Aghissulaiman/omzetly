@@ -92,6 +92,7 @@ async function verifySupabaseToken(accessToken: string): Promise<{ email: string
   if (!supabaseUrl || !anonKey) return null;
   const resp = await fetch(`${supabaseUrl}/auth/v1/user`, {
     headers: { Authorization: `Bearer ${accessToken}`, apikey: anonKey },
+    signal: AbortSignal.timeout(5000),
   });
   if (!resp.ok) return null;
   const data = (await resp.json().catch(() => null)) as { email?: string } | null;
@@ -108,15 +109,13 @@ onboardingRouter.post(
       displayName: string;
       email: string;
       phone?: string | null;
-      supabaseAccessToken?: string;
+      supabaseAccessToken: string;
     };
-    if (body.supabaseAccessToken) {
-      const sbUser = await verifySupabaseToken(body.supabaseAccessToken);
-      if (!sbUser || sbUser.email !== body.email.trim().toLowerCase()) {
-        return res.status(401).json({
-          error: { message: 'Sesi Google tidak valid. Silakan coba lagi.' },
-        });
-      }
+    const sbUser = await verifySupabaseToken(body.supabaseAccessToken);
+    if (!sbUser || sbUser.email !== body.email.trim().toLowerCase()) {
+      return res.status(401).json({
+        error: { message: 'Sesi login OTP tidak valid atau sudah kedaluwarsa. Silakan masuk ulang.' },
+      });
     }
     const data = await service.completeOAuthRegistration({
       displayName: body.displayName,

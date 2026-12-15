@@ -1,9 +1,16 @@
 import { Router } from 'express';
+import { asyncHandler, ok } from '../../common/http';
 import { authController } from '../../controllers';
 import { authenticate } from '../../middleware/authenticate';
 import { authLimiter } from '../../middleware/rate-limit';
 import { validate } from '../../middleware/validate';
-import { refreshSchema, resetPasswordSchema, switchTenantSchema } from './auth.schema';
+import { checkUserEmail } from './auth.service';
+import {
+  checkEmailSchema,
+  refreshSchema,
+  resetPasswordSchema,
+  switchTenantSchema,
+} from './auth.schema';
 
 export const authRouter = Router();
 
@@ -27,6 +34,15 @@ authRouter.post('/login', authLimiter, (_req, res) => {
     },
   });
 });
+authRouter.post(
+  '/check-email',
+  authLimiter,
+  validate(checkEmailSchema),
+  asyncHandler(async (req, res) => {
+    const { email } = req.validated.body as { email: string };
+    ok(res, await checkUserEmail(email));
+  }),
+);
 authRouter.post('/refresh', authLimiter, validate(refreshSchema), authController.refresh);
 authRouter.post('/reset-password', authLimiter, validate(resetPasswordSchema), authController.resetPassword);
 authRouter.get('/me', authenticate, authController.me);

@@ -64,9 +64,13 @@ export default function AuthCallbackPage() {
 
     async function run() {
       try {
+        document.cookie = "omzetly_oauth_origin=; Path=/; Max-Age=0; SameSite=Lax";
+
         const url = new URL(window.location.href);
-        const errorParam = url.searchParams.get("error");
-        const errorDesc = url.searchParams.get("error_description");
+        const hashParams = new URLSearchParams(url.hash.replace(/^#/, ""));
+        const errorParam = url.searchParams.get("error") || hashParams.get("error");
+        const errorDesc =
+          url.searchParams.get("error_description") || hashParams.get("error_description");
         const code = url.searchParams.get("code");
 
         if (errorParam || errorDesc) {
@@ -79,6 +83,16 @@ export default function AuthCallbackPage() {
         }
 
         let email: string | null = null;
+
+        if (!email && hashParams.get("access_token") && hashParams.get("refresh_token")) {
+          const { data, error: sessionError } = await supabase.auth.setSession({
+            access_token: hashParams.get("access_token")!,
+            refresh_token: hashParams.get("refresh_token")!,
+          });
+          if (sessionError) throw sessionError;
+          email = data.session?.user?.email?.trim().toLowerCase() ?? null;
+          window.history.replaceState(null, "", url.pathname + url.search);
+        }
 
         if (code) {
           const { data, error: exchangeError } = await supabase.auth.exchangeCodeForSession(code);

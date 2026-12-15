@@ -53,8 +53,10 @@ const envSchema = z
       .transform((value) => value === 'true'),
     CASHIER_APP_URL: z.string().url().default('http://localhost:3002'),
 
-    // Supabase Storage (product images). Secret key stays server-side only.
+    // Supabase Auth (OTP verification) + Storage (product images).
+    // Secret key stays server-side only; anon key verifies user access tokens.
     SUPABASE_URL: z.string().url().optional(),
+    SUPABASE_ANON_KEY: z.string().trim().min(1).optional(),
     SUPABASE_SECRET_KEY: z.string().trim().min(1).optional(),
     SUPABASE_STORAGE_BUCKET: z.string().trim().min(1).default('product-images'),
 

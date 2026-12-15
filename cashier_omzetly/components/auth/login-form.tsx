@@ -6,6 +6,7 @@ import { useSearchParams } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import { supabase } from "@/lib/supabase/client";
 import { readApiErrorMessage } from "@/lib/api/error";
+import { cashierUrl } from "@/lib/env";
 import {
   ArrowLeft,
   ArrowRight,
@@ -66,7 +67,7 @@ export function LoginForm() {
       return "Pembayaran berhasil dikonfirmasi. Silakan masuk menggunakan kode OTP.";
     }
     if (searchParams.get("reset") === "success") {
-      return "Password berhasil diubah. Silakan masuk dengan password baru.";
+      return "Password berhasil diubah. Silakan masuk dan verifikasi kode OTP.";
     }
     if (searchParams.get("register") === "cancelled") {
       return "Pendaftaran dibatalkan. Anda bisa mendaftar lagi kapan saja.";
@@ -76,18 +77,6 @@ export function LoginForm() {
 
   const otpRef = useRef<HTMLInputElement>(null);
   const sendOtpGuardRef = useRef(false);
-
-  useEffect(() => {
-    let active = true;
-    void fetch("/api/auth/session", { cache: "no-store", credentials: "include" })
-      .then((res) => res.json().catch(() => null))
-      .then((data) => {
-        if (!active) return;
-        if (data?.authenticated) window.location.assign(safeNextPath() ?? "/home");
-      })
-      .catch(() => undefined);
-    return () => { active = false; };
-  }, []);
 
   useEffect(() => {
     if (step !== "otp") return;
@@ -233,7 +222,7 @@ export function LoginForm() {
       const { error: oauthError } = await supabase.auth.signInWithOAuth({
         provider: "google",
         options: {
-          redirectTo: `${window.location.origin}/auth/callback`,
+          redirectTo: cashierUrl("/auth/callback?intent=login"),
           queryParams: { prompt: "select_account" },
         },
       });

@@ -75,6 +75,7 @@ async function verifySupabaseRecoveryToken(accessToken: string): Promise<{ email
   if (!supabaseUrl || !anonKey) return null;
   const resp = await fetch(`${supabaseUrl}/auth/v1/user`, {
     headers: { Authorization: `Bearer ${accessToken}`, apikey: anonKey },
+    signal: AbortSignal.timeout(5000),
   });
   if (!resp.ok) return null;
   const data = (await resp.json().catch(() => null)) as { email?: string } | null;
@@ -83,14 +84,12 @@ async function verifySupabaseRecoveryToken(accessToken: string): Promise<{ email
 }
 
 export const resetPassword = asyncHandler(async (req, res) => {
-  const body = req.validated.body as { email: string; password: string; supabaseAccessToken?: string };
-  if (body.supabaseAccessToken) {
-    const sbUser = await verifySupabaseRecoveryToken(body.supabaseAccessToken);
-    if (!sbUser || sbUser.email !== body.email.trim().toLowerCase()) {
-      return res.status(401).json({
-        error: { message: 'Sesi reset password tidak valid atau sudah kedaluwarsa. Ulangi proses lupa password.' },
-      });
-    }
+  const body = req.validated.body as { email: string; password: string; supabaseAccessToken: string };
+  const sbUser = await verifySupabaseRecoveryToken(body.supabaseAccessToken);
+  if (!sbUser || sbUser.email !== body.email.trim().toLowerCase()) {
+    return res.status(401).json({
+      error: { message: 'Sesi reset password tidak valid atau sudah kedaluwarsa. Ulangi proses lupa password.' },
+    });
   }
   const result = await service.resetPassword({ email: body.email, password: body.password });
   ok(res, result);

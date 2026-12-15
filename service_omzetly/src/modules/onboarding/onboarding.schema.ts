@@ -45,7 +45,7 @@ export const completeOAuthSchema = z.object({
   displayName: z.string().trim().min(1).max(120),
   email: z.string().trim().email().max(160),
   phone: z.string().trim().max(30).optional().nullable(),
-  supabaseAccessToken: z.string().min(1).optional(),
+  supabaseAccessToken: z.string().min(1),
 });
 
 export const completeOnboardingSchema = z.object({

@@ -54,13 +54,14 @@ subscriptionsRouter.post(
   validate(checkoutSchema),
   asyncHandler(async (req, res) => {
     const user = req.user!;
-    const body = req.validated.body as { planId: string };
+    const body = req.validated.body as { planId: string; returnTo?: string };
     ok(
       res,
       await service.startCheckout({
         userId: user.id,
         tenantId: user.tenantId,
         planId: body.planId,
+        returnTo: body.returnTo,
       }),
     );
   }),

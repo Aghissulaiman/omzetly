@@ -55,6 +55,20 @@ export async function verifyPassword(password: string, hash: string | null): Pro
   return bcrypt.compare(password, hash);
 }
 
+/**
+ * Gate for passwordless OTP login: only emails that already belong to an
+ * active Omzetly account may receive a login code.
+ */
+export async function checkUserEmail(email: string) {
+  return withTransaction(async (client) => {
+    const result = await client.query(
+      `SELECT 1 FROM ${table('users')} WHERE lower(email) = lower($1) AND status = 'active' LIMIT 1`,
+      [email],
+    );
+    return { exists: Boolean(result.rows[0]) };
+  });
+}
+
 async function issueTokens(client: PoolClient, identity: Identity): Promise<TokenPair> {
   const accessTokenId = randomUUID();
   const accessToken = jwt.sign(
