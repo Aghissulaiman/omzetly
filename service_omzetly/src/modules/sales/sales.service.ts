@@ -9,6 +9,7 @@ const money = (value: number): string => value.toFixed(2);
 const quantity = (value: number): string => value.toFixed(4);
 
 async function defaultLocationId(branchId: string): Promise<string> {
+  const tenantId = requestContext.tenantId();
   // Prefer the active location that actually holds stock for this branch.
   const result = await requestContext.db().query<{ id: string }>(
     `SELECT l.id
@@ -19,11 +20,31 @@ async function defaultLocationId(branchId: string): Promise<string> {
      GROUP BY l.id
      ORDER BY coalesce(sum(b.quantity_on_hand), 0) DESC, l.created_at ASC
      LIMIT 1`,
-    [requestContext.tenantId(), branchId],
+    [tenantId, branchId],
   );
   const location = result.rows[0];
-  if (!location) throw new UnprocessableError('Branch has no active inventory location');
-  return location.id;
+  if (location) return location.id;
+
+  // Auto-create a default location so checkout doesn't fail for branches
+  // that were created without an inventory location.
+  const created = await requestContext.db().query<{ id: string }>(
+    `INSERT INTO ${table('inventory_locations')} (tenant_id, branch_id, name, is_active)
+     VALUES ($1, $2, $3, true)
+     ON CONFLICT DO NOTHING
+     RETURNING id`,
+    [tenantId, branchId, 'Gudang Utama'],
+  );
+  if (created.rows[0]?.id) return created.rows[0].id;
+
+  // If insert conflicted/raced, read again.
+  const retry = await requestContext.db().query<{ id: string }>(
+    `SELECT id FROM ${table('inventory_locations')}
+     WHERE tenant_id = $1 AND branch_id = $2 AND is_active
+     ORDER BY created_at ASC LIMIT 1`,
+    [tenantId, branchId],
+  );
+  if (retry.rows[0]?.id) return retry.rows[0].id;
+  throw new UnprocessableError('Cabang belum punya lokasi inventori aktif. Buat lokasi inventori dulu untuk cabang ini.');
 }
 
 async function computeCostAmount(

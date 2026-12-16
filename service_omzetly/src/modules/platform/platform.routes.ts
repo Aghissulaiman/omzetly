@@ -9,6 +9,7 @@ import { overviewRouter } from './overview.routes';
 import { rolesRouter } from './roles.routes';
 import { settingsRouter } from './settings.routes';
 import { ticketsRouter } from './tickets.routes';
+import { platformTestimonialsRouter } from './testimonials.routes';
 import { platformNotificationsRouter } from '../notifications/notifications.routes';
 
 export const platformRouter = Router();
@@ -27,6 +28,7 @@ platformRouter.get(
 
 platformRouter.use('/overview', overviewRouter);
 platformRouter.use('/tickets', ticketsRouter);
+platformRouter.use('/testimonials', platformTestimonialsRouter);
 platformRouter.use('/accounts', accountsRouter);
 platformRouter.use('/billing', billingRouter);
 platformRouter.use('/announcements', announcementsRouter);

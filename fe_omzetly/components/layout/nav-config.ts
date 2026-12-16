@@ -43,7 +43,10 @@ export const navGroups: NavGroup[] = [
   {
     id: "tickets",
     title: "Support",
-    items: [{ href: "/tickets", label: "Tiket", allowedRoles: OPS.concat("viewer") }],
+    items: [
+      { href: "/tickets", label: "Tiket", allowedRoles: OPS.concat("viewer") },
+      { href: "/testimonials", label: "Ulasan", allowedRoles: OPS.concat("viewer") },
+    ],
   },
   {
     id: "accounts",

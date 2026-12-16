@@ -24,6 +24,9 @@ publicTestimonialsRouter.get(
        FROM ${table('testimonials')} t
        JOIN ${table('users')} u ON u.id = t.user_id
        WHERE t.is_published = true
+         AND t.rating = 5
+         AND t.comment IS NOT NULL
+         AND btrim(t.comment) <> ''
        ORDER BY t.created_at DESC
        LIMIT $1`,
       [limit],
