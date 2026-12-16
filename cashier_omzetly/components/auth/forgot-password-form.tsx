@@ -14,7 +14,6 @@ import {
   Eye,
   EyeOff,
   KeyRound,
-  Layers3,
   LoaderCircle,
   LockKeyhole,
   Mail,
@@ -364,9 +363,11 @@ export function ForgotPasswordForm({ year }: ForgotPasswordFormProps) {
     <main className="flex min-h-dvh items-center justify-center bg-[#f7f9fc] px-4 py-8">
       <div className="w-full max-w-[480px] rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-9">
         <Link href="/" className="inline-flex items-center gap-2">
-          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-500 text-white">
-            <Layers3 size={19} />
-          </span>
+          <img
+            src="/omzetly_logo.png"
+            alt="Logo Omzetly"
+            className="h-9 w-9 rounded-xl object-contain"
+          />
           <span className="text-lg font-bold tracking-tight text-slate-900">Omzetly</span>
         </Link>
 

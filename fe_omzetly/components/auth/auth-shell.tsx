@@ -7,7 +7,6 @@ import {
   Activity,
   Fingerprint,
   KeyRound,
-  Layers3,
   LockKeyhole,
   ShieldCheck,
   Terminal,
@@ -62,9 +61,11 @@ export function AuthShell({ children, mode, year }: AuthShellProps) {
               </div>
 
               <Link href="/" className="mt-8 inline-flex items-center gap-3">
-                <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-blue-500 to-indigo-600 text-white shadow-lg shadow-blue-950/50">
-                  <Layers3 size={21} />
-                </span>
+                <img
+                  src="/omzetly_logo.png"
+                  alt="Logo Omzetly"
+                  className="h-11 w-11 rounded-xl object-contain"
+                />
                 <span>
                   <span className="block text-lg font-bold tracking-tight text-white">
                     Omzetly
@@ -118,9 +119,11 @@ export function AuthShell({ children, mode, year }: AuthShellProps) {
           <section className="flex items-center justify-center bg-white px-5 py-8 sm:px-10 sm:py-10 lg:px-12">
             <div className="w-full max-w-[400px]">
               <div className="mb-8 flex items-center gap-2.5 lg:hidden">
-                <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-slate-900 text-white">
-                  <Layers3 size={18} />
-                </span>
+                <img
+                  src="/omzetly_logo.png"
+                  alt="Logo Omzetly"
+                  className="h-9 w-9 rounded-xl object-contain"
+                />
                 <div>
                   <span className="block text-sm font-bold text-slate-900">Omzetly</span>
                   <span className="block text-[9px] font-semibold uppercase tracking-[0.2em] text-indigo-600">

@@ -11,7 +11,7 @@ SET search_path TO app, public;
 INSERT INTO users (id, email, display_name, password_hash, status, last_login_at, email_verified_at)
 VALUES (
   'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
-  'admin@omzetly.demo',
+  'shyfafelian700@gmail.com',
   'Admin Platform',
   '$2b$10$S44Uv9taiRe9.KPxTc2fWOB.AFcdyzx5W6j4Kj7qEkbswhURriOCO',
   'active',

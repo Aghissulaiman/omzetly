@@ -34,6 +34,7 @@ import { chatRouter } from '../modules/chat/chat.routes';
 import { notificationsRouter } from '../modules/notifications/notifications.routes';
 import { supportRouter } from '../modules/support/support.routes';
 import { testimonialsRouter } from '../modules/testimonials/testimonials.routes';
+import { publicTestimonialsRouter } from '../modules/testimonials/public-testimonials.routes';
 import { platformAuthRouter } from '../modules/platform/platform-auth.routes';
 import { platformRouter } from '../modules/platform/platform.routes';
 import { publicAnnouncementsRouter } from '../modules/platform/public-announcements.routes';
@@ -43,6 +44,7 @@ export const publicRouter = Router();
 publicRouter.use(requestTransaction);
 publicRouter.use(publicQrRouter);
 publicRouter.use(publicAnnouncementsRouter);
+publicRouter.use(publicTestimonialsRouter);
 
 /** Versioned API. One DB transaction and one RLS context per request. */
 export const apiRouter = Router();

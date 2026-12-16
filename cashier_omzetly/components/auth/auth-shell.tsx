@@ -10,7 +10,6 @@ import {
   ChevronLeft,
   ChevronRight,
   CircleDollarSign,
-  Layers3,
   ShieldCheck,
   ShoppingBag,
   Sparkles,
@@ -102,9 +101,11 @@ export function AuthShell({
             href="/"
             className="relative z-10 inline-flex w-fit items-center gap-2"
           >
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-500 text-white shadow-sm">
-              <Layers3 size={19} />
-            </span>
+            <img
+              src="/omzetly_logo.png"
+              alt="Logo Omzetly"
+              className="h-9 w-9 rounded-xl object-contain"
+            />
             <span className="text-lg font-bold tracking-tight text-slate-900">
               Omzetly
             </span>
@@ -319,9 +320,11 @@ export function AuthShell({
           <div className="mx-auto flex w-full max-w-[460px] flex-1 flex-col">
             {/* Mobile logo */}
             <div className="mb-10 flex items-center gap-2 md:hidden">
-              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-blue-500 text-white">
-                <Layers3 size={17} />
-              </span>
+              <img
+                src="/omzetly_logo.png"
+                alt="Logo Omzetly"
+                className="h-8 w-8 rounded-lg object-contain"
+              />
               <span className="font-bold text-slate-900">Omzetly</span>
             </div>
 

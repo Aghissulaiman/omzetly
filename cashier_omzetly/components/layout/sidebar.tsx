@@ -11,7 +11,6 @@ import {
   CircleDot,
   ClipboardList,
   HelpCircle,
-  Layers,
   LayoutDashboard,
   QrCode,
   ReceiptText,
@@ -368,9 +367,11 @@ function SidebarBrand({ collapsed = false }: { collapsed?: boolean }) {
         collapsed ? "justify-center px-2" : "gap-3 px-4",
       )}
     >
-      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-600 text-white shadow-sm shadow-brand-600/20">
-        <Layers className="h-5 w-5" strokeWidth={1.8} aria-hidden="true" />
-      </span>
+      <img
+        src="/omzetly_logo.png"
+        alt="Logo Omzetly"
+        className="h-10 w-10 shrink-0 rounded-xl object-contain"
+      />
       {!collapsed && (
         <div className="min-w-0">
           <p className="text-sm font-bold tracking-tight text-slate-950">

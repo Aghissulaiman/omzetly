@@ -4,7 +4,6 @@ import Link from "next/link";
 import { motion, useReducedMotion } from "framer-motion";
 import {
   InstagramIcon,
-  LayersIcon,
   LinkedinIcon,
   MailIcon,
   MapPinIcon,
@@ -82,9 +81,11 @@ export function LandingFooter() {
               className="max-w-sm"
             >
               <Link href="/" className="group inline-flex items-center gap-2.5">
-                <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-brand-500 to-brand-700 text-white shadow-sm shadow-brand-600/25 transition-transform group-hover:rotate-6">
-                  <LayersIcon className="h-5 w-5" />
-                </span>
+                <img
+                  src="/omzetly_logo.png"
+                  alt="Logo Omzetly"
+                  className="h-9 w-9 rounded-xl object-contain transition-transform group-hover:rotate-6"
+                />
                 <span className="text-base font-bold tracking-tight text-slate-900">
                   Omzetly
                 </span>

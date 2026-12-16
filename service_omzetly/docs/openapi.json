@@ -15,7 +15,7 @@
     },
     {
       "url": "http://localhost:3000",
-      "description": "Health, Swagger, dan QR publik"
+      "description": "Health, Swagger, QR, dan ulasan publik"
     }
   ],
   "tags": [
@@ -1852,6 +1852,46 @@
     }
   ],
   "paths": {
+    "/public/testimonials": {
+      "get": {
+        "tags": [
+          "Public"
+        ],
+        "summary": "Daftar ulasan publik yang sudah dipublikasikan",
+        "operationId": "listPublicTestimonials",
+        "security": [],
+        "servers": [
+          {
+            "url": "http://localhost:3000",
+            "description": "Health, Swagger, QR, dan ulasan publik"
+          }
+        ],
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 24,
+              "default": 12
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Ok"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
     "/health": {
       "get": {
         "tags": [
