@@ -480,19 +480,23 @@ productsRouter.use(
     resource: 'products',
     createSchema,
     updateSchema,
-    onBeforeCreate: (data) => ({
-      sku: data.sku,
-      barcode: barcodeValue(data.barcode) ?? String(data.sku),
-      name: data.name,
-      category_id: data.categoryId,
-      description: data.description ?? null,
-      cost_price: data.costPrice,
-      sale_price: data.salePrice,
-      stock_quantity: data.stockQuantity ?? '0',
-      image_url: imageUrlValue(data.imageUrl) ?? null,
-      is_active: data.isActive,
-      track_inventory: data.trackInventory,
-    }),
+    onBeforeCreate: (data) => {
+      const autoSku = `SKU-${Date.now().toString(36).toUpperCase()}${Math.random().toString(36).slice(2,5).toUpperCase()}`;
+      const sku = (data.sku && String(data.sku).trim()) || autoSku;
+      return {
+        sku,
+        barcode: barcodeValue(data.barcode) ?? sku,
+        name: data.name,
+        category_id: data.categoryId,
+        description: data.description ?? null,
+        cost_price: data.costPrice,
+        sale_price: data.salePrice,
+        stock_quantity: data.stockQuantity ?? '0',
+        image_url: imageUrlValue(data.imageUrl) ?? null,
+        is_active: data.isActive,
+        track_inventory: data.trackInventory,
+      };
+    },
     onAfterCreate: async (row, data) => {
       if (Array.isArray(data.ingredients)) {
         await replaceProductIngredients(String(row.id), data.ingredients as ProductIngredient[]);

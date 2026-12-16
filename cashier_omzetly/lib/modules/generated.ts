@@ -388,9 +388,10 @@ export const resources: ResourceConfig[] = [
       },
       {
         "name": "parentId",
-        "label": "Kategori induk",
+        "label": "Kategori induk (opsional, kosongkan jika kategori utama)",
         "type": "relation",
-        "required": false
+        "required": false,
+        "relationPath": "/categories"
       }
     ],
     "supports": {
@@ -458,7 +459,7 @@ export const resources: ResourceConfig[] = [
         "name": "sku",
         "label": "SKU",
         "type": "text",
-        "required": true
+        "required": false
       },
       {
         "name": "barcode",
@@ -897,11 +898,6 @@ export const resources: ResourceConfig[] = [
     "kind": "crud",
     "columns": [
       {
-        "key": "expense_number",
-        "label": "Nomor biaya",
-        "format": "currency"
-      },
-      {
         "key": "description",
         "label": "Deskripsi",
         "format": "text"
@@ -920,6 +916,11 @@ export const resources: ResourceConfig[] = [
         "key": "status",
         "label": "Status",
         "format": "badge"
+      },
+      {
+        "key": "vendor_name",
+        "label": "Vendor",
+        "format": "text"
       }
     ],
     "fields": [
@@ -938,18 +939,6 @@ export const resources: ResourceConfig[] = [
         "relationPath": "/expense-categories"
       },
       {
-        "name": "expenseNumber",
-        "label": "Nomor biaya",
-        "type": "text",
-        "required": true
-      },
-      {
-        "name": "description",
-        "label": "Deskripsi",
-        "type": "textarea",
-        "required": true
-      },
-      {
         "name": "amount",
         "label": "Jumlah",
         "type": "number",
@@ -963,7 +952,7 @@ export const resources: ResourceConfig[] = [
       },
       {
         "name": "paymentMethod",
-        "label": "Payment Method",
+        "label": "Metode pembayaran",
         "type": "select",
         "options": [
           {
@@ -987,7 +976,8 @@ export const resources: ResourceConfig[] = [
             "label": "Lainnya"
           }
         ],
-        "required": false
+        "required": false,
+        "defaultValue": "cash"
       },
       {
         "name": "status",
@@ -1008,15 +998,15 @@ export const resources: ResourceConfig[] = [
       },
       {
         "name": "vendorName",
-        "label": "Vendor Name",
+        "label": "Nama vendor",
         "type": "text",
         "required": false
       },
       {
-        "name": "notes",
-        "label": "Catatan",
+        "name": "description",
+        "label": "Deskripsi",
         "type": "textarea",
-        "required": false
+        "required": true
       }
     ],
     "supports": {

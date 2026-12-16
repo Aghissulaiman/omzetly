@@ -162,10 +162,14 @@ export function RegisterForm() {
     setError("");
     try {
       setGoogleLoading(true);
+      // Simpan intent di storage (bukan di URL redirectTo) agar redirectTo persis /auth/callback.
+      try {
+        sessionStorage.setItem("omzetly_oauth_intent", "register");
+      } catch {}
       const { error: oauthError } = await supabase.auth.signInWithOAuth({
         provider: "google",
         options: {
-          redirectTo: cashierUrl("/auth/callback?intent=register"),
+          redirectTo: cashierUrl("/auth/callback"),
           queryParams: { prompt: "select_account" },
         },
       });

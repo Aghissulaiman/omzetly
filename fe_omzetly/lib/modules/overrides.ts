@@ -79,9 +79,10 @@ const fieldPatches: Record<string, Record<string, Partial<ResourceField>>> = {
     expenseNumber: {
       label: "Nomor biaya",
       format: "code",
-      placeholder: "Contoh: EXP-2026-0124",
+      placeholder: "Kosongkan untuk auto (EXP-...)",
       section: "Dokumen biaya",
-      help: "Nomor dokumen ditampilkan sebagai kode, bukan format mata uang.",
+      help: "Opsional. Jika dikosongkan, nomor biaya dibuat otomatis oleh sistem.",
+      required: false,
     },
     description: {
       label: "Deskripsi biaya",

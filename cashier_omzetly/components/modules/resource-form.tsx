@@ -196,29 +196,19 @@ function ItemControl({
 
   if (field.type === "relation") {
     const options = field.relationPath ? relations[field.relationPath] ?? [] : [];
-    if (options.length > 0) {
-      return (
-        <select
-          value={String(value ?? "")}
-          onChange={(event) => onChange(event.target.value)}
-          className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-950 outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20"
-        >
-          <option value="">Pilih…</option>
-          {options.map((option) => (
-            <option key={option.value} value={option.value}>
-              {option.label}
-            </option>
-          ))}
-        </select>
-      );
-    }
-
     return (
-      <Input
+      <select
         value={String(value ?? "")}
         onChange={(event) => onChange(event.target.value)}
-        placeholder={`ID ${field.label.toLowerCase()}`}
-      />
+        className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-950 outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20"
+      >
+        <option value="">{options.length > 0 ? "Pilih…" : "Memuat pilihan..."}</option>
+        {options.map((option) => (
+          <option key={option.value} value={option.value}>
+            {option.label}
+          </option>
+        ))}
+      </select>
     );
   }
 
@@ -230,6 +220,37 @@ function ItemControl({
         onChange={(event) => onChange(event.target.value)}
         className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-950 outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20"
       />
+    );
+  }
+
+  if (field.name === "sku") {
+    const makeSku = () => {
+      const stamp = Date.now().toString(36).toUpperCase().slice(-6);
+      const rand = Math.random().toString(36).slice(2, 6).toUpperCase();
+      return `SKU-${stamp}${rand}`;
+    };
+    return (
+      <div className="space-y-1.5">
+        <div className="flex gap-2">
+          <Input
+            type="text"
+            value={String(value ?? "")}
+            onChange={(event) => onChange(event.target.value)}
+            placeholder="Otomatis jika dikosongkan"
+          />
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={() => onChange(makeSku())}
+            className="shrink-0"
+            title="Buat SKU otomatis"
+          >
+            <Wand2 className="h-4 w-4" />
+            Auto
+          </Button>
+        </div>
+        <p className="text-[11px] text-slate-500">SKU bisa dibuat otomatis. Kamu juga bisa isi manual.</p>
+      </div>
     );
   }
 
@@ -489,32 +510,26 @@ export function ResourceForm({
 
         if (field.type === "relation") {
           const options = field.relationPath ? relations[field.relationPath] ?? [] : [];
+          const placeholder = field.name === "categoryId" ? "Pilih kategori..." : "Pilih...";
           return (
             <div key={field.name}>
               {label}
-              {options.length > 0 ? (
-                <select
-                  id={field.name}
-                  value={String(value)}
-                  onChange={(event) => onChange(field.name, event.target.value)}
-                  className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-950 outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20"
-                >
-                  <option value="">Pilih…</option>
-                  {options.map((option) => (
-                    <option key={option.value} value={option.value}>
-                      {option.label}
-                    </option>
-                  ))}
-                </select>
-              ) : (
-                <Input
-                  id={field.name}
-                  value={String(value)}
-                  onChange={(event) => onChange(field.name, event.target.value)}
-                  placeholder={`ID ${field.label.toLowerCase()}`}
-                  className="mt-2"
-                />
-              )}
+              <select
+                id={field.name}
+                value={String(value)}
+                onChange={(event) => onChange(field.name, event.target.value)}
+                className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-950 outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20"
+              >
+                <option value="">{options.length > 0 ? placeholder : "Memuat pilihan..."}</option>
+                {options.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+              {options.length === 0 ? (
+                <p className="mt-1 text-[11px] text-slate-400">Pilihan dimuat dari data {field.label.toLowerCase()}.</p>
+              ) : null}
             </div>
           );
         }
