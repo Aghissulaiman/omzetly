@@ -890,7 +890,7 @@ export const resources: ResourceConfig[] = [
       {
         "key": "expense_number",
         "label": "Nomor biaya",
-        "format": "currency"
+        "format": "text"
       },
       {
         "key": "description",
@@ -932,7 +932,7 @@ export const resources: ResourceConfig[] = [
         "name": "expenseNumber",
         "label": "Nomor biaya",
         "type": "text",
-        "required": true
+        "required": false
       },
       {
         "name": "description",

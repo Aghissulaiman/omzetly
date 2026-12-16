@@ -147,7 +147,7 @@ async function openCameraStream(): Promise<MediaStream> {
   if (typeof window !== "undefined" && window.isSecureContext === false) {
     throw new BarcodeScannerError(
       "insecure-context",
-      "Kamera hanya bisa dipakai lewat HTTPS atau localhost. Buka aplikasi via HTTPS lalu coba lagi.",
+      "Kamera hanya bisa dipakai lewat HTTPS atau localhost (aturan keamanan browser). Solusi: buka aplikasi pakai HTTPS/domain SSL, atau gunakan kolom input barcode manual / scanner USB.",
     );
   }
   const mediaDevices =

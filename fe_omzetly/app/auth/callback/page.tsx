@@ -95,8 +95,10 @@ export default function AuthCallbackPage() {
         }
 
         if (code) {
+          console.info("[auth/callback] PKCE code detected, exchanging for session...");
           const { data, error: exchangeError } = await supabase.auth.exchangeCodeForSession(code);
           if (exchangeError) {
+            console.error("[auth/callback] exchangeCodeForSession error:", exchangeError.message, exchangeError);
             const msg = exchangeError.message.toLowerCase();
             const maybeAlreadyHandled =
               msg.includes("already") ||
@@ -108,12 +110,19 @@ export default function AuthCallbackPage() {
             data?.session?.user?.email?.trim().toLowerCase() ||
             data?.user?.email?.trim().toLowerCase() ||
             null;
+          // bersihkan code dari URL
+          url.searchParams.delete("code");
+          url.searchParams.delete("state");
+          window.history.replaceState(null, "", url.pathname + (url.search && url.search !== "?" ? url.search : "") + (url.hash || ""));
         }
 
         if (!email) email = await waitForEmail(3000);
 
         if (!email) {
-          showError("Sesi Google tidak ditemukan. Silakan login ulang.");
+          const hint = (!code && !hashParams.get("access_token"))
+            ? " (Tidak ada code/token OAuth di URL. Pastikan redirect URL Supabase adalah https://admin.omzetly.online/auth/callback)"
+            : "";
+          showError(`Sesi Google tidak ditemukan. Silakan login ulang.${hint}`);
           return;
         }
 

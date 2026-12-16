@@ -11,6 +11,6 @@ export const APP_NAME = "Omzetly Kasir";
 export function cashierUrl(path: string): string {
   const configured = process.env.NEXT_PUBLIC_CASHIER_URL?.trim().replace(/\/+$/, "");
   const origin =
-    configured || (typeof window !== "undefined" ? window.location.origin : "http://169.58.72.153:3032");
+    configured || (typeof window !== "undefined" ? window.location.origin : "https://omzetly.online");
   return `${origin}${path.startsWith("/") ? path : `/${path}`}`;
 }

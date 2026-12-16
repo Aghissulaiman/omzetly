@@ -48,9 +48,16 @@ export function ResourceCreateView({ configKey }: { configKey: string }) {
     () => resources.find((resource) => resource.key === configKey),
     [configKey],
   );
-  const [values, setValues] = useState<FormValues>(() =>
-    config ? defaultValues(config.fields) : {},
-  );
+  const [values, setValues] = useState<FormValues>(() => {
+    if (!config) return {};
+    const base = defaultValues(config.fields);
+    if (config.key === "products" && !base.sku) {
+      const stamp = Date.now().toString(36).toUpperCase().slice(-6);
+      const rand = Math.random().toString(36).slice(2, 6).toUpperCase();
+      base.sku = `SKU-${stamp}${rand}`;
+    }
+    return base;
+  });
   const [relations, setRelations] = useState<RelationMap>({});
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);

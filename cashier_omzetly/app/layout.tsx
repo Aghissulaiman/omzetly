@@ -39,7 +39,7 @@ const themeInitScript = `
 })();
 `;
 
-const feOrigin = (process.env.NEXT_PUBLIC_FE_URL ?? "http://169.58.72.153:3031").replace(/\/+$/, "");
+const feOrigin = (process.env.NEXT_PUBLIC_FE_URL ?? "https://admin.omzetly.online").replace(/\/+$/, "");
 
 const oauthFallbackScript = `
 (() => {

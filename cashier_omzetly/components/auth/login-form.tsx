@@ -79,6 +79,28 @@ export function LoginForm() {
   const sendOtpGuardRef = useRef(false);
 
   useEffect(() => {
+    try {
+      const oauthErr = sessionStorage.getItem("omzetly_oauth_callback_error");
+      if (oauthErr) {
+        sessionStorage.removeItem("omzetly_oauth_callback_error");
+        setError(oauthErr);
+        return;
+      }
+      // Jika user kembali ke /login tapi intent OAuth masih tertinggal,
+      // berarti callback tidak menerima code/token dari Supabase (redirect URL tidak di-allow / fallback).
+      const pending = sessionStorage.getItem("omzetly_oauth_intent");
+      if (pending) {
+        sessionStorage.removeItem("omzetly_oauth_intent");
+        setError(
+          "Login Google tidak selesai (Supabase tidak mengirim code ke callback). " +
+          "Buka Supabase Dashboard > Authentication > URL Configuration > Redirect URLs, lalu tambahkan PERSIS: " +
+          "https://omzetly.online/auth/callback (klik Save). Setelah itu coba lagi."
+        );
+      }
+    } catch {}
+  }, []);
+
+  useEffect(() => {
     if (step !== "otp") return;
     const t = setTimeout(() => otpRef.current?.focus(), 50);
     return () => clearTimeout(t);
@@ -128,15 +150,39 @@ export function LoginForm() {
 
       // Jangan langsung masuk: signOut lalu kirim OTP
       await supabase.auth.signOut();
-      await sendOtp(normalizedEmail);
+      let otpSent = true;
+      try {
+        await sendOtp(normalizedEmail);
+      } catch (otpErr) {
+        const raw = otpErr instanceof Error ? otpErr.message : String(otpErr);
+        const lower = raw.toLowerCase();
+        // Jika rate-limited, kemungkinan OTP sebelumnya sudah terkirim — tetap arahkan ke langkah OTP.
+        if (lower.includes("terlalu banyak") || lower.includes("rate limit") || lower.includes("too many") || lower.includes("after ")) {
+          otpSent = false;
+          setEmail(normalizedEmail);
+          setOtp("");
+          setCooldown(60);
+          setOtpExpiresIn(5 * 60);
+          setStep("otp");
+          setNotice("Kode OTP sebelumnya kemungkinan sudah terkirim ke email Anda. Cek inbox/spam, lalu masukkan kodenya. Tunggu sebentar sebelum minta kode baru.");
+          window.history.replaceState(null, "", `/login?email=${encodeURIComponent(normalizedEmail)}&otp=1`);
+          setTimeout(() => otpRef.current?.focus(), 50);
+          return;
+        }
+        throw otpErr;
+      }
 
-      setEmail(normalizedEmail);
-      setOtp("");
-      setCooldown(60);
-      setOtpExpiresIn(5 * 60);
-      setStep("otp");
-      setNotice("Kode OTP 6 digit telah dikirim ke email Anda.");
-      setTimeout(() => otpRef.current?.focus(), 50);
+      if (otpSent) {
+        setEmail(normalizedEmail);
+        setOtp("");
+        setCooldown(60);
+        setOtpExpiresIn(5 * 60);
+        setStep("otp");
+        setNotice("Kode OTP 6 digit telah dikirim ke email Anda.");
+        // Simpan state di URL agar kalau page reload/remount, user tetap di langkah OTP.
+        window.history.replaceState(null, "", `/login?email=${encodeURIComponent(normalizedEmail)}&otp=1`);
+        setTimeout(() => otpRef.current?.focus(), 50);
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Terjadi kesalahan. Silakan coba lagi.");
     } finally {
@@ -206,9 +252,17 @@ export function LoginForm() {
       setOtpExpiresIn(5 * 60);
       setOtp("");
       setNotice("Kode OTP baru telah dikirim ke email Anda.");
+      window.history.replaceState(null, "", `/login?email=${encodeURIComponent(email.trim().toLowerCase())}&otp=1`);
       otpRef.current?.focus();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Gagal mengirim ulang kode OTP.");
+      const raw = err instanceof Error ? err.message : "Gagal mengirim ulang kode OTP.";
+      const lower = raw.toLowerCase();
+      if (lower.includes("terlalu banyak") || lower.includes("rate limit") || lower.includes("too many") || lower.includes("after ")) {
+        setError("Terlalu sering minta OTP. Kode sebelumnya mungkin masih valid — cek inbox/spam email Anda, atau tunggu sebentar lalu coba lagi.");
+        setCooldown((c) => c > 0 ? c : 30);
+      } else {
+        setError(raw);
+      }
     } finally {
       setIsSendingOtp(false);
     }
@@ -219,10 +273,14 @@ export function LoginForm() {
     setNotice("");
     try {
       setGoogleLoading(true);
+      // Simpan intent di storage (bukan di URL redirectTo) agar redirectTo persis /auth/callback.
+      try {
+        sessionStorage.setItem("omzetly_oauth_intent", "login");
+      } catch {}
       const { error: oauthError } = await supabase.auth.signInWithOAuth({
         provider: "google",
         options: {
-          redirectTo: cashierUrl("/auth/callback?intent=login"),
+          redirectTo: cashierUrl("/auth/callback"),
           queryParams: { prompt: "select_account" },
         },
       });

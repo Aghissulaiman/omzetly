@@ -124,7 +124,7 @@ export default function PosPage() {
     let active = true;
     async function load() {
       const [pRes, bRes, sRes] = await Promise.allSettled([
-        apiGet<Product[]>("/products?limit=100&sort=name&order=asc"),
+        apiGet<Product[]>(`/products?limit=100&sort=updated_at&order=desc&_ts=${Date.now()}`),
         apiGet<Branch[]>("/branches?limit=100"),
         fetch("/api/auth/session", { cache: "no-store" }).then(
           (response) => response.json() as Promise<SessionResponse>,
