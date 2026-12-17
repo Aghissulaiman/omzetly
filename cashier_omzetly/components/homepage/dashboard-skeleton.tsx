@@ -3,7 +3,7 @@ import { Card, CardContent, CardHeader, Skeleton } from "@/components/ui";
 function StatSkeleton() {
   return (
     <Card className="p-5">
-      <div className="flex items-start justify-between gap-4">
+      <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="flex-1">
           <Skeleton className="h-3 w-24" />
           <Skeleton className="mt-4 h-8 w-32" />

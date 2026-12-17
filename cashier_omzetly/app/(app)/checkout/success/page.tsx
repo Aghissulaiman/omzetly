@@ -45,7 +45,7 @@ export default function CheckoutSuccessPage() {
   useEffect(() => {
     if (!receipt || !autoReturn) return;
     if (secondsLeft <= 0) {
-      router.push("/home");
+      goToPos();
       return;
     }
 
@@ -59,6 +59,13 @@ export default function CheckoutSuccessPage() {
   function handlePrint() {
     setAutoReturn(false);
     window.print();
+  }
+
+  function goToPos() {
+    try {
+      sessionStorage.setItem("omzetly:pos-refresh", String(Date.now()));
+    } catch {}
+    router.push("/home");
   }
 
   if (!loaded) {
@@ -86,7 +93,7 @@ export default function CheckoutSuccessPage() {
               transaksi baru dari halaman POS.
             </p>
             <div className="flex flex-wrap gap-2">
-              <ButtonLink href={"/home" as never}>Kembali ke POS</ButtonLink>
+              <Button type="button" onClick={goToPos}>Kembali ke POS</Button>
             </div>
           </CardContent>
         </Card>
@@ -170,9 +177,9 @@ export default function CheckoutSuccessPage() {
                 <Button type="button" onClick={handlePrint}>
                   Cetak struk thermal
                 </Button>
-                <ButtonLink variant="secondary" href={"/home" as never}>
+                <Button type="button" variant="secondary" onClick={goToPos}>
                   Kembali ke POS
-                </ButtonLink>
+                </Button>
                 <ButtonLink variant="ghost" href={"/sales" as never}>
                   Riwayat penjualan
                 </ButtonLink>

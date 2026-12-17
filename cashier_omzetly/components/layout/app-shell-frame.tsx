@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
+import { AiAssistant } from "@/components/ai/ai-assistant";
 import { canAccessPath, type PlanCode, type TenantRole } from "./nav-config";
 import { MobileSidebar, Sidebar } from "./sidebar";
 
@@ -57,7 +58,7 @@ export function AppShellFrame({
         />
 
         <div className="flex min-w-0 flex-1 flex-col">
-          <header className="sticky top-0 z-20 flex h-16 items-center justify-between gap-4 border-b border-slate-200 bg-white/90 px-4 backdrop-blur sm:px-6 lg:px-10">
+          <header className="sticky top-0 z-20 flex flex-wrap h-16 items-center justify-between gap-4 border-b border-slate-200 bg-white/90 px-4 backdrop-blur sm:px-6 lg:px-10">
             <div className="flex min-w-0 items-center gap-3">
               <button
                 type="button"
@@ -82,11 +83,13 @@ export function AppShellFrame({
             {sessionMenu}
           </header>
 
-          <main className="flex-1 px-4 py-6 sm:px-6 lg:px-10 lg:py-8">
-            {allowed ? children : null}
+          <main className="min-w-0 flex-1 overflow-x-hidden px-4 py-5 sm:px-6 lg:px-10 lg:py-8">
+            {allowed ? <div className="min-w-0 w-full">{children}</div> : null}
           </main>
         </div>
       </div>
+
+      <AiAssistant />
     </div>
   );
 }

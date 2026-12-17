@@ -467,7 +467,7 @@ export function ForgotPasswordForm({ year }: ForgotPasswordFormProps) {
                   {loading ? (<><LoaderCircle size={15} className="animate-spin" />Memverifikasi...</>) : (<>Verifikasi kode<ArrowRight size={14} /></>)}
                 </button>
 
-                <div className="flex items-center justify-between gap-3 text-[11px]">
+                <div className="flex flex-wrap items-center justify-between gap-3 text-[11px]">
                   <button type="button" onClick={() => void resendOtp()} disabled={resending || cooldown > 0} className="flex items-center gap-1.5 font-semibold text-blue-600 transition hover:text-blue-700 disabled:cursor-not-allowed disabled:text-slate-400">
                     <RefreshCw size={12} className={resending ? "animate-spin" : undefined} />
                     {resending ? "Mengirim..." : cooldown > 0 ? `Kirim ulang (${cooldown}s)` : "Kirim ulang kode"}

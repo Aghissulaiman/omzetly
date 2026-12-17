@@ -351,7 +351,7 @@ export default function CheckoutPage() {
               {order.items.map((item) => (
                 <div
                   key={item.productId}
-                  className="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
+                  className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
                 >
                   <div className="min-w-0">
                     <p className="font-medium text-slate-900">{item.name}</p>
@@ -384,7 +384,7 @@ export default function CheckoutPage() {
         <div className="space-y-4 xl:sticky xl:top-20 xl:self-start">
           <Card className="border-brand-100">
             <CardHeader className="bg-brand-50/60">
-              <div className="flex items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center justify-between gap-3">
                 <CardTitle>Status pembayaran</CardTitle>
                 <Badge tone={statusTone}>{statusText}</Badge>
               </div>
@@ -398,7 +398,7 @@ export default function CheckoutPage() {
               </div>
 
               <div className="space-y-2 text-sm">
-                <div className="flex items-center justify-between gap-3">
+                <div className="flex flex-wrap items-center justify-between gap-3">
                   <span className="text-slate-600">Metode bayar</span>
                   <span className="font-medium text-slate-900">
                     {paymentMethodLabel(order.paymentMethod)}
@@ -406,13 +406,13 @@ export default function CheckoutPage() {
                 </div>
                 {order.paymentMethod === "cash" ? (
                   <>
-                    <div className="flex items-center justify-between gap-3">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
                       <span className="text-slate-600">Uang diterima</span>
                       <span className="font-medium text-slate-900">
                         {formatCurrency(order.cashReceived)}
                       </span>
                     </div>
-                    <div className="flex items-center justify-between gap-3">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
                       <span className="text-slate-600">Kembalian</span>
                       <span className="font-medium text-emerald-700">
                         {formatCurrency(order.change)}
@@ -423,27 +423,33 @@ export default function CheckoutPage() {
               </div>
 
               {isEwallet ? (
-                <div className="rounded-xl border border-slate-200 bg-white p-4">
-                  <div className="flex items-center justify-between gap-2">
+                <div className="rounded-2xl border-2 border-brand-200 bg-white p-4 shadow-sm sm:p-5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <p className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">
-                      {qris?.image ? "QRIS pembayaran" : "Barcode e-wallet"}
+                      {qris?.image ? "Scan QRIS untuk bayar" : "Barcode e-wallet"}
                     </p>
-                    <Badge tone="info">QRIS</Badge>
+                    <Badge tone="info">E-Wallet / QRIS</Badge>
                   </div>
                   {qris?.image ? (
                     <>
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
-                        src={qris.image}
-                        alt={`QRIS ${qris.merchant || order.receiptNumber}`}
-                        className="mx-auto mt-3 h-48 w-48 rounded-lg bg-white object-contain p-2 ring-1 ring-slate-200"
-                      />
-                      <p className="mt-2 text-center text-sm font-semibold text-slate-900">
+                      <p className="mt-2 text-center text-sm text-slate-600">
+                        Arahkan kamera HP pembeli ke QR di bawah ini.
+                      </p>
+                      <div className="mt-4 flex justify-center">
+                        <div className="rounded-2xl border-4 border-brand-100 bg-white p-3 shadow-inner sm:p-4">
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src={qris.image}
+                            alt={`QRIS ${qris.merchant || order.receiptNumber}`}
+                            className="h-64 w-64 max-w-full object-contain sm:h-72 sm:w-72 md:h-80 md:w-80"
+                          />
+                        </div>
+                      </div>
+                      <p className="mt-4 text-center text-lg font-bold text-slate-900">
                         {qris.merchant || "QRIS usaha"}
                       </p>
                       <p className="mt-1 text-center text-xs text-slate-500">
-                        Minta pelanggan memindai QRIS ini, lalu konfirmasi setelah
-                        pembayaran berhasil.
+                        Setelah pembeli selesai bayar, tekan tombol konfirmasi di bawah.
                       </p>
                     </>
                   ) : (
@@ -466,16 +472,15 @@ export default function CheckoutPage() {
                         {order.receiptNumber}
                       </p>
                       <p className="mt-2 text-center text-xs text-slate-500">
-                        QRIS usaha belum diatur. Tunjukkan barcode ini ke
-                        pelanggan atau atur QRIS agar pembayaran lebih mudah.
+                        QRIS usaha belum diatur. Atur dulu supaya pembeli bisa scan QR yang besar & jelas.
                       </p>
                       <ButtonLink
-                        href={"/settings?section=preferensi" as never}
+                        href="/settings"
                         variant="secondary"
                         size="sm"
                         className="mt-3 w-full"
                       >
-                        Atur QRIS di pengaturan
+                        Atur QRIS di Pengaturan
                       </ButtonLink>
                     </>
                   )}

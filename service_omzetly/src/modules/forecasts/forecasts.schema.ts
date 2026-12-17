@@ -21,7 +21,15 @@ export const listForecastRunsSchema = paginationQuery.extend({
 export const monthlyForecastQuerySchema = z.object({
   branchId: uuid.optional(),
   days: z.coerce.number().int().min(1).max(365).default(30),
-});
+  from: dateString.optional(),
+  to: dateString.optional(),
+}).refine(
+  (value) => Boolean(value.from) === Boolean(value.to),
+  { message: 'from and to must be provided together', path: ['from'] },
+).refine(
+  (value) => !value.from || !value.to || value.from <= value.to,
+  { message: 'from must be before or equal to to', path: ['from'] },
+);
 
 export type GenerateForecastInput = z.infer<typeof generateForecastSchema>;
 export type MonthlyForecastQuery = z.infer<typeof monthlyForecastQuerySchema>;

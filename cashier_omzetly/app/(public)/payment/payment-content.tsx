@@ -1,9 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { ArrowLeft, CheckCircle2, CreditCard, ShieldCheck, Wallet } from "lucide-react";
+import { getQrisSettings, QRIS_CHANGE_EVENT, type QrisSettings } from "@/lib/payment-settings";
 
 const PLAN_MAP: Record<string, { name: string; price: string; period: string; features: string[] }> = {
   free: {
@@ -40,6 +41,14 @@ export function PaymentContent() {
   const plan = useMemo(() => PLAN_MAP[planId] ?? PLAN_MAP.business, [planId]);
   const [method, setMethod] = useState<(typeof METHODS)[number]["id"]>("qris");
   const [paid, setPaid] = useState(false);
+  const [qris, setQris] = useState<QrisSettings>({ image: "", merchant: "", updatedAt: null });
+
+  useEffect(() => {
+    const load = () => setQris(getQrisSettings());
+    load();
+    window.addEventListener(QRIS_CHANGE_EVENT, load);
+    return () => window.removeEventListener(QRIS_CHANGE_EVENT, load);
+  }, []);
 
   if (paid) {
     return (
@@ -54,15 +63,15 @@ export function PaymentContent() {
             <span className="font-semibold text-slate-800">{tenant}</span> dicatat sebagai diproses.
           </p>
           <div className="mt-6 rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm">
-            <div className="flex items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center justify-between gap-3">
               <span className="text-slate-500">Email</span>
               <span className="font-medium text-slate-900">{email}</span>
             </div>
-            <div className="mt-2 flex items-center justify-between gap-3">
+            <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
               <span className="text-slate-500">Metode</span>
               <span className="font-medium text-slate-900">{METHODS.find((m) => m.id === method)?.label}</span>
             </div>
-            <div className="mt-2 flex items-center justify-between gap-3">
+            <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
               <span className="text-slate-500">Total</span>
               <span className="font-semibold text-slate-900">{plan.price}</span>
             </div>
@@ -129,14 +138,28 @@ export function PaymentContent() {
               })}
             </div>
 
+            {method === "qris" && qris.image ? (
+              <div className="mt-4 rounded-2xl border-2 border-blue-100 bg-blue-50/30 p-4 text-center">
+                <p className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">Scan QRIS</p>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={qris.image}
+                  alt={`QRIS ${qris.merchant || "usaha"}`}
+                  className="mx-auto mt-3 h-56 w-56 max-w-full rounded-xl bg-white object-contain p-2 shadow-sm ring-1 ring-slate-200 sm:h-64 sm:w-64"
+                />
+                <p className="mt-3 text-base font-bold text-slate-900">{qris.merchant || "QRIS usaha"}</p>
+                <p className="mt-1 text-xs text-slate-600">Scan pakai aplikasi e-wallet/banking, lalu lanjutkan konfirmasi.</p>
+              </div>
+            ) : null}
+
             <div className="mt-6 rounded-xl border border-slate-200 bg-slate-50 p-4">
               <p className="text-xs font-medium uppercase tracking-wide text-slate-500">Detail akun</p>
               <div className="mt-3 space-y-2 text-sm">
-                <div className="flex items-center justify-between gap-3">
+                <div className="flex flex-wrap items-center justify-between gap-3">
                   <span className="text-slate-500">Workspace</span>
                   <span className="font-medium text-slate-900">{tenant}</span>
                 </div>
-                <div className="flex items-center justify-between gap-3">
+                <div className="flex flex-wrap items-center justify-between gap-3">
                   <span className="text-slate-500">Email</span>
                   <span className="font-medium text-slate-900">{email}</span>
                 </div>

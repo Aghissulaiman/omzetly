@@ -141,7 +141,7 @@ function ReceiptPaper({
               <p className="break-words text-[10px] font-semibold leading-snug">
                 {item.name}
               </p>
-              <div className="flex items-baseline justify-between gap-2">
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <span className="min-w-0 break-words">
                   {formatDecimal(item.qty)} x{" "}
                   {formatReceiptCurrency(item.price)}

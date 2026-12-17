@@ -110,7 +110,7 @@ function TestimonialCard({ testimonial }: { testimonial: TestimonialItem }) {
       className="flex w-[320px] shrink-0 flex-col justify-between rounded-2xl border border-slate-200 bg-white p-6 shadow-sm shadow-slate-900/5 transition-colors hover:border-slate-300 sm:w-[370px] sm:p-7"
     >
       <div>
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <div
             className="flex items-center gap-0.5 text-amber-400"
             aria-label={`Rating ${rating} dari 5 bintang`}

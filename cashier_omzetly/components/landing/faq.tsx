@@ -80,7 +80,7 @@ export function LandingFaq() {
                 whileHover={shouldReduceMotion ? undefined : { x: 2 }}
                 className="group"
               >
-                <summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-5 text-left text-base font-medium text-slate-900 transition-colors hover:text-brand-700 [&::-webkit-details-marker]:hidden">
+                <summary className="flex flex-wrap cursor-pointer list-none items-center justify-between gap-4 py-5 text-left text-base font-medium text-slate-900 transition-colors hover:text-brand-700 [&::-webkit-details-marker]:hidden">
                   {faq.question}
                   <ChevronDownIcon className="h-5 w-5 shrink-0 text-slate-400 transition-transform duration-200 group-open:rotate-180" />
                 </summary>

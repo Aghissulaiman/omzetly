@@ -226,7 +226,7 @@ export default function OrdersPage() {
             return (
               <Card key={sale.id}>
                 <CardHeader className="space-y-2">
-                  <div className="flex items-start justify-between gap-3">
+                  <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="min-w-0">
                       <CardTitle className="text-base">{sale.receipt_number}</CardTitle>
                       <p className="mt-1 text-xs text-slate-500">

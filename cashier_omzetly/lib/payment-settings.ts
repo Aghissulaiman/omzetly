@@ -1,5 +1,5 @@
 export type QrisSettings = {
-  /** Data URL hasil unggah atau URL gambar QRIS. */
+  /** Data URL (lama), URL publik Supabase Storage, atau URL gambar QRIS. */
   image: string;
   /** Nama merchant yang ditampilkan di halaman pembayaran. */
   merchant: string;
@@ -8,6 +8,7 @@ export type QrisSettings = {
 
 export const QRIS_STORAGE_KEY = "omzetly.payment.qris";
 export const QRIS_CHANGE_EVENT = "omzetly-qris-change";
+export const QRIS_STORAGE_BUCKET = "qris";
 
 const EMPTY_QRIS: QrisSettings = {
   image: "",
@@ -31,7 +32,7 @@ export function getQrisSettings(): QrisSettings {
     return {
       image: parsed.image,
       merchant: parsed.merchant,
-      updatedAt: parsed.updatedAt ?? null,
+      updatedAt: typeof parsed.updatedAt === "string" ? parsed.updatedAt : null,
     };
   } catch {
     return EMPTY_QRIS;
@@ -45,7 +46,11 @@ export function setQrisSettings(next: { image: string; merchant: string }) {
     updatedAt: new Date().toISOString(),
   };
   if (typeof window === "undefined") return payload;
-  window.localStorage.setItem(QRIS_STORAGE_KEY, JSON.stringify(payload));
+  try {
+    window.localStorage.setItem(QRIS_STORAGE_KEY, JSON.stringify(payload));
+  } catch {
+    throw new Error("Penyimpanan browser penuh. Coba pakai gambar QRIS yang lebih kecil.");
+  }
   window.dispatchEvent(new Event(QRIS_CHANGE_EVENT));
   return payload;
 }

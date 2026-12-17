@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   AlertCircle,
   BadgeCheck,
@@ -26,7 +27,6 @@ import {
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import {
   subscriptionApi,
-  type CheckoutResult,
   type CurrentSubscription,
   type SubscriptionPlan,
 } from "@/lib/api/subscription";
@@ -208,7 +208,7 @@ function PlanCard({
           : "border-slate-200 bg-white",
       ].join(" ")}
     >
-      <div className="flex items-start justify-between gap-3">
+      <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <div className="flex flex-wrap items-center gap-2">
             <h3 className="text-base font-semibold text-slate-950">
@@ -257,8 +257,8 @@ function PlanCard({
 }
 
 export function SubscriptionView() {
+  const router = useRouter();
   const [state, setState] = useState<LoadState>({ kind: "loading" });
-  const [busyPlanId, setBusyPlanId] = useState<string | null>(null);
   const [checking, setChecking] = useState(false);
   const [cancelOpen, setCancelOpen] = useState(false);
   const [notice, setNotice] = useState<{
@@ -300,50 +300,6 @@ export function SubscriptionView() {
     // Data langganan hanya perlu dimuat sekali saat komponen tampil.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-
-  async function handleCheckout(planId: string) {
-    setBusyPlanId(planId);
-    setNotice(null);
-    try {
-      const data = await subscriptionApi<CheckoutResult>(
-        "/api/backend/subscriptions/checkout",
-        {
-          method: "POST",
-          body: JSON.stringify({
-            planId,
-            returnTo: `${window.location.pathname}${window.location.search}`,
-          }),
-        },
-      );
-
-      if (data.free || data.active) {
-        setNotice({
-          tone: "success",
-          message: "Langganan berhasil diaktifkan.",
-        });
-        await load();
-        return;
-      }
-
-      if (data.redirectUrl) {
-        window.location.assign(data.redirectUrl);
-        return;
-      }
-
-      setNotice({
-        tone: "warning",
-        message: "Link pembayaran tidak tersedia. Coba lagi.",
-      });
-    } catch (error) {
-      setNotice({
-        tone: "warning",
-        message:
-          error instanceof Error ? error.message : "Gagal memulai pembayaran.",
-      });
-    } finally {
-      setBusyPlanId(null);
-    }
-  }
 
   async function handleCheckStatus() {
     if (state.kind !== "ready" || !state.current.orderId) return;
@@ -397,6 +353,68 @@ export function SubscriptionView() {
     } finally {
       setChecking(false);
     }
+  }
+
+
+  // Saat kembali dari Midtrans dengan ?paid=1, sinkronkan status pembayaran
+  // otomatis (webhook bisa terlambat masuk).
+  const paidCheckedRef = useRef(false);
+  const verifyPaidTimersRef = useRef<number[]>([]);
+  useEffect(() => {
+    const paid = new URLSearchParams(window.location.search).get("paid");
+    if (paid !== "1" || paidCheckedRef.current) return;
+    if (state.kind !== "ready") return;
+    paidCheckedRef.current = true;
+
+    const current = state.current;
+    if (!current.orderId) return;
+
+    let attempt = 0;
+    const run = async () => {
+      try {
+        const updated = await subscriptionApi<CurrentSubscription>(
+          "/api/backend/subscriptions/checkout/status",
+          {
+            method: "POST",
+            body: JSON.stringify({ orderId: current.orderId }),
+          },
+        );
+        setState((prev) =>
+          prev.kind === "ready" ? { ...prev, current: updated } : prev,
+        );
+        if (updated.active && !updated.pending) {
+          setNotice({
+            tone: "success",
+            message: "Pembayaran terkonfirmasi. Langganan Anda sudah aktif.",
+          });
+          return;
+        }
+      } catch {
+        // Webhook mungkin belum sampai; coba lagi beberapa kali.
+      }
+      if (attempt < 2) {
+        attempt += 1;
+        const timer = window.setTimeout(() => void run(), 2500 * attempt);
+        verifyPaidTimersRef.current.push(timer);
+      } else {
+        setNotice({
+          tone: "warning",
+          message:
+            "Pembayaran belum terkonfirmasi otomatis. Klik Cek status jika Anda sudah menyelesaikan pembayaran.",
+        });
+      }
+    };
+    void run();
+
+    return () => {
+      verifyPaidTimersRef.current.forEach((timer) => window.clearTimeout(timer));
+      verifyPaidTimersRef.current = [];
+    };
+  }, [state.kind, state.kind === "ready" ? state.current.orderId : null]);
+
+  function handleSelectPlan(planId: string) {
+    // Pembelian selalu diselesaikan di halaman detail pembayaran.
+    router.push(`/subscription/detail?planId=${encodeURIComponent(planId)}` as never);
   }
 
   if (state.kind === "loading") {
@@ -483,7 +501,7 @@ export function SubscriptionView() {
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4">
-              <div className="flex items-start justify-between gap-3">
+              <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
                   <p className="text-xs font-medium uppercase tracking-wide text-slate-500">
                     Paket saat ini
@@ -568,7 +586,7 @@ export function SubscriptionView() {
                   {current.periods.map((period) => (
                     <div
                       key={period.invoiceId}
-                      className="flex items-start justify-between gap-3 rounded-lg border border-slate-100 bg-slate-50 px-3 py-2"
+                      className="flex flex-wrap items-start justify-between gap-3 rounded-lg border border-slate-100 bg-slate-50 px-3 py-2"
                     >
                       <div className="min-w-0">
                         <p className="text-sm font-medium text-slate-900">
@@ -697,8 +715,8 @@ export function SubscriptionView() {
                 plan={plan}
                 current={current}
                 selected={current.plan?.id === plan.id}
-                busy={busyPlanId === plan.id}
-                onSelect={handleCheckout}
+                busy={false}
+                onSelect={handleSelectPlan}
               />
             ))}
             {plans.length === 0 ? (

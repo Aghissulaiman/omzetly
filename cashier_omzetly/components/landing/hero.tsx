@@ -205,7 +205,7 @@ export function Hero({ compact = false }: { compact?: boolean }) {
                 </div>
                 <div className="flex-1 space-y-2.5 p-3">
                   <div className="h-4 w-28 rounded bg-brand-100" />
-                  <div className="grid grid-cols-3 gap-2">
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
                     <div className="h-12 rounded-lg bg-surface ring-1 ring-border" />
                     <div className="h-12 rounded-lg bg-surface ring-1 ring-border" />
                     <div className="h-12 rounded-lg bg-surface ring-1 ring-border" />
@@ -299,7 +299,7 @@ export function Hero({ compact = false }: { compact?: boolean }) {
                 {/* Main content */}
                 <div className="min-w-0 flex-1 p-3 sm:p-4">
                   {/* Salam & ringkasan */}
-                  <div className="flex items-start justify-between gap-2">
+                  <div className="flex flex-wrap items-start justify-between gap-2">
                     <div>
                       <p className="text-xs font-bold text-foreground sm:text-sm">
                         Selamat pagi, Budi
@@ -404,7 +404,7 @@ export function Hero({ compact = false }: { compact?: boolean }) {
                         {TOP_LIST.map((item) => (
                           <div
                             key={item.name}
-                            className="flex items-center justify-between gap-1 text-[9px]"
+                            className="flex flex-wrap items-center justify-between gap-1 text-[9px]"
                           >
                             <span className="truncate text-muted">
                               {item.name}

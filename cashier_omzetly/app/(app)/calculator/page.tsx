@@ -308,7 +308,7 @@ export default function CalculatorPage() {
               </p>
             </div>
 
-            <div className="grid grid-cols-4 gap-2">
+            <div className="grid grid-cols-4 gap-1.5 sm:gap-2">
               <CalcButton onClick={clearAll} tone="danger" label="Bersihkan">
                 C
               </CalcButton>
@@ -376,7 +376,7 @@ export default function CalculatorPage() {
         <div className="space-y-4">
           <Card>
             <CardHeader>
-              <div className="flex items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-3">
                   <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-50 text-brand-700">
                     <Users className="h-5 w-5" />
@@ -391,7 +391,7 @@ export default function CalculatorPage() {
             </CardHeader>
             <CardContent className="space-y-4">
               <div>
-                <div className="flex items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <Label htmlFor="bill-order">Ambil dari pesanan tersimpan</Label>
                   <button
                     type="button"
@@ -516,7 +516,7 @@ export default function CalculatorPage() {
 
           <Card>
             <CardHeader>
-              <div className="flex items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center justify-between gap-3">
                 <CardTitle>Riwayat hitung</CardTitle>
                 {history.length > 0 ? (
                   <Button variant="ghost" size="sm" onClick={() => setHistory([])}>
@@ -536,7 +536,7 @@ export default function CalculatorPage() {
                   {history.map((entry, index) => (
                     <li
                       key={`${entry.expression}-${index}`}
-                      className="flex items-center justify-between gap-3 py-2 text-sm"
+                      className="flex flex-wrap items-center justify-between gap-3 py-2 text-sm"
                     >
                       <span className="truncate text-slate-500">{entry.expression}</span>
                       <span className="shrink-0 font-semibold tabular-nums text-slate-900">

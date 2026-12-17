@@ -65,11 +65,11 @@ export async function ModuleLoader({ params }: { params: Promise<{ key: string }
               </h1>
               <p className="text-sm text-slate-500">
                 Modul ini belum termasuk paket langganan aktif Anda. Buka
-                Pengaturan → Keanggotaan untuk melihat atau mengubah paket.
+                Keanggotaan di sidebar untuk melihat atau mengubah paket.
               </p>
             </div>
-            <ButtonLink href="/settings" size="sm">
-              Buka pengaturan
+            <ButtonLink href="/subscription" size="sm">
+              Buka keanggotaan
             </ButtonLink>
           </CardContent>
         </Card>

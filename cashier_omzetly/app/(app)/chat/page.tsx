@@ -308,7 +308,7 @@ export default function ChatPage() {
       <div className="grid gap-4 xl:grid-cols-[0.75fr_1.25fr]">
         <Card className="max-h-[70vh] overflow-hidden">
           <CardHeader>
-            <div className="flex items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center justify-between gap-3">
               <CardTitle>Inbox</CardTitle>
               <Badge tone="neutral">{threads.length}</Badge>
             </div>
@@ -340,7 +340,7 @@ export default function ChatPage() {
                         active ? "bg-brand-50" : "hover:bg-slate-50"
                       }`}
                     >
-                      <div className="flex items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
                         <p className="truncate text-sm font-semibold text-slate-900">{thread.customer_name}</p>
                         <Badge tone={meta.tone}>{meta.label}</Badge>
                       </div>

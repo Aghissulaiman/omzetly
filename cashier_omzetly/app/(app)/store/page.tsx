@@ -283,7 +283,7 @@ export default function StorePage() {
 
           <Card>
             <CardHeader>
-              <div className="flex items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center justify-between gap-3">
                 <CardTitle>Cabang</CardTitle>
                 <Badge tone="neutral">{branches.length} cabang</Badge>
               </div>
@@ -382,7 +382,7 @@ function BranchEditor({
 
   return (
     <div className="rounded-xl border border-slate-200 p-4">
-      <div className="mb-3 flex items-center justify-between gap-2">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <MapPin className="h-4 w-4 text-brand-600" />
           <p className="text-sm font-semibold text-slate-900">{branch.name}</p>

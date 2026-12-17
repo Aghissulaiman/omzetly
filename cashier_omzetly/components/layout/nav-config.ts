@@ -356,16 +356,10 @@ export const navGroups: NavGroup[] = [
         allowedRoles: OWNER_ADMIN_MANAGER.concat("cashier"),
       },
       {
-        href: "/notifications",
-        label: "Notifikasi",
+        href: "/subscription",
+        label: "Keanggotaan",
         minPlan: "lite",
-        allowedRoles: ALL_ROLES,
-      },
-      {
-        href: "/help",
-        label: "Pusat Bantuan",
-        minPlan: "lite",
-        allowedRoles: ALL_ROLES,
+        allowedRoles: OWNER_ADMIN,
       },
     ],
   },
@@ -383,12 +377,6 @@ export const navGroups: NavGroup[] = [
       {
         href: "/modules/tenants-members",
         label: "Anggota",
-        minPlan: "lite",
-        allowedRoles: OWNER_ADMIN,
-      },
-      {
-        href: "/settings",
-        label: "Keanggotaan",
         minPlan: "lite",
         allowedRoles: OWNER_ADMIN,
       },
@@ -517,6 +505,7 @@ export function canAccessPath(
     pathname === "/dashboard" ||
     pathname === "/settings" ||
     pathname.startsWith("/settings/") ||
+    pathname === "/subscription" ||
     pathname === "/notifications" ||
     pathname.startsWith("/notifications/")
   ) {

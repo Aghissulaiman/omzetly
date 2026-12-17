@@ -19,7 +19,7 @@ function paymentTone(
 
 function PaymentRow({ payment }: { payment: SalePaymentView }) {
   return (
-    <li className="flex items-start justify-between gap-3 py-2">
+    <li className="flex flex-wrap items-start justify-between gap-3 py-2">
       <div className="min-w-0">
         <p className="font-medium text-slate-900">{payment.methodLabel}</p>
         <p className="mt-0.5 text-xs text-slate-500">
@@ -80,7 +80,7 @@ export function SaleDetailDrawer({
         aria-label="Detail transaksi"
         className="absolute inset-y-0 right-0 flex w-full max-w-md flex-col border-l border-slate-200 bg-white shadow-2xl sm:max-w-lg"
       >
-        <header className="flex items-start justify-between gap-3 border-b border-slate-200 px-5 py-4">
+        <header className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-200 px-5 py-4">
           <div className="min-w-0">
             <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-brand-600">
               Detail transaksi
@@ -122,7 +122,7 @@ export function SaleDetailDrawer({
             />
           ) : sale ? (
             <div className="space-y-5">
-              <div className="grid grid-cols-2 gap-x-3 gap-y-4">
+              <div className="grid grid-cols-1 gap-x-3 gap-y-4 sm:grid-cols-2">
                 <div>
                   <p className="text-xs text-slate-500">Waktu</p>
                   <p className="mt-0.5 text-sm font-medium text-slate-900">
@@ -165,7 +165,7 @@ export function SaleDetailDrawer({
                     sale.lines.map((line) => (
                       <li
                         key={line.id}
-                        className="flex items-start justify-between gap-3 px-3 py-2.5"
+                        className="flex flex-wrap items-start justify-between gap-3 px-3 py-2.5"
                       >
                         <div className="min-w-0">
                           <p className="font-medium text-slate-900">
@@ -201,14 +201,14 @@ export function SaleDetailDrawer({
                   Ringkasan pembayaran
                 </h3>
                 <dl className="mt-2 space-y-1.5 text-sm">
-                  <div className="flex items-center justify-between gap-3">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
                     <dt className="text-slate-600">Subtotal</dt>
                     <dd className="font-medium text-slate-900">
                       {formatCurrency(sale.subtotal)}
                     </dd>
                   </div>
                   {sale.discount > 0 ? (
-                    <div className="flex items-center justify-between gap-3">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
                       <dt className="text-slate-600">Diskon</dt>
                       <dd className="font-medium text-rose-600">
                         −{formatCurrency(sale.discount)}
@@ -216,14 +216,14 @@ export function SaleDetailDrawer({
                     </div>
                   ) : null}
                   {sale.tax > 0 ? (
-                    <div className="flex items-center justify-between gap-3">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
                       <dt className="text-slate-600">Pajak</dt>
                       <dd className="font-medium text-slate-900">
                         {formatCurrency(sale.tax)}
                       </dd>
                     </div>
                   ) : null}
-                  <div className="flex items-center justify-between gap-3 border-t border-slate-200 pt-2">
+                  <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-2">
                     <dt className="font-semibold text-slate-900">Total</dt>
                     <dd className="text-base font-bold text-slate-900">
                       {formatCurrency(sale.total)}

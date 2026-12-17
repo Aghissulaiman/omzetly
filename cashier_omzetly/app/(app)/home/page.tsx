@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  useCallback,
   useEffect,
   useMemo,
   useRef,
@@ -21,12 +22,15 @@ import {
 import { apiGet, apiSend } from "@/lib/api/browser";
 import {
   barcodeScannerErrorMessage,
+  playScanSuccessSound,
   startBarcodeScanner,
+  unlockScanAudio,
   type BarcodeScannerControls,
 } from "@/lib/barcode-scanner";
 import { getCashierBarcodeEnabled } from "@/lib/cashier-settings";
 import { PENDING_ORDER_STORAGE_KEY, type PendingOrder } from "@/lib/checkout";
 import { formatCurrency, formatNumber } from "@/lib/format";
+import { isDataChange, subscribeRealtime } from "@/lib/realtime";
 
 type Product = {
   id: string;
@@ -101,16 +105,125 @@ export default function PosPage() {
   const [barcodeInput, setBarcodeInput] = useState("");
   const [scanResult, setScanResult] = useState<Product | null>(null);
   const [scanError, setScanError] = useState<string | null>(null);
-  const [scanning, setScanning] = useState(false);
+  const [cameraOn, setCameraOn] = useState(false);
+  const [scanning, setScanning] = useState(false); // armed/detecting
+  const [scanFeedback, setScanFeedback] = useState("Buka kamera dulu, lalu klik Scan.");
   const restoreHandled = useRef(false);
   const quickAddHandled = useRef(false);
+  const restoreDoneRef = useRef(false);
   const videoRef = useRef<HTMLVideoElement>(null);
   const scannerRef = useRef<BarcodeScannerControls | null>(null);
   const scanSessionRef = useRef(0);
   const scanStartingRef = useRef(false);
   const lastScanRef = useRef<{ value: string; at: number } | null>(null);
+  const badScanRef = useRef<Map<string, number>>(new Map());
+  const armedRef = useRef(false);
+  const pendingRef = useRef<{ value: string; count: number } | null>(null);
   const productsRef = useRef<Product[]>([]);
-  const addByBarcodeRef = useRef<(code: string) => void>(() => {});
+  const addByBarcodeRef = useRef<(code: string, options?: { focus?: boolean; fromCamera?: boolean }) => boolean>(() => false);
+
+  const refreshProducts = useCallback(async () => {
+    try {
+      const response = await apiGet<Product[]>(
+        `/products?limit=100&sort=updated_at&order=desc&_ts=${Date.now()}`,
+      );
+      const next = (Array.isArray(response.data) ? response.data : []).filter(
+        (item) => item.is_active !== false,
+      );
+      setProducts(next);
+      productsRef.current = next;
+    } catch {
+      // Biarkan daftar terakhir tetap tampil jika pembaruan gagal.
+    }
+  }, []);
+
+  // Stok/produk berubah dari halaman lain langsung muncul di kasir tanpa refresh (WebSocket + fallback).
+  useEffect(() => {
+    return subscribeRealtime((message) => {
+      if (
+        isDataChange(message, [
+          "products",
+          "sales",
+          "stock_movements",
+          "recipes",
+        ])
+      ) {
+        void refreshProducts();
+      }
+    });
+  }, [refreshProducts]);
+
+  // Setelah transaksi selesai, halaman success minta POS refresh.
+  useEffect(() => {
+    try {
+      const flag = sessionStorage.getItem("omzetly:pos-refresh");
+      if (flag) {
+        sessionStorage.removeItem("omzetly:pos-refresh");
+        void refreshProducts();
+      }
+    } catch {}
+  }, [refreshProducts]);
+
+  // Refresh saat kembali ke tab/halaman (mis. setelah selesai transaksi)
+  useEffect(() => {
+    const onVisible = () => {
+      if (document.visibilityState === "visible") {
+        void refreshProducts();
+      }
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("focus", onVisible);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("focus", onVisible);
+    };
+  }, [refreshProducts]);
+
+  // Auto-save keranjang & metode bayar ke sessionStorage (tanpa tombol manual).
+  useEffect(() => {
+    if (loading) return;
+    if (!restoreDoneRef.current) return;
+    const timer = window.setTimeout(() => {
+      const activeBranch = branches.find((b) => b.id === branchId);
+      if (!activeBranch) return;
+      if (cart.length === 0) {
+        try {
+          window.sessionStorage.removeItem(PENDING_ORDER_STORAGE_KEY);
+        } catch {}
+        return;
+      }
+      const currentTotal = cart.reduce((sum, item) => sum + item.price * item.qty, 0);
+      const cashNum = parseFloat(cashReceived) || 0;
+      const payload: PendingOrder = {
+        branchId: activeBranch.id,
+        branchName: activeBranch.name,
+        branchAddress: activeBranch.address || undefined,
+        branchPhone: activeBranch.phone || undefined,
+        tenantName,
+        cashierName,
+        customerName,
+        orderType,
+        receiptNumber: newReceiptNumber(),
+        items: cart.map((item) => ({
+          productId: item.productId,
+          name: item.name,
+          price: item.price,
+          qty: item.qty,
+        })),
+        subtotal: currentTotal,
+        total: currentTotal,
+        paymentMethod,
+        cashReceived:
+          paymentMethod === "cash" ? cashNum : paymentMethod === "e_wallet" ? currentTotal : 0,
+        change: paymentMethod === "cash" ? Math.max(0, cashNum - currentTotal) : 0,
+        createdAt: new Date().toISOString(),
+      };
+      try {
+        window.sessionStorage.setItem(PENDING_ORDER_STORAGE_KEY, JSON.stringify(payload));
+      } catch {}
+    }, 250);
+    return () => window.clearTimeout(timer);
+  }, [cart, paymentMethod, cashReceived, customerName, orderType, branchId, branches, tenantName, cashierName, loading]);
 
   useEffect(() => {
     return () => {
@@ -169,7 +282,7 @@ export default function PosPage() {
         setCashierName(sRes.value.user.displayName ?? "");
       }
 
-      // Pulihkan pesanan yang belum dibayar saat kasir kembali ke POS.
+          // Pulihkan pesanan yang belum dibayar saat kasir kembali ke POS (satu kali saat load).
       if (!restoreHandled.current) {
         restoreHandled.current = true;
         try {
@@ -199,6 +312,7 @@ export default function PosPage() {
         } catch {
           // Abaikan pesanan tersimpan yang rusak.
         }
+        restoreDoneRef.current = true;
       }
 
       // Aksi cepat dari halaman produk: tambahkan produk yang dipilih ke keranjang.
@@ -256,46 +370,54 @@ export default function PosPage() {
   function findScannedProduct(codeRaw: string): Product | undefined {
     const normalized = codeRaw.trim().toLowerCase();
     if (!normalized) return undefined;
-    const list =
-      productsRef.current.length > 0 ? productsRef.current : products;
+    const list = productsRef.current.length > 0 ? productsRef.current : products;
+    // Exact match only. Prefix-matching ID caused random/wrong matches from noisy camera reads.
     const exact = list.find((p) => {
       const sku = (p.sku ?? "").trim().toLowerCase();
       const barcode = (p.barcode ?? "").trim().toLowerCase();
-      return barcode === normalized || sku === normalized;
+      return (barcode && barcode === normalized) || (sku && sku === normalized);
     });
     if (exact) return exact;
-    return list.find((p) => {
-      const id = p.id.toLowerCase();
-      return id === normalized || id.startsWith(normalized);
-    });
+    return list.find((p) => p.id.toLowerCase() === normalized);
   }
 
-  function addByBarcode(codeRaw: string, options: { focus?: boolean } = {}) {
+  function addByBarcode(codeRaw: string, options: { focus?: boolean; fromCamera?: boolean } = {}): boolean {
     const code = codeRaw.trim();
-    if (!code) return;
+    if (!code) return false;
     const now = Date.now();
     if (
       lastScanRef.current &&
       lastScanRef.current.value === code &&
       now - lastScanRef.current.at < 1500
     ) {
-      return;
+      return true; // already handled recently
     }
-    lastScanRef.current = { value: code, at: now };
+
     const shouldFocus = options.focus !== false;
     const product = findScannedProduct(code);
     if (!product) {
+      // Jangan cooldown kalau tidak ketemu: seringnya ini hasil baca salah/acak.
+      // Biarkan scan lanjut sampai ketemu kode yang benar.
       setScanResult(null);
-      setScanError(`Produk dengan barcode "${code}" tidak ditemukan.`);
+      setScanError(`Barcode terbaca: "${code}" tapi tidak cocok produk mana pun. Pastikan barcode ini terdaftar di SKU/barcode produk, lalu dekatkan & tahan sampai fokus.`);
+      setScanFeedback("Kode terbaca tapi tidak terdaftar. Coba dekatkan & tahan.");
       if (shouldFocus) focusBarcodeInput();
-      return;
+      return false;
     }
+
+    lastScanRef.current = { value: code, at: now };
     addToCart(product);
     setScanResult(product);
     setNotice(`Ditambahkan: ${product.name}`);
     setScanError(null);
     setBarcodeInput("");
+    setScanFeedback(`Berhasil: ${product.name}`);
     if (shouldFocus) focusBarcodeInput();
+    playScanSuccessSound();
+    try {
+      if (navigator.vibrate) navigator.vibrate([40, 30, 60]);
+    } catch {}
+    return true;
   }
 
   useEffect(() => {
@@ -336,7 +458,7 @@ export default function PosPage() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [barcodeEnabled]);
 
-  async function startScan() {
+  async function startCamera() {
     setScanError(null);
     if (scannerRef.current || scanStartingRef.current) return;
     const video = videoRef.current;
@@ -346,18 +468,52 @@ export default function PosPage() {
     }
     scanStartingRef.current = true;
     const session = ++scanSessionRef.current;
-    setScanning(true);
+    pendingRef.current = null;
+    setScanFeedback("Kamera aktif. Arahkan barcode lalu klik Scan.");
     try {
       const scanner = await startBarcodeScanner(
         video,
         (detection) => {
-          addByBarcode(detection.value, { focus: false });
+          if (!armedRef.current) return;
+          const value = detection.value.trim();
+          if (!value || value.length < 4) return;
+          // skip codes that were already tried and not found recently (noise)
+          const badAt = badScanRef.current.get(value);
+          if (badAt && Date.now() - badAt < 5000) return;
+
+          // Fast path: if code matches a known product, accept immediately (accurate & fast).
+          const direct = findScannedProduct(value);
+          if (direct) {
+            pendingRef.current = null;
+            const matched = addByBarcode(value, { focus: false, fromCamera: true });
+            if (matched) {
+              armedRef.current = false;
+              setScanning(false);
+              setScanFeedback(`Berhasil: ${direct.name}`);
+            }
+            return;
+          }
+
+          // Not a known product: require 2 consistent reads to avoid random-noise spam,
+          // then show a gentle message and keep scanning.
+          const prev = pendingRef.current;
+          if (!prev || prev.value !== value) {
+            pendingRef.current = { value, count: 1 };
+            setScanFeedback(`Membaca barcode...`);
+            return;
+          }
+          prev.count += 1;
+          if (prev.count >= 2) {
+            pendingRef.current = null;
+            badScanRef.current.set(value, Date.now());
+            setScanFeedback(`Kode "${value.slice(0, 24)}" tidak terdaftar. Terus scan...`);
+          }
         },
         {
           onError: (cause) => {
             if (scanSessionRef.current !== session) return;
             setScanError(barcodeScannerErrorMessage(cause));
-            stopScan();
+            stopCamera();
           },
         },
       );
@@ -366,20 +522,46 @@ export default function PosPage() {
         return;
       }
       scannerRef.current = scanner;
+      setCameraOn(true);
     } catch (cause) {
       if (scanSessionRef.current !== session) return;
       setScanError(barcodeScannerErrorMessage(cause));
+      setCameraOn(false);
       setScanning(false);
+      armedRef.current = false;
     } finally {
       scanStartingRef.current = false;
     }
   }
 
-  function stopScan() {
+  function stopCamera() {
     scanSessionRef.current += 1;
     scannerRef.current?.stop();
     scannerRef.current = null;
+    pendingRef.current = null;
+    armedRef.current = false;
     setScanning(false);
+    setCameraOn(false);
+    setScanFeedback("Buka kamera dulu, lalu klik Scan.");
+  }
+
+  function armScan() {
+    if (!cameraOn) return;
+    unlockScanAudio();
+    setScanError(null);
+    pendingRef.current = null;
+    lastScanRef.current = null;
+    badScanRef.current.clear();
+    armedRef.current = true;
+    setScanning(true);
+    setScanFeedback("Mencari barcode... dekatkan & tahan sampai jelas.");
+  }
+
+  function cancelScan() {
+    armedRef.current = false;
+    pendingRef.current = null;
+    setScanning(false);
+    setScanFeedback("Scan dibatalkan. Klik Scan untuk mencoba lagi.");
   }
 
   const filtered = useMemo(() => {
@@ -617,7 +799,7 @@ export default function PosPage() {
       <div className="grid gap-4 xl:grid-cols-[1.4fr_0.9fr]">
         <Card className="min-w-0">
           <CardHeader className="space-y-3">
-            <div className="flex items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center justify-between gap-3">
               <CardTitle>Produk</CardTitle>
               <span className="text-xs text-slate-500">
                 {filtered.length} produk
@@ -625,30 +807,30 @@ export default function PosPage() {
             </div>
             {barcodeEnabled ? (
               <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50/70 p-3">
-                <div className="flex items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <p className="flex items-center gap-2 text-xs font-semibold text-slate-700">
                     <ScanBarcode className="h-4 w-4 text-slate-500" />
                     Scan / cari barcode
                   </p>
-                  {!scanning ? (
+                  {!cameraOn ? (
                     <button
                       type="button"
-                      onClick={() => void startScan()}
+                      onClick={() => void startCamera()}
                       className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
                     >
-                      <Camera className="h-3.5 w-3.5" /> Kamera
+                      <Camera className="h-3.5 w-3.5" /> Buka kamera
                     </button>
                   ) : (
                     <button
                       type="button"
-                      onClick={stopScan}
+                      onClick={stopCamera}
                       className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
                     >
-                      <StopCircle className="h-3.5 w-3.5" /> Stop
+                      <StopCircle className="h-3.5 w-3.5" /> Matikan
                     </button>
                   )}
                 </div>
-                <div className="flex gap-2">
+                <div className="flex flex-col gap-2 sm:flex-row">
                   <Input
                     id="cashier-barcode-input"
                     autoComplete="off"
@@ -699,7 +881,7 @@ export default function PosPage() {
                         className="h-10 w-10 shrink-0 rounded-md border border-emerald-200 bg-white object-cover"
                       />
                     ) : null}
-                    <span className="min-w-0 flex-1 truncate">
+                    <span className="min-w-0 flex-1 truncate break-anywhere">
                       ✓ {scanResult.name} langsung ditambahkan ke keranjang
                     </span>
                     <span className="shrink-0 font-semibold">
@@ -760,21 +942,55 @@ export default function PosPage() {
                     barcode/ID persis.
                   </p>
                 ) : null}
-                <div
-                  className={
-                    scanning
-                      ? "overflow-hidden rounded-lg border border-slate-200 bg-slate-950"
-                      : "hidden"
-                  }
-                >
-                  <video
-                    ref={videoRef}
-                    className="aspect-video w-full object-cover"
-                    muted
-                    playsInline
-                  />
-                  <p className="px-2 py-1 text-center text-[10px] text-slate-300">
-                    Arahkan kamera ke barcode produk
+                <div className={cameraOn ? "space-y-2" : "hidden"}>
+                  <div className="mx-auto w-full max-w-[340px] overflow-hidden rounded-xl border border-slate-200 bg-slate-950">
+                    <div className="relative">
+                      <video
+                        ref={videoRef}
+                        className="aspect-[4/3] w-full object-cover"
+                        muted
+                        playsInline
+                      />
+                      <div className="pointer-events-none absolute inset-0">
+                        {/* full-frame guide */}
+                        <div className="absolute inset-3 rounded-lg border border-emerald-400/50">
+                          <div className="absolute -left-px -top-px h-5 w-5 border-l-2 border-t-2 border-emerald-300" />
+                          <div className="absolute -right-px -top-px h-5 w-5 border-r-2 border-t-2 border-emerald-300" />
+                          <div className="absolute -bottom-px -left-px h-5 w-5 border-b-2 border-l-2 border-emerald-300" />
+                          <div className="absolute -bottom-px -right-px h-5 w-5 border-b-2 border-r-2 border-emerald-300" />
+                        </div>
+                        {/* scanning line: full camera height */}
+                        {scanning ? (
+                          <div className="scan-laser absolute left-3 right-3 h-0.5 rounded-full bg-emerald-300/95 shadow-[0_0_12px_rgba(110,231,183,0.95)]" />
+                        ) : (
+                          <div className="absolute left-3 right-3 top-1/2 h-px -translate-y-1/2 bg-emerald-300/30" />
+                        )}
+                        <div className="absolute inset-x-0 top-2 flex justify-center">
+                          <span className={`rounded-full px-2.5 py-1 text-[10px] font-medium backdrop-blur ${scanning ? "bg-emerald-600/80 text-white" : "bg-slate-950/60 text-white/90"}`}>
+                            {scanning ? "Scanning..." : "Siap scan"}
+                          </span>
+                        </div>
+                      </div>
+
+                      {/* shutter-style scan button (center bottom) */}
+                      <div className="absolute inset-x-0 bottom-3 flex items-center justify-center gap-4">
+                        <button
+                          type="button"
+                          onClick={scanning ? cancelScan : armScan}
+                          className={`pointer-events-auto inline-flex h-14 w-14 items-center justify-center rounded-full border-4 shadow-lg transition active:scale-95 ${scanning ? "border-amber-300 bg-amber-400 text-amber-950" : "border-white/90 bg-white/20 text-white backdrop-blur hover:bg-white/30"}`}
+                          aria-label={scanning ? "Batal scan" : "Mulai scan"}
+                          title={scanning ? "Batal scan" : "Scan"}
+                        >
+                          {scanning ? <StopCircle className="h-6 w-6" /> : <span className="h-9 w-9 rounded-full bg-white" />}
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                  <p className={`text-center text-[10px] ${scanning ? "font-medium text-emerald-700" : "text-slate-500"}`}>
+                    {scanFeedback}
+                  </p>
+                  <p className="text-center text-[10px] text-slate-400">
+                    Tips: dekatkan barcode sampai jelas, cukup terang, lalu tekan tombol bulat untuk scan.
                   </p>
                 </div>
               </div>
@@ -848,7 +1064,7 @@ export default function PosPage() {
 
         <Card className="h-fit xl:sticky xl:top-20">
           <CardHeader>
-            <div className="flex items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center justify-between gap-3">
               <CardTitle>Keranjang</CardTitle>
               <span className="text-xs text-slate-500">
                 {formatNumber(itemCount)} item
@@ -865,7 +1081,7 @@ export default function PosPage() {
                 {cart.map((item) => (
                   <div
                     key={item.productId}
-                    className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 px-3 py-2"
+                    className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 px-3 py-2"
                   >
                     <p className="min-w-0 flex-1 truncate font-medium text-slate-900">
                       {item.name}

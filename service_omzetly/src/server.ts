@@ -3,6 +3,7 @@ import { app } from './app';
 import { env } from './config/env';
 import { logger } from './common/logger';
 import { checkDatabase, closeDatabase } from './database/pool';
+import { attachRealtime } from './realtime/hub';
 
 const MAX_PORT_ATTEMPTS = 20;
 
@@ -57,6 +58,7 @@ async function start(): Promise<void> {
   }
 
   const server = createServer(app);
+  attachRealtime(server);
   const port = await listenOnAvailablePort(server, env.PORT);
 
   logger.info(

@@ -360,7 +360,7 @@ function StructuredItems({
         <div className="mt-4 space-y-3">
           {items.map((item, index) => (
             <div key={index} className="rounded-xl border border-slate-200 bg-white p-3">
-              <div className="mb-3 flex items-center justify-between gap-2">
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                 <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">
                   Item {index + 1}
                 </span>

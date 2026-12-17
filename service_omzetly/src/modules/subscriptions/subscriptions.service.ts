@@ -511,9 +511,13 @@ export async function startCheckout(input: {
   }
 
   const returnPath = safeCashierReturnPath(input.returnTo || "/subscription");
-  const querySeparator = returnPath.includes("?") ? "&" : "?";
-  const finishUrl = midtransFinishUrl(`${returnPath}${querySeparator}paid=1`);
-  const pendingUrl = midtransFinishUrl(`${returnPath}${querySeparator}paid=0`);
+  const [returnPathname, returnQuery = ""] = returnPath.split("?");
+  const finishParams = new URLSearchParams(returnQuery);
+  finishParams.set("paid", "1");
+  const pendingParams = new URLSearchParams(returnQuery);
+  pendingParams.set("paid", "0");
+  const finishUrl = midtransFinishUrl(`${returnPathname}?${finishParams.toString()}`);
+  const pendingUrl = midtransFinishUrl(`${returnPathname}?${pendingParams.toString()}`);
 
   const payload: SnapTransactionPayload = {
     transaction_details: {

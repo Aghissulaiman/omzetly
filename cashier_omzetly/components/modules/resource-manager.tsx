@@ -988,9 +988,9 @@ export function ResourceManager({
                 void load(1, draftSearch, draftFrom, draftTo);
                 setSearch(draftSearch);
               }}
-              className="flex w-full max-w-3xl flex-wrap items-end gap-2"
+              className="flex w-full max-w-3xl flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-end"
             >
-              <div className="min-w-[220px] flex-1">
+              <div className="min-w-0 flex-1">
                 <Input
                   value={draftSearch}
                   onChange={(event) => setDraftSearch(event.target.value)}
@@ -999,11 +999,11 @@ export function ResourceManager({
               </div>
               {hasDateFilter ? (
                 <>
-                  <div className="min-w-[150px]">
+                  <div className="min-w-0 sm:min-w-[150px]">
                     <label className="mb-1 block text-[11px] font-medium text-slate-500">Dari tanggal</label>
                     <Input type="date" value={draftFrom} onChange={(event) => setDraftFrom(event.target.value)} />
                   </div>
-                  <div className="min-w-[150px]">
+                  <div className="min-w-0 sm:min-w-[150px]">
                     <label className="mb-1 block text-[11px] font-medium text-slate-500">Sampai tanggal</label>
                     <Input type="date" value={draftTo} onChange={(event) => setDraftTo(event.target.value)} />
                   </div>
@@ -1013,7 +1013,7 @@ export function ResourceManager({
                 {hasDateFilter ? <><CalendarRange className="h-4 w-4" /> Terapkan</> : "Cari"}
               </Button>
             </form>
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
               {(search || dateFrom || dateTo) ? (
                 <Button
                   type="button"
@@ -1161,8 +1161,8 @@ export function ResourceManager({
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/50 p-0 sm:items-center sm:p-6">
           <div className="max-h-[92vh] w-full max-w-3xl overflow-y-auto rounded-t-2xl bg-white shadow-xl sm:rounded-2xl">
             <form onSubmit={handleSubmit}>
-              <div className="flex items-center justify-between border-b border-slate-100 px-6 py-4">
-                <div>
+              <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 px-4 py-4 sm:px-6">
+                <div className="min-w-0">
                   <h2 className="text-lg font-semibold text-slate-950">
                     {editing.mode === "create" ? "Tambah" : "Ubah"} {config.label}
                   </h2>
@@ -1175,7 +1175,7 @@ export function ResourceManager({
                 <button
                   type="button"
                   onClick={() => setEditing(null)}
-                  className="rounded-lg px-3 py-1.5 text-sm text-slate-500 hover:bg-slate-100"
+                  className="shrink-0 rounded-lg px-3 py-1.5 text-sm text-slate-500 hover:bg-slate-100"
                 >
                   Tutup
                 </button>

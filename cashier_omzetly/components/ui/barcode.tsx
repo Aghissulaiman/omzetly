@@ -46,10 +46,12 @@ export function BarcodeSvg({
   value,
   height = 56,
   className,
+  id,
 }: {
   value: string;
   height?: number;
   className?: string;
+  id?: string;
 }) {
   const normalized = barcodeSafeValue(value);
   const { width, rects } = useMemo(() => {
@@ -69,6 +71,7 @@ export function BarcodeSvg({
 
   return (
     <svg
+      id={id}
       viewBox={`0 0 ${width} ${height + 18}`}
       width="100%"
       height={height + 18}

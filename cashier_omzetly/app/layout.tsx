@@ -20,6 +20,11 @@ export const metadata: Metadata = {
     template: "%s | Omzetly Kasir",
   },
   description: "Aplikasi kasir Omzetly untuk transaksi, penjualan, stok, dan bahan.",
+  icons: {
+    icon: "/omzetly_logo.png",
+    shortcut: "/omzetly_logo.png",
+    apple: "/omzetly_logo.png",
+  },
 };
 
 const themeInitScript = `

@@ -98,7 +98,9 @@ export async function listForecastRuns(pagination: Pagination, filters: Record<s
 
 interface MonthlyForecastInput {
   branchId?: string;
-  days: number;
+  days?: number;
+  from?: string;
+  to?: string;
 }
 
 const DAY_MS = 86_400_000;
@@ -110,7 +112,6 @@ function round4(value: number): number {
 export async function monthlyForecast(input: MonthlyForecastInput) {
   const db = requestContext.db();
   const tenantId = requestContext.tenantId();
-  const days = input.days;
 
   const tenant = await db.query<{
     timezone: string | null;
@@ -132,10 +133,22 @@ export async function monthlyForecast(input: MonthlyForecastInput) {
   const features = asStringFeatures(tenant.rows[0]?.features);
   const planTier = features.length > 0 ? derivePlanTier(features, storedTier) : storedTier;
 
-  const until = new Date();
-  const since = new Date(until.getTime() - days * DAY_MS);
-  const fromDate = since.toISOString().slice(0, 10);
-  const toDate = until.toISOString().slice(0, 10);
+  // Custom date range (from/to) when provided; otherwise fall back to days.
+  let fromDate: string;
+  let toDate: string;
+  if (input.from && input.to) {
+    fromDate = input.from;
+    toDate = input.to;
+  } else {
+    const until = new Date();
+    const since = new Date(until.getTime() - (input.days ?? 30) * DAY_MS);
+    fromDate = since.toISOString().slice(0, 10);
+    toDate = until.toISOString().slice(0, 10);
+  }
+  const days = Math.max(
+    1,
+    Math.round((new Date(`${toDate}T00:00:00Z`).getTime() - new Date(`${fromDate}T00:00:00Z`).getTime()) / DAY_MS) + 1,
+  );
 
   const products = await db.query<{
     id: string;

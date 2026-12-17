@@ -69,16 +69,16 @@ export function LandingFooter() {
           initial={shouldReduceMotion ? false : "hidden"}
           whileInView="visible"
           viewport={revealViewport}
-          className="mx-auto max-w-6xl px-4 py-16 sm:px-8"
+          className="mx-auto max-w-6xl px-4 py-10 sm:px-8 sm:py-14"
         >
           <motion.div
             variants={shouldReduceMotion ? undefined : revealGroup}
-            className="grid gap-12 lg:grid-cols-[1.6fr_repeat(3,1fr)] lg:gap-10"
+            className="grid grid-cols-2 gap-x-6 gap-y-8 sm:grid-cols-3 lg:grid-cols-[1.6fr_repeat(3,1fr)] lg:gap-10"
           >
             {/* Brand + kontak */}
             <motion.div
               variants={shouldReduceMotion ? undefined : revealItem}
-              className="max-w-sm"
+              className="col-span-2 max-w-sm sm:col-span-3 lg:col-span-1"
             >
               <Link href="/" className="group inline-flex items-center gap-2.5">
                 <img
@@ -91,26 +91,25 @@ export function LandingFooter() {
                 </span>
               </Link>
 
-              <p className="mt-4 text-sm leading-relaxed text-slate-600">
-                Membantu usaha F&amp;B dan ritel mencatat penjualan, mengontrol
-                stok, dan membaca margin dari satu dashboard yang rapi.
+              <p className="mt-3 max-w-xs text-sm leading-relaxed text-slate-600">
+                Catat penjualan, kontrol stok, dan pantau margin usaha dari satu dashboard.
               </p>
 
-              <div className="mt-6 space-y-2.5">
+              <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2">
                 <a
                   href="mailto:halo@omzetly.com"
-                  className="flex items-center gap-2.5 text-sm text-slate-600 transition-colors hover:text-brand-700"
+                  className="inline-flex items-center gap-2 text-sm text-slate-600 transition-colors hover:text-brand-700"
                 >
                   <MailIcon className="h-4 w-4 text-slate-400" />
                   halo@omzetly.com
                 </a>
-                <p className="flex items-center gap-2.5 text-sm text-slate-600">
+                <p className="inline-flex items-center gap-2 text-sm text-slate-600">
                   <MapPinIcon className="h-4 w-4 text-slate-400" />
                   Jakarta, Indonesia
                 </p>
               </div>
 
-              <div className="mt-6 flex items-center gap-2">
+              <div className="mt-4 flex items-center gap-2">
                 {socials.map(({ label, href, icon: Icon }) => (
                   <a
                     key={label}
@@ -127,17 +126,21 @@ export function LandingFooter() {
             </motion.div>
 
             {/* Link kolom */}
-            {columns.map((column) => (
+            {columns.map((column, colIndex) => (
               <motion.div
                 key={column.title}
                 variants={shouldReduceMotion ? undefined : revealItem}
+                className={colIndex === 1 ? "hidden sm:block" : ""}
               >
                 <h3 className="text-sm font-semibold text-slate-900">
                   {column.title}
                 </h3>
-                <ul className="mt-4 space-y-3">
-                  {column.links.map((link) => (
-                    <li key={link.label}>
+                <ul className="mt-3 space-y-2.5 sm:mt-4 sm:space-y-3">
+                  {column.links.map((link, linkIndex) => (
+                    <li
+                      key={link.label}
+                      className={linkIndex > 2 ? "hidden sm:list-item" : ""}
+                    >
                       <Link
                         href={link.href}
                         className="text-sm text-slate-600 transition-colors hover:text-brand-700"
@@ -153,20 +156,20 @@ export function LandingFooter() {
 
           <motion.div
             variants={shouldReduceMotion ? undefined : revealItem}
-            className="mt-14 flex flex-col gap-4 border-t border-slate-200 pt-6 text-xs text-slate-500 sm:flex-row sm:items-center sm:justify-between"
+            className="mt-8 flex flex-col gap-3 border-t border-slate-200 pt-5 text-xs text-slate-500 sm:mt-10 sm:flex-row sm:items-center sm:justify-between sm:pt-6"
           >
             <p>© Omzetly. Seluruh hak cipta dilindungi.</p>
-            <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
               <span className="inline-flex items-center gap-1.5">
                 <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                Semua sistem normal
+                Sistem normal
               </span>
-              <span>Dibuat di Indonesia</span>
+              <span className="hidden sm:inline">Dibuat di Indonesia</span>
               <a
                 href="#top"
                 className="font-medium text-slate-600 transition-colors hover:text-brand-700"
               >
-                Kembali ke atas ↑
+                Ke atas ↑
               </a>
             </div>
           </motion.div>

@@ -358,7 +358,7 @@ export function RegisterForm() {
         </button>
       </form>
 
-      <p className="text-center text-[11px] text-slate-500">
+      <p className="pb-2 text-center text-[11px] text-slate-500">
         Sudah punya akun?{" "}
         <Link href="/login" className="font-semibold text-blue-600 hover:text-blue-700">
           Masuk

@@ -520,7 +520,7 @@ export function MobileSidebar({
         aria-label="Menu navigasi"
         aria-hidden={!open}
       >
-        <div className="flex items-center justify-between gap-3 pr-3">
+        <div className="flex flex-wrap items-center justify-between gap-3 pr-3">
           <SidebarBrand />
           <button
             type="button"

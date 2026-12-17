@@ -1,3 +1,4 @@
+import { broadcastTenant } from '../realtime/hub';
 import { requestContext } from '../database/context';
 import { table } from '../database/pool';
 
@@ -32,4 +33,10 @@ export async function writeAudit(input: AuditInput): Promise<void> {
       JSON.stringify(input.metadata ?? {}),
     ],
   );
+
+  // Beri tahu klien yang sedang terbuka agar bisa memuat ulang data tanpa refresh.
+  const timer = setTimeout(() => {
+    broadcastTenant(tenantId, input.entityTable, input.action);
+  }, 150);
+  timer.unref();
 }

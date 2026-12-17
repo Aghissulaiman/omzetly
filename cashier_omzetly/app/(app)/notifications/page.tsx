@@ -89,7 +89,7 @@ export default function NotificationsPage() {
       {error ? <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">{error}</div> : null}
 
       <Card>
-        <CardHeader className="flex flex-row items-center justify-between gap-3">
+        <CardHeader className="flex flex-wrap flex-row items-center justify-between gap-3">
           <CardTitle>Daftar notifikasi</CardTitle>
           <Badge tone={unread > 0 ? "warning" : "neutral"}>{unread} belum dibaca</Badge>
         </CardHeader>
@@ -107,7 +107,7 @@ export default function NotificationsPage() {
                   onClick={() => { if (!n.read_at) void markRead(n.id); }}
                   className={`block rounded-xl border p-4 transition hover:bg-slate-50 ${n.read_at ? "border-slate-200 bg-white" : "border-brand-200 bg-brand-50/40"}`}
                 >
-                  <div className="flex items-start justify-between gap-3">
+                  <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
                         <p className={`text-sm ${n.read_at ? "font-medium text-slate-800" : "font-semibold text-slate-900"}`}>{n.title}</p>

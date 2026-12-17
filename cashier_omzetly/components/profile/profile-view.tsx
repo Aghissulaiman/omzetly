@@ -239,7 +239,7 @@ export function ProfileView() {
 
         <Card className="overflow-hidden">
           <CardHeader className="border-b border-slate-100 bg-slate-50/70">
-            <div className="flex items-start justify-between gap-3">
+            <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="min-w-0">
                 <CardTitle className="flex items-center gap-2">
                   <Building2 className="h-4 w-4 text-slate-500" aria-hidden="true" />

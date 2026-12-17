@@ -47,13 +47,13 @@ export function ConfirmDialog({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-slate-900/50 p-4"
       onClick={(event) => {
         if (event.target === event.currentTarget && !loading) onCancel();
       }}
     >
       <div
-        className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl"
+        className="my-auto w-full max-w-md rounded-2xl bg-white p-5 shadow-xl sm:p-6"
         role="alertdialog"
         aria-modal="true"
         aria-label={title}
@@ -69,7 +69,7 @@ export function ConfirmDialog({
             <p className="mt-1 text-sm text-slate-600">{description}</p>
           </div>
         </div>
-        <div className="mt-6 flex justify-end gap-2">
+        <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
           <Button
             type="button"
             variant="secondary"

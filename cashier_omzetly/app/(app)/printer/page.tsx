@@ -295,7 +295,7 @@ export default function PrinterPage() {
 
         <Card>
           <CardHeader>
-            <div className="flex items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center justify-between gap-3">
               <CardTitle>Daftar printer</CardTitle>
               <Badge tone="neutral">{printers.length} perangkat</Badge>
             </div>

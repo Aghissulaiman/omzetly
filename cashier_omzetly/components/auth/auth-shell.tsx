@@ -89,7 +89,7 @@ export function AuthShell({
 
   return (
     <main className="min-h-dvh bg-[#f7f9fc] p-0 text-slate-900 md:h-dvh md:overflow-hidden md:p-2">
-      <div className="mx-auto grid min-h-dvh w-full max-w-[1600px] overflow-hidden bg-white shadow-sm md:h-[calc(100dvh-16px)] md:min-h-0 md:grid-cols-2 md:rounded-2xl [@media(min-width:48rem)_and_(max-height:520px)]:grid-cols-1">
+      <div className="mx-auto grid min-h-dvh w-full max-w-[1600px] bg-white shadow-sm md:h-[calc(100dvh-16px)] md:min-h-0 md:grid-cols-2 md:overflow-hidden md:rounded-2xl [@media(min-width:48rem)_and_(max-height:520px)]:grid-cols-1">
         {/* LEFT PANEL */}
         <section className="relative hidden min-h-0 flex-col overflow-hidden bg-[#e7f1ff] p-6 md:flex lg:p-8 [@media(max-height:520px)]:hidden">
           {/* Decorative shapes */}
@@ -316,7 +316,7 @@ export function AuthShell({
           </div>
         </section>
         {/* RIGHT PANEL */}
-        <section className="flex min-w-0 flex-col overflow-y-auto overscroll-contain bg-white px-5 py-8 [scrollbar-gutter:stable] sm:px-10 sm:py-10 md:h-full md:min-h-0 lg:px-14 lg:py-12 xl:px-16">
+        <section className="flex min-w-0 flex-col bg-white px-5 py-7 pb-10 sm:px-10 sm:py-10 md:h-full md:min-h-0 md:overflow-y-auto md:overscroll-contain md:pb-12 md:[scrollbar-gutter:stable] lg:px-14 lg:py-12 xl:px-16">
           <div className="mx-auto flex w-full max-w-[460px] flex-1 flex-col">
             {/* Mobile logo */}
             <div className="mb-10 flex items-center gap-2 md:hidden">
@@ -329,11 +329,11 @@ export function AuthShell({
             </div>
 
             {/* Auth heading */}
-            <div className="mb-7 mt-1">
-              <h2 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-[28px]">
+            <div className="mb-6 mt-1 sm:mb-7">
+              <h2 className="text-[26px] font-bold tracking-tight text-slate-900 sm:text-[28px]">
                 {heading}
               </h2>
-              <p className="mt-2 text-xs leading-5 text-slate-500 sm:text-sm">
+              <p className="mt-2 text-[13px] leading-6 text-slate-500 sm:text-sm">
                 {subheading}
               </p>
             </div>
@@ -341,7 +341,7 @@ export function AuthShell({
             {/* Form area */}
             <div className="flex-1 pb-6">{children}</div>
 
-            <footer className="mt-6 flex items-center justify-between border-t border-slate-100 pt-5 text-[10px] text-slate-400">
+            <footer className="mt-6 flex flex-col gap-2 border-t border-slate-100 pt-5 text-[10px] text-slate-400 sm:flex-row sm:items-center sm:justify-between">
               <span>© {year} Omzetly. All rights reserved.</span>
               <Link href="/" className="transition hover:text-blue-600">
                 Get help

@@ -50,7 +50,7 @@ export function LandingFeatures() {
 
   return (
     <LandingMotionProvider>
-      <section id="fitur" className="scroll-mt-20 py-24">
+      <section id="fitur" className="scroll-mt-20 py-14 sm:py-20 lg:py-24">
       <motion.div
         variants={shouldReduceMotion ? undefined : revealGroup}
         initial={shouldReduceMotion ? false : "hidden"}
@@ -58,22 +58,22 @@ export function LandingFeatures() {
         viewport={revealViewport}
         className="mx-auto max-w-6xl px-4 sm:px-8"
       >
-        {/* Header — kiri, tenang, tanpa dekorasi */}
+        {/* Header */}
         <motion.div variants={shouldReduceMotion ? undefined : revealItem} className="max-w-2xl">
           <p className="text-sm font-medium text-brand-600">Fitur</p>
-          <h2 className="mt-2 text-3xl font-semibold tracking-tight text-slate-900 sm:text-4xl">
+          <h2 className="mt-2 text-2xl font-semibold tracking-tight text-slate-900 sm:text-4xl">
             Semua yang dibutuhkan untuk jalan usaha harian
           </h2>
-          <p className="mt-4 text-base leading-relaxed text-slate-600">
+          <p className="mt-3 text-sm leading-relaxed text-slate-600 sm:mt-4 sm:text-base">
             Dirancang untuk usaha F&B dan ritel yang ingin rapi tanpa harus
             membeli banyak tools.
           </p>
         </motion.div>
 
-        {/* Grid — pemisah pakai garis tipis, bukan kartu */}
+        {/* Grid — kompak di mobile (2 kolom), tetap lega di desktop */}
         <motion.div
           variants={shouldReduceMotion ? undefined : revealGroup}
-          className="mt-16 grid gap-px overflow-hidden rounded-2xl bg-slate-200 sm:grid-cols-2 lg:grid-cols-3"
+          className="mt-8 grid grid-cols-2 gap-px overflow-hidden rounded-2xl bg-slate-200 sm:mt-12 lg:mt-16 lg:grid-cols-3"
         >
           {features.map((feature) => {
             const Icon = feature.icon;
@@ -82,13 +82,13 @@ export function LandingFeatures() {
                 key={feature.title}
                 variants={shouldReduceMotion ? undefined : revealItem}
                 whileHover={shouldReduceMotion ? undefined : { y: -2 }}
-                className="group bg-white p-8 transition-colors duration-200 hover:bg-slate-50"
+                className="group bg-white p-4 transition-colors duration-200 hover:bg-slate-50 sm:p-6 lg:p-8"
               >
                 <Icon className="h-5 w-5 text-brand-600" strokeWidth={1.75} />
-                <h3 className="mt-5 text-base font-semibold text-slate-900">
+                <h3 className="mt-3 text-sm font-semibold leading-snug text-slate-900 sm:mt-5 sm:text-base">
                   {feature.title}
                 </h3>
-                <p className="mt-2 text-sm leading-relaxed text-slate-600">
+                <p className="mt-1.5 text-[12px] leading-relaxed text-slate-600 sm:mt-2 sm:text-sm">
                   {feature.description}
                 </p>
               </motion.div>

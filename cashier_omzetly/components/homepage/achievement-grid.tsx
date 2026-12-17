@@ -68,7 +68,7 @@ export function AchievementGrid({
                   item.badge === "empty" && "opacity-70",
                 )}
               >
-                <div className="flex items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <span
                     className={cn(
                       "flex h-9 w-9 items-center justify-center rounded-xl ring-1",

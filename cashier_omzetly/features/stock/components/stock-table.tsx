@@ -102,7 +102,7 @@ export function StockTable({ items }: { items: StockView[] }) {
               item.status === "safe" && "border-slate-200",
             )}
           >
-            <div className="flex items-start justify-between gap-2">
+            <div className="flex flex-wrap items-start justify-between gap-2">
               <div className="min-w-0">
                 <p className="font-semibold text-slate-900">{item.name}</p>
                 <p className="mt-0.5 text-xs text-slate-500">
@@ -117,7 +117,7 @@ export function StockTable({ items }: { items: StockView[] }) {
               <StockStatusBadge status={item.status} />
             </div>
 
-            <dl className="mt-3 grid grid-cols-3 gap-2 text-xs">
+            <dl className="mt-3 grid grid-cols-2 gap-2 text-xs sm:grid-cols-3">
               <div>
                 <dt className="text-slate-500">Stok</dt>
                 <dd className="mt-0.5">
@@ -154,7 +154,7 @@ export function StockTableSkeleton() {
       {Array.from({ length: 6 }).map((_, index) => (
         <div
           key={index}
-          className="flex items-center justify-between gap-4 rounded-xl border border-slate-100 px-3 py-3"
+          className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-slate-100 px-3 py-3"
         >
           <div className="w-full max-w-xs space-y-2">
             <Skeleton className="h-4 w-2/3" />

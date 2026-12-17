@@ -16,6 +16,8 @@ import {
   CardHeader,
   CardTitle,
   EmptyState,
+  Input,
+  Label,
   Select,
   Skeleton,
 } from "@/components/ui";
@@ -64,9 +66,23 @@ type ForecastResponse = {
   ingredientNeeds?: IngredientNeed[];
 };
 
+function todayISO(): string {
+  const now = new Date();
+  const offset = now.getTimezoneOffset() * 60_000;
+  return new Date(now.getTime() - offset).toISOString().slice(0, 10);
+}
+
+function daysAgoISO(days: number): string {
+  const now = new Date();
+  const offset = now.getTimezoneOffset() * 60_000;
+  return new Date(now.getTime() - offset - days * 86_400_000).toISOString().slice(0, 10);
+}
+
 export default function ForecastPage() {
   const [branchId, setBranchId] = useState("");
   const [branches, setBranches] = useState<Branch[]>([]);
+  const [dateFrom, setDateFrom] = useState(() => daysAgoISO(29));
+  const [dateTo, setDateTo] = useState(() => todayISO());
   const [data, setData] = useState<ForecastResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -75,7 +91,8 @@ export default function ForecastPage() {
     setLoading(true);
     setError(null);
 
-    const query = new URLSearchParams({ days: "30" });
+    // Kirim rentang tanggal yang dipilih; backend menghitung jumlah hari otomatis.
+    const query = new URLSearchParams({ from: dateFrom, to: dateTo });
     if (branchId) query.set("branchId", branchId);
 
     const [forecastResult, branchResult] = await Promise.allSettled([
@@ -96,7 +113,7 @@ export default function ForecastPage() {
     }
 
     setLoading(false);
-  }, [branchId]);
+  }, [branchId, dateFrom, dateTo]);
 
   useInitialLoad(load);
 
@@ -129,8 +146,8 @@ export default function ForecastPage() {
             Forecast Bulanan
           </h1>
           <p className="mt-2 max-w-2xl text-sm text-slate-600">
-            Rata-rata penjualan 30 hari terakhir, sisa stok saat ini, dan
-            rekomendasi restock bulanan dengan buffer 10%.
+            Rata-rata penjualan pada rentang tanggal yang dipilih, sisa stok
+            saat ini, dan rekomendasi restock bulanan dengan buffer 10%.
           </p>
         </div>
         <Button
@@ -144,40 +161,91 @@ export default function ForecastPage() {
       </div>
 
       <Card>
-        <CardContent className="flex flex-wrap items-end justify-between gap-4 pt-5">
-          <div className="min-w-[220px]">
-            <p className="text-xs font-medium uppercase tracking-wide text-slate-500">
-              Periode analisis
-            </p>
-            <p className="mt-1 text-sm font-semibold text-slate-900">
-              30 hari terakhir
-              {data ? ` · ${data.period.from} s/d ${data.period.to}` : ""}
-            </p>
-          </div>
-          {isAdvance ? (
-            <div className="w-full sm:w-64">
-              <label
-                htmlFor="forecast-branch"
-                className="mb-1 block text-xs font-medium text-slate-500"
-              >
-                Cabang
-              </label>
-              <Select
-                id="forecast-branch"
-                value={branchId}
-                onChange={(event) => setBranchId(event.target.value)}
-              >
-                <option value="">Semua cabang</option>
-                {branches.map((branch) => (
-                  <option key={branch.id} value={branch.id}>
-                    {branch.name}
-                  </option>
-                ))}
-              </Select>
+        <CardContent className="pt-5">
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <div className="min-w-[220px]">
+              <p className="text-xs font-medium uppercase tracking-wide text-slate-500">
+                Periode analisis
+              </p>
+              <p className="mt-1 text-sm font-semibold text-slate-900">
+                {dateFrom} s/d {dateTo}
+                {data ? ` · ${data.period.days} hari` : ""}
+              </p>
             </div>
-          ) : (
-            <Badge tone="neutral">Paket LITE · forecast dasar</Badge>
-          )}
+            {isAdvance ? (
+              <div className="w-full sm:w-64">
+                <label
+                  htmlFor="forecast-branch"
+                  className="mb-1 block text-xs font-medium text-slate-500"
+                >
+                  Cabang
+                </label>
+                <Select
+                  id="forecast-branch"
+                  value={branchId}
+                  onChange={(event) => setBranchId(event.target.value)}
+                >
+                  <option value="">Semua cabang</option>
+                  {branches.map((branch) => (
+                    <option key={branch.id} value={branch.id}>
+                      {branch.name}
+                    </option>
+                  ))}
+                </Select>
+              </div>
+            ) : (
+              <Badge tone="neutral">Paket LITE · forecast dasar</Badge>
+            )}
+          </div>
+
+          <div className="mt-4 grid gap-3 border-t border-slate-100 pt-4 sm:grid-cols-2 lg:grid-cols-4">
+            <div>
+              <Label htmlFor="forecast-from" className="mb-1 text-xs font-medium text-slate-500">
+                Dari tanggal
+              </Label>
+              <Input
+                id="forecast-from"
+                type="date"
+                value={dateFrom}
+                max={dateTo}
+                onChange={(event) => setDateFrom(event.target.value)}
+              />
+            </div>
+            <div>
+              <Label htmlFor="forecast-to" className="mb-1 text-xs font-medium text-slate-500">
+                Sampai tanggal
+              </Label>
+              <Input
+                id="forecast-to"
+                type="date"
+                value={dateTo}
+                min={dateFrom}
+                max={todayISO()}
+                onChange={(event) => setDateTo(event.target.value)}
+              />
+            </div>
+            <div className="flex items-end gap-2 sm:col-span-2 lg:col-span-2">
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => void load()}
+                disabled={loading || !dateFrom || !dateTo || dateFrom > dateTo}
+              >
+                <LineChart className="h-4 w-4" /> Terapkan rentang
+              </Button>
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => {
+                  setDateFrom(daysAgoISO(29));
+                  setDateTo(todayISO());
+                }}
+                disabled={loading}
+              >
+                <RefreshCw className="h-4 w-4" /> 30 hari terakhir
+              </Button>
+            </div>
+          </div>
         </CardContent>
       </Card>
 
@@ -325,7 +393,7 @@ export default function ForecastPage() {
                     key={branch.branchId}
                     className="rounded-xl border border-slate-200 p-3"
                   >
-                    <div className="flex items-center justify-between gap-3">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
                       <p className="font-medium text-slate-900">
                         {branch.branchName}
                       </p>
@@ -344,7 +412,7 @@ export default function ForecastPage() {
                         {branch.topProducts.map((product) => (
                           <li
                             key={product.productId}
-                            className="flex items-center justify-between gap-2"
+                            className="flex flex-wrap items-center justify-between gap-2"
                           >
                             <span className="truncate">{product.name}</span>
                             <span className="tabular-nums text-slate-500">

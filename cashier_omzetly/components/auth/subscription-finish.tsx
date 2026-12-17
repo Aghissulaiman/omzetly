@@ -158,13 +158,13 @@ export function SubscriptionFinish({ orderId, returnTo }: SubscriptionFinishProp
             </p>
           </div>
           <div className="rounded-xl border border-slate-100 bg-slate-50/80 px-4 py-3 text-left text-[11px] text-slate-600">
-            <div className="flex items-center justify-between gap-3 py-1">
+            <div className="flex flex-wrap items-center justify-between gap-3 py-1">
               <span className="text-slate-400">Paket</span>
               <span className="font-semibold text-slate-800">
                 {state.subscription.plan?.name ?? "-"}
               </span>
             </div>
-            <div className="flex items-center justify-between gap-3 py-1">
+            <div className="flex flex-wrap items-center justify-between gap-3 py-1">
               <span className="text-slate-400">Aktif sampai</span>
               <span className="font-semibold text-slate-800">
                 {state.subscription.currentPeriodEnd

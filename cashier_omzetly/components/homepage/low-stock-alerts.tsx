@@ -47,7 +47,7 @@ export function LowStockAlerts({ rows }: { rows: LowStockRow[] }) {
 
               return (
                 <li key={row.ingredient_id} className="space-y-2">
-                  <div className="flex items-center justify-between gap-3 text-sm">
+                  <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
                     <div className="min-w-0">
                       <p className="truncate font-medium text-slate-900">
                         {row.name}

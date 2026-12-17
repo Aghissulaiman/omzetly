@@ -161,7 +161,7 @@ function GoogleOtpVerifyInner() {
             {loading ? (<><LoaderCircle size={15} className="animate-spin" />Memverifikasi...</>) : (<>Verifikasi & Lanjutkan<ArrowRight size={14} /></>)}
           </button>
 
-          <div className="flex items-center justify-between gap-3 text-[11px]">
+          <div className="flex flex-wrap items-center justify-between gap-3 text-[11px]">
             <button
               type="button"
               onClick={() => void handleResend()}

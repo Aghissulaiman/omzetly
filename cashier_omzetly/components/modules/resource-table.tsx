@@ -1,6 +1,6 @@
 import { Badge, EmptyState, LayersIcon } from "@/components/ui";
 import { BarcodeSvg, barcodeSafeValue } from "@/components/ui/barcode";
-import { Eye, Pencil, Trash2 } from "lucide-react";
+import { ArrowDownToLine, Eye, Pencil, Trash2 } from "lucide-react";
 import { formatCurrency, formatDateTime } from "@/lib/format";
 import type { ResourceColumn } from "@/lib/modules/types";
 
@@ -130,14 +130,57 @@ function Cell({
         <span className="font-mono text-xs text-slate-500">{display}</span>
       );
     case "barcode": {
-      if (!barcodeSafeValue(display)) {
+      const safe = barcodeSafeValue(display);
+      if (!safe) {
         return (
           <span className="font-mono text-xs text-slate-500">{display}</span>
         );
       }
       return (
-        <div className="w-40 max-w-full">
-          <BarcodeSvg value={display} height={26} />
+        <div className="flex max-w-[220px] items-center gap-1.5">
+          <div className="min-w-0 flex-1">
+            <BarcodeSvg value={display} height={26} />
+          </div>
+          <button
+            type="button"
+            title="Unduh barcode (SVG)"
+            aria-label="Unduh barcode"
+            style={noTap}
+            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-500 transition-colors outline-none hover:bg-slate-100 hover:text-slate-900"
+            onClick={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              const ns = "http://www.w3.org/2000/svg";
+              const svg = document.createElementNS(ns, "svg");
+              const bars = ((): Array<{ x: number; w: number }> => {
+                // Reuse same encoding logic by drawing from BarcodeSvg output is easier? No, simpler: render temp? Alternatively, recreate minimal SVG.
+                // Easier: find nearest svg in DOM? No, multiple. So build quickly by importing logic not exported. But we can generate by creating SVG via the same function's result isn't accessible.
+                // Better: generate on-the-fly using same algorithm - copy minimal encode. But easier approach: create a temporary offscreen container and let BarcodeSvg render? Not ideal in event handler.
+                // Simpler fallback: download the visible SVG by querying from the button's ancestor.
+                return [];
+              })();
+              const container = (e.currentTarget as HTMLButtonElement).parentElement?.querySelector("svg");
+              if (!container) return;
+              const clone = container.cloneNode(true) as SVGSVGElement;
+              clone.setAttribute("xmlns", ns);
+              const vb = clone.getAttribute("viewBox");
+              if (!vb) {
+                clone.setAttribute("viewBox", `0 0 ${clone.getAttribute("width") || 300} ${clone.getAttribute("height") || 80}`);
+              }
+              const svgData = new XMLSerializer().serializeToString(clone);
+              const blob = new Blob([`<?xml version="1.0" encoding="UTF-8"?>\n${svgData}`], { type: "image/svg+xml;charset=utf-8" });
+              const url = URL.createObjectURL(blob);
+              const a = document.createElement("a");
+              a.href = url;
+              a.download = `barcode-${safe.replace(/[^a-zA-Z0-9_-]/g, "-") || "code"}.svg`;
+              document.body.appendChild(a);
+              a.click();
+              a.remove();
+              URL.revokeObjectURL(url);
+            }}
+          >
+            <ArrowDownToLine className="h-4 w-4" />
+          </button>
         </div>
       );
     }

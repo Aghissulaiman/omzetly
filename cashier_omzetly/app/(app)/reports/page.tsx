@@ -327,7 +327,7 @@ export default function ReportsPage() {
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Card>
-          <CardContent className="flex items-start justify-between gap-3 pt-5">
+          <CardContent className="flex flex-wrap items-start justify-between gap-3 pt-5">
             <div className="min-w-0 space-y-1">
               <p className="text-xs font-medium uppercase tracking-wide text-slate-500">
                 Penjualan net
@@ -346,7 +346,7 @@ export default function ReportsPage() {
         </Card>
 
         <Card>
-          <CardContent className="flex items-start justify-between gap-3 pt-5">
+          <CardContent className="flex flex-wrap items-start justify-between gap-3 pt-5">
             <div className="min-w-0 space-y-1">
               <p className="text-xs font-medium uppercase tracking-wide text-slate-500">
                 Penjualan kotor
@@ -365,7 +365,7 @@ export default function ReportsPage() {
         </Card>
 
         <Card>
-          <CardContent className="flex items-start justify-between gap-3 pt-5">
+          <CardContent className="flex flex-wrap items-start justify-between gap-3 pt-5">
             <div className="min-w-0 space-y-1">
               <p className="text-xs font-medium uppercase tracking-wide text-slate-500">
                 Pengeluaran
@@ -384,7 +384,7 @@ export default function ReportsPage() {
         </Card>
 
         <Card>
-          <CardContent className="flex items-start justify-between gap-3 pt-5">
+          <CardContent className="flex flex-wrap items-start justify-between gap-3 pt-5">
             <div className="min-w-0 space-y-1">
               <p className="text-xs font-medium uppercase tracking-wide text-slate-500">
                 Nilai inventori
@@ -406,7 +406,7 @@ export default function ReportsPage() {
       {/* Stok menipis ditampilkan lebih dulu agar mudah terlihat */}
       <Card>
         <CardHeader>
-          <div className="flex items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <CardTitle>Stok menipis</CardTitle>
             {lowStock.length > 0 ? (
               <Badge tone="danger">{lowStock.length} item</Badge>
@@ -424,7 +424,7 @@ export default function ReportsPage() {
             {lowStock.map((item) => (
               <div
                 key={item.ingredient_id}
-                className="flex items-center justify-between gap-3 px-5 py-3"
+                className="flex flex-wrap items-center justify-between gap-3 px-5 py-3"
               >
                 <div className="min-w-0">
                   <p className="truncate text-sm font-medium text-slate-900">
@@ -453,7 +453,7 @@ export default function ReportsPage() {
       {/* Ringkasan harian */}
       <Card>
         <CardHeader>
-          <div className="flex items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <CardTitle>Ringkasan harian</CardTitle>
             <Badge tone="info">{daily.length} hari</Badge>
           </div>

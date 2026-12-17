@@ -96,7 +96,7 @@ export function LandingPricing({ plans }: { plans?: LandingPlan[] }) {
 
   return (
     <LandingMotionProvider>
-      <section id="harga" className="scroll-mt-20 py-24">
+      <section id="harga" className="scroll-mt-20 py-14 sm:py-20 lg:py-24">
         <div className="mx-auto max-w-6xl px-4 sm:px-8">
           <motion.div
             className="mx-auto max-w-2xl text-center"
@@ -108,20 +108,21 @@ export function LandingPricing({ plans }: { plans?: LandingPlan[] }) {
             <p className="text-sm font-medium text-brand-600">Harga</p>
             <motion.h2
               variants={item}
-              className="mt-4 text-3xl font-semibold tracking-tight text-slate-900 sm:text-4xl"
+              className="mt-3 text-2xl font-semibold tracking-tight text-slate-900 sm:mt-4 sm:text-4xl"
             >
               Pilih sesuai tahap usaha Anda
             </motion.h2>
             <motion.p
               variants={item}
-              className="mt-4 text-base leading-relaxed text-slate-600"
+              className="mt-3 text-sm leading-relaxed text-slate-600 sm:mt-4 sm:text-base"
             >
               Mulai dari yang paling dibutuhkan, upgrade saat usaha berkembang.
             </motion.p>
           </motion.div>
 
+          {/* Mobile: horizontal snap (tidak panjang ke bawah). Desktop: grid 3 kolom. */}
           <motion.div
-            className="mt-16 grid gap-6 lg:grid-cols-3 lg:items-stretch"
+            className="mt-8 -mx-4 flex snap-x snap-mandatory gap-4 overflow-x-auto px-4 pb-2 pt-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:mt-12 sm:-mx-0 sm:grid sm:snap-none sm:grid-cols-2 sm:overflow-visible sm:px-0 sm:pb-0 sm:pt-4 lg:mt-16 lg:grid-cols-3 lg:items-stretch"
             initial="hidden"
             whileInView="show"
             viewport={{ once: true, amount: "some" }}
@@ -138,12 +139,12 @@ export function LandingPricing({ plans }: { plans?: LandingPlan[] }) {
                 <motion.div
                   key={plan.id ?? plan.name}
                   variants={item}
-                  className={`relative flex ${highlight ? "lg:-my-3" : ""}`}
+                  className={`relative flex w-[84%] min-w-[280px] shrink-0 snap-center sm:w-auto sm:min-w-0 sm:shrink ${highlight ? "lg:-my-3" : ""}`}
                 >
                   <div
-                    className={`relative flex w-full flex-col rounded-2xl p-7 transition-shadow duration-300 ${
+                    className={`relative flex w-full flex-col rounded-2xl p-5 transition-shadow duration-300 sm:p-7 ${
                       highlight
-                        ? "border border-brand-200 bg-white shadow-xl shadow-brand-600/10 ring-1 ring-brand-600/10"
+                        ? "border border-brand-200 bg-white shadow-lg shadow-brand-600/10 ring-1 ring-brand-600/10 sm:shadow-xl"
                         : "border border-slate-200 bg-white shadow-sm hover:shadow-md"
                     }`}
                   >
@@ -153,8 +154,8 @@ export function LandingPricing({ plans }: { plans?: LandingPlan[] }) {
                       </span>
                     )}
 
-                    <div className="flex items-center justify-between gap-3">
-                      <h3 className="text-lg font-semibold text-slate-900">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <h3 className="text-base font-semibold text-slate-900 sm:text-lg">
                         {plan.name}
                       </h3>
                       {highlight && (
@@ -168,9 +169,9 @@ export function LandingPricing({ plans }: { plans?: LandingPlan[] }) {
                       {plan.description || "Paket langganan Omzetly"}
                     </p>
 
-                    <div className="mt-6 flex items-baseline gap-1">
+                    <div className="mt-4 flex items-baseline gap-1 sm:mt-6">
                       <span
-                        className={`text-4xl font-semibold tracking-tight ${
+                        className={`text-3xl font-semibold tracking-tight sm:text-4xl ${
                           highlight ? "text-brand-700" : "text-slate-900"
                         }`}
                       >
@@ -183,11 +184,11 @@ export function LandingPricing({ plans }: { plans?: LandingPlan[] }) {
                       )}
                     </div>
 
-                    <ul className="mt-8 flex-1 space-y-3 border-t border-slate-100 pt-6">
-                      {features.map((feature) => (
+                    <ul className="mt-5 flex-1 space-y-2.5 border-t border-slate-100 pt-5 sm:mt-8 sm:space-y-3 sm:pt-6">
+                      {features.map((feature, idx) => (
                         <li
                           key={feature}
-                          className="flex gap-3 text-sm text-slate-700"
+                          className={`gap-3 text-sm text-slate-700 ${idx > 4 ? "hidden sm:flex" : "flex"}`}
                         >
                           <span
                             className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full ${
@@ -207,7 +208,7 @@ export function LandingPricing({ plans }: { plans?: LandingPlan[] }) {
                       href="/register"
                       whileHover={{ y: -2 }}
                       whileTap={{ scale: 0.98 }}
-                      className={`mt-8 flex h-11 items-center justify-center rounded-xl text-sm font-medium transition-all duration-300 ${
+                      className={`mt-6 flex h-11 items-center justify-center rounded-xl text-sm font-medium transition-all duration-300 sm:mt-8 ${
                         highlight
                           ? "bg-brand-600 text-white shadow-lg shadow-brand-600/25 hover:bg-brand-700 hover:shadow-brand-600/40"
                           : "border border-slate-200 bg-white text-slate-900 hover:border-slate-300 hover:bg-slate-50"
@@ -220,6 +221,7 @@ export function LandingPricing({ plans }: { plans?: LandingPlan[] }) {
               );
             })}
           </motion.div>
+          <p className="mt-3 text-center text-[11px] text-slate-400 sm:hidden">Geser untuk lihat paket lain →</p>
         </div>
       </section>
     </LandingMotionProvider>

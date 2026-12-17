@@ -109,7 +109,7 @@ export function SalesTable({
             onClick={() => onOpen(sale.id)}
             className="w-full rounded-xl border border-slate-200 bg-white p-3.5 text-left transition-colors hover:border-brand-200 hover:bg-brand-50/30"
           >
-            <div className="flex items-start justify-between gap-2">
+            <div className="flex flex-wrap items-start justify-between gap-2">
               <div className="min-w-0">
                 <p className="truncate font-semibold text-slate-900">
                   {sale.receiptNumber}
@@ -125,7 +125,7 @@ export function SalesTable({
               {sale.itemsSummary}
             </p>
 
-            <div className="mt-3 flex items-end justify-between gap-3">
+            <div className="mt-3 flex flex-wrap items-end justify-between gap-3">
               <div className="min-w-0 text-xs text-slate-500">
                 <p>{sale.itemCount} jenis item · {sale.channelLabel}</p>
                 <p className="mt-0.5 truncate">{sale.paymentMethods}</p>

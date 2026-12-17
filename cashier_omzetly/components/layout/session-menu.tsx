@@ -225,7 +225,7 @@ export function SessionMenu() {
         {isNotifOpen && (
           <div
             role="menu"
-            className="absolute right-0 z-50 mt-2.5 w-72 origin-top-right rounded-3xl border border-slate-200/80 bg-white p-2.5 shadow-lg ring-1 ring-black/5 sm:w-80"
+            className="absolute right-0 z-50 mt-2.5 w-[min(20rem,calc(100vw-2rem))] origin-top-right rounded-3xl border border-slate-200/80 bg-white p-2.5 shadow-lg ring-1 ring-black/5 sm:w-80"
           >
             <div className="flex items-center justify-between px-3 py-1.5">
               <div className="flex items-center gap-2">
@@ -337,10 +337,10 @@ export function SessionMenu() {
         {isProfileOpen && (
           <div
             role="menu"
-            className="absolute right-0 z-50 mt-2.5 w-64 origin-top-right rounded-3xl border border-slate-200/80 bg-white p-2 shadow-lg ring-1 ring-black/5"
+            className="absolute right-0 z-50 mt-2.5 w-[min(16rem,calc(100vw-2rem))] origin-top-right rounded-3xl border border-slate-200/80 bg-white p-2 shadow-lg ring-1 ring-black/5"
           >
             <div className="px-3.5 py-2.5">
-              <div className="flex items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="truncate text-sm font-semibold text-slate-900">
                   {user.displayName}
                 </p>

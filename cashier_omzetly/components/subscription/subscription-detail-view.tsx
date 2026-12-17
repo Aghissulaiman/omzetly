@@ -17,6 +17,7 @@ import {
 import {
   Badge,
   Button,
+  ButtonLink,
   Card,
   CardContent,
   CardDescription,
@@ -55,11 +56,14 @@ function statusLabel(status: string, active: boolean) {
 export function SubscriptionDetailView() {
   const searchParams = useSearchParams();
   const planId = searchParams.get("planId") ?? "";
+  const paid = searchParams.get("paid") === "1";
   const [state, setState] = useState<LoadState>({ kind: "loading" });
   const [busy, setBusy] = useState(false);
   const [checking, setChecking] = useState(false);
   const [notice, setNotice] = useState<{ tone: "success" | "warning" | "error"; message: string } | null>(null);
   const autoCheckedRef = useRef(false);
+  const paidCheckedRef = useRef(false);
+  const retryTimersRef = useRef<number[]>([]);
 
   async function load(showError = true) {
     try {
@@ -90,9 +94,7 @@ export function SubscriptionDetailView() {
     return state.plans.find((p) => p.id === planId) ?? state.plans.find((p) => p.isFeatured) ?? state.plans[0] ?? null;
   }, [state, planId]);
 
-  async function handleCheckStatus(orderId?: string | null) {
-    const targetOrderId = orderId ?? (state.kind === "ready" ? state.current.orderId : null);
-    if (!targetOrderId || checking) return;
+  async function runCheck(targetOrderId: string, attempt = 0): Promise<boolean> {
     setChecking(true);
     setNotice(null);
     try {
@@ -101,22 +103,60 @@ export function SubscriptionDetailView() {
         body: JSON.stringify({ orderId: targetOrderId }),
       });
       setState((prev) => (prev.kind === "ready" ? { ...prev, current: data } : prev));
-      if (data.active) {
-        setNotice({ tone: "success", message: "Pembayaran terkonfirmasi. Langganan aktif." });
-        window.location.assign("/home");
-        return;
+      if (data.active && !data.pending) {
+        setNotice({ tone: "success", message: "Pembayaran berhasil. Langganan aktif." });
+        await load(false);
+        return true;
       }
-      if (data.pending) {
-        setNotice({ tone: "warning", message: "Pembayaran masih menunggu konfirmasi dari Midtrans. Jika baru saja bayar, tunggu sebentar lalu cek lagi." });
-      } else {
-        setNotice({ tone: "warning", message: "Status pembayaran diperbarui. Silakan lanjutkan sesuai status terbaru." });
+      // Webhook Midtrans bisa terlambat: coba ulang beberapa kali.
+      if (attempt < 2) {
+        const timer = window.setTimeout(
+          () => void runCheck(targetOrderId, attempt + 1),
+          2500 * (attempt + 1),
+        );
+        retryTimersRef.current.push(timer);
+        return false;
       }
+      setNotice({ tone: "warning", message: "Pembayaran masih menunggu konfirmasi Midtrans. Klik cek status lagi dalam beberapa saat." });
+      return false;
     } catch (error) {
       setNotice({ tone: "error", message: error instanceof Error ? error.message : "Gagal memeriksa status pembayaran." });
+      return false;
     } finally {
       setChecking(false);
     }
   }
+
+  function handleCheckStatus(orderId?: string | null) {
+    const targetOrderId = orderId ?? (state.kind === "ready" ? state.current.orderId : null);
+    if (!targetOrderId || checking) return;
+    void runCheck(targetOrderId);
+  }
+
+  useEffect(() => {
+    return () => {
+      retryTimersRef.current.forEach((timer) => window.clearTimeout(timer));
+      retryTimersRef.current = [];
+    };
+  }, []);
+
+  // Kembali dari Midtrans: sinkronkan status tanpa perlu klik manual.
+  useEffect(() => {
+    if (!paid || state.kind !== "ready" || paidCheckedRef.current) return;
+    paidCheckedRef.current = true;
+    const current = state.current;
+    if (current.active && !current.pending) {
+      setNotice({ tone: "success", message: "Pembayaran berhasil. Langganan aktif." });
+      return;
+    }
+    if (current.orderId) {
+      void runCheck(current.orderId);
+      return;
+    }
+    setNotice({ tone: "warning", message: "Nomor transaksi tidak ditemukan. Hubungi admin jika pembayaran sudah berhasil." });
+    // Status check hanya perlu dijalankan sekali saat kembali dari pembayaran.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [paid, state.kind, state.kind === "ready" ? state.current.orderId : null]);
 
   useEffect(() => {
     if (state.kind !== "ready") return;
@@ -143,13 +183,18 @@ export function SubscriptionDetailView() {
         method: "POST",
         body: JSON.stringify({
           planId: plan.id,
-          returnTo: `${window.location.pathname}${window.location.search}`,
+          returnTo: (() => {
+            const params = new URLSearchParams(window.location.search);
+            params.delete("paid");
+            const query = params.toString();
+            return `/subscription/detail${query ? `?${query}` : ""}`;
+          })(),
         }),
       });
 
       if (data.free || data.active) {
         setNotice({ tone: "success", message: "Langganan berhasil diaktifkan." });
-        window.location.assign("/home");
+        await load(false);
         return;
       }
 
@@ -219,6 +264,20 @@ export function SubscriptionDetailView() {
           <h1 className="text-xl font-bold tracking-tight text-slate-900">Detail pembayaran</h1>
         </div>
       </div>
+
+      {paid && !current.pending && current.active ? (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3">
+          <div>
+            <p className="text-sm font-semibold text-emerald-900">Pembayaran selesai</p>
+            <p className="mt-0.5 text-xs text-emerald-800">
+              Langganan Anda sudah aktif. Silakan kembali ke halaman langganan untuk melihat detail paket.
+            </p>
+          </div>
+          <ButtonLink href="/subscription" variant="secondary" size="sm">
+            Kembali ke langganan
+          </ButtonLink>
+        </div>
+      ) : null}
 
       {current.pending ? (
         <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
@@ -312,21 +371,21 @@ export function SubscriptionDetailView() {
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="space-y-3 rounded-xl border border-slate-200 bg-white p-4">
-              <div className="flex items-center justify-between gap-3 text-sm">
+              <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
                 <span className="text-slate-500">Paket</span>
                 <span className="font-medium text-slate-900">{plan?.name ?? "-"}</span>
               </div>
-              <div className="flex items-center justify-between gap-3 text-sm">
+              <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
                 <span className="text-slate-500">Durasi</span>
                 <span className="font-medium text-slate-900">{plan ? `${plan.durationDays} hari` : "-"}</span>
               </div>
-              <div className="flex items-center justify-between gap-3 text-sm">
+              <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
                 <span className="text-slate-500">Harga</span>
                 <span className="font-semibold text-slate-900">
                   {plan ? (plan.priceMonthly <= 0 ? "Gratis" : formatCurrency(plan.priceMonthly)) : "-"}
                 </span>
               </div>
-              <div className="border-t border-slate-100 pt-3 flex items-center justify-between gap-3">
+              <div className="border-t border-slate-100 pt-3 flex flex-wrap items-center justify-between gap-3">
                 <span className="text-sm font-medium text-slate-700">Total</span>
                 <span className="text-lg font-bold text-slate-900">
                   {plan ? (plan.priceMonthly <= 0 ? "Gratis" : formatCurrency(plan.priceMonthly)) : "-"}
@@ -370,7 +429,7 @@ export function SubscriptionDetailView() {
               )}
             </Button>
 
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
               <Button
                 type="button"
                 variant="secondary"

@@ -3,9 +3,9 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { ArrowLeft, Barcode, Package, ShoppingCart, Tag } from "lucide-react";
-import { Badge, ButtonLink, EmptyState, ErrorState, Skeleton } from "@/components/ui";
-import { BarcodeSvg } from "@/components/ui/barcode";
+import { ArrowDownToLine, ArrowLeft, Barcode, Package, Pencil, ShoppingCart, Tag } from "lucide-react";
+import { Badge, Button, ButtonLink, EmptyState, ErrorState, Skeleton } from "@/components/ui";
+import { BarcodeSvg, barcodeSafeValue } from "@/components/ui/barcode";
 import { apiGet } from "@/lib/api/browser";
 import { formatCurrency } from "@/lib/format";
 
@@ -143,17 +143,62 @@ export default function ProductDetailPage() {
   const trackInventory = product.track_inventory !== false;
   const barcodeValue = (product.barcode || product.sku || product.id || "").replace(/[^a-zA-Z0-9\-\.\/+% ]/g, "").slice(0, 32) || product.id.slice(0, 12);
   const ingredients = Array.isArray(product.ingredients) ? product.ingredients : [];
+  const barcodeSafe = barcodeSafeValue(barcodeValue);
+
+  function downloadBarcode() {
+    if (!barcodeSafe) {
+      window.alert("Barcode tidak bisa diunduh: tidak ada data barcode/SKU yang valid.");
+      return;
+    }
+    const svgEl = document.getElementById("product-barcode-svg") as SVGSVGElement | null;
+    if (!svgEl) {
+      window.alert("Barcode belum siap. Coba lagi sebentar.");
+      return;
+    }
+    const clone = svgEl.cloneNode(true) as SVGSVGElement;
+    clone.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+    let bbox = { x: 0, y: 0, width: 0, height: 0 };
+    try {
+      bbox = svgEl.getBBox();
+    } catch {}
+    const w = Number(clone.getAttribute("width")) || Math.ceil(bbox.width + 20) || 320;
+    const h = Number(clone.getAttribute("height")) || Math.ceil(bbox.height + 18) || 120;
+    const vb = clone.getAttribute("viewBox");
+    if (!vb) clone.setAttribute("viewBox", `0 0 ${w} ${h}`);
+    const svgData = new XMLSerializer().serializeToString(clone);
+    const blob = new Blob([`<?xml version="1.0" encoding="UTF-8"?>\n${svgData}`], {
+      type: "image/svg+xml;charset=utf-8",
+    });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `barcode-${(product?.sku || product?.barcode || product?.id || "produk").replace(/[^a-zA-Z0-9_-]/g, "-")}.svg`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  }
 
   return (
     <div className="space-y-5">
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <Link href="/products" className="inline-flex items-center gap-2 text-sm font-medium text-slate-600 hover:text-slate-900">
           <ArrowLeft className="h-4 w-4" /> Kembali ke produk
         </Link>
-        <ButtonLink href={{ pathname: "/home", query: { product: product.id } }} size="sm">
-          <ShoppingCart className="h-4 w-4" aria-hidden="true" />
-          Tambah ke keranjang
-        </ButtonLink>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button type="button" variant="secondary" size="sm" onClick={downloadBarcode} disabled={!barcodeSafe}>
+            <ArrowDownToLine className="h-4 w-4" aria-hidden="true" />
+            Unduh barcode
+          </Button>
+          <ButtonLink href={`/modules/products/${product.id}/edit`} variant="secondary" size="sm">
+            <Pencil className="h-4 w-4" aria-hidden="true" />
+            Edit produk
+          </ButtonLink>
+          <ButtonLink href={{ pathname: "/home", query: { product: product.id } }} size="sm">
+            <ShoppingCart className="h-4 w-4" aria-hidden="true" />
+            Tambah ke keranjang
+          </ButtonLink>
+        </div>
       </div>
 
       <div className="grid gap-5 lg:grid-cols-[360px_1fr]">
@@ -180,7 +225,7 @@ export default function ProductDetailPage() {
               <Barcode className="h-3.5 w-3.5" /> Barcode
             </p>
             <div className="overflow-hidden rounded-xl border border-slate-200 bg-white p-2">
-              <BarcodeSvg value={barcodeValue} height={56} />
+              <BarcodeSvg id="product-barcode-svg" value={barcodeValue} height={56} />
             </div>
             <p className="mt-2 break-all text-[11px] text-slate-500">
               <span className="font-medium text-slate-600">SKU/Barcode:</span> {product.barcode || product.sku || "—"}
@@ -227,7 +272,7 @@ export default function ProductDetailPage() {
             {ingredients.length > 0 ? (
               <ul className="mt-3 divide-y divide-slate-100 rounded-xl border border-slate-100">
                 {ingredients.map((ing, idx) => (
-                  <li key={`${ing.ingredientId ?? idx}`} className="flex items-center justify-between gap-3 px-3 py-2 text-sm">
+                  <li key={`${ing.ingredientId ?? idx}`} className="flex flex-wrap items-center justify-between gap-3 px-3 py-2 text-sm">
                     <span className="text-slate-700">
                       {ing.ingredientName ?? ing.ingredient_name ?? ing.ingredientId ?? "Bahan"}
                     </span>
@@ -249,10 +294,10 @@ export default function ProductDetailPage() {
           <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
             <h2 className="text-sm font-semibold text-slate-900">Info lain</h2>
             <dl className="mt-3 grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
-              <div className="flex justify-between gap-3"><dt className="text-slate-500">ID Produk</dt><dd className="break-all font-mono text-[11px] text-slate-700">{product.id}</dd></div>
-              <div className="flex justify-between gap-3"><dt className="text-slate-500">SKU</dt><dd className="text-slate-800">{product.sku || "—"}</dd></div>
-              <div className="flex justify-between gap-3"><dt className="text-slate-500">Dibuat</dt><dd className="text-slate-800">{formatDate(product.created_at)}</dd></div>
-              <div className="flex justify-between gap-3"><dt className="text-slate-500">Diperbarui</dt><dd className="text-slate-800">{formatDate(product.updated_at)}</dd></div>
+              <div className="flex flex-wrap justify-between gap-3"><dt className="text-slate-500">ID Produk</dt><dd className="break-all font-mono text-[11px] text-slate-700">{product.id}</dd></div>
+              <div className="flex flex-wrap justify-between gap-3"><dt className="text-slate-500">SKU</dt><dd className="text-slate-800">{product.sku || "—"}</dd></div>
+              <div className="flex flex-wrap justify-between gap-3"><dt className="text-slate-500">Dibuat</dt><dd className="text-slate-800">{formatDate(product.created_at)}</dd></div>
+              <div className="flex flex-wrap justify-between gap-3"><dt className="text-slate-500">Diperbarui</dt><dd className="text-slate-800">{formatDate(product.updated_at)}</dd></div>
             </dl>
           </div>
         </div>
