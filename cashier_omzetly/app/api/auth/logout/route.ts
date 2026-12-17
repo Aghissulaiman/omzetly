@@ -31,5 +31,14 @@ export async function GET(request: Request) {
   const next = url.searchParams.get("next");
   const safeNext =
     next && next.startsWith("/") && !next.startsWith("//") ? next : "/login";
-  return NextResponse.redirect(new URL(safeNext, url.origin));
+
+  const forwardedProto = request.headers.get("x-forwarded-proto")?.split(",")[0]?.trim();
+  const forwardedHost = request.headers.get("x-forwarded-host")?.split(",")[0]?.trim() || request.headers.get("host");
+  const origin =
+    (forwardedProto && forwardedHost ? `${forwardedProto}://${forwardedHost}` : null) ||
+    process.env.NEXT_PUBLIC_CASHIER_URL ||
+    process.env.NEXT_PUBLIC_SITE_URL ||
+    url.origin;
+
+  return NextResponse.redirect(new URL(safeNext, origin));
 }

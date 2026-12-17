@@ -38,9 +38,9 @@ export class BarcodeScannerError extends Error {
 }
 
 /** Jeda minimum sebelum kode yang sama dilaporkan lagi (ms). */
-const SAME_CODE_COOLDOWN = 3000;
+const SAME_CODE_COOLDOWN = 2000;
 /** Jeda antar percobaan deteksi pada loop native (ms). */
-const SCAN_INTERVAL = 120;
+const SCAN_INTERVAL = 80;
 
 const NATIVE_FORMATS = [
   "code_128",
@@ -160,11 +160,25 @@ async function openCameraStream(): Promise<MediaStream> {
   }
   try {
     return await mediaDevices.getUserMedia({
-      video: { facingMode: { ideal: "environment" } },
+      video: {
+        facingMode: { ideal: "environment" },
+        width: { ideal: 1280 },
+        height: { ideal: 720 },
+        // @ts-expect-error - focusMode is supported on some mobile browsers
+        advanced: [{ focusMode: "continuous" }],
+      },
       audio: false,
     });
   } catch (error) {
-    throw classifyCameraError(error);
+    // fallback to simpler constraints
+    try {
+      return await mediaDevices.getUserMedia({
+        video: { facingMode: { ideal: "environment" } },
+        audio: false,
+      });
+    } catch {
+      throw classifyCameraError(error);
+    }
   }
 }
 
@@ -250,15 +264,31 @@ async function startZxingScanner(
 ): Promise<BarcodeScannerControls> {
   const [
     { BrowserMultiFormatReader },
-    { BarcodeFormat, ChecksumException, FormatException, NotFoundException },
+    { BarcodeFormat, DecodeHintType, ChecksumException, FormatException, NotFoundException },
   ] = await Promise.all([
     import("@zxing/browser"),
     import("@zxing/library"),
   ]);
 
-  const reader = new BrowserMultiFormatReader(new Map(), {
+  const hints = new Map();
+  // Batasi ke format barcode yang umum dipakai POS agar deteksi lebih cepat & akurat.
+  hints.set(DecodeHintType.POSSIBLE_FORMATS, [
+    BarcodeFormat.EAN_13,
+    BarcodeFormat.EAN_8,
+    BarcodeFormat.CODE_128,
+    BarcodeFormat.CODE_39,
+    BarcodeFormat.CODE_93,
+    BarcodeFormat.UPC_A,
+    BarcodeFormat.UPC_E,
+    BarcodeFormat.ITF,
+    BarcodeFormat.CODABAR,
+    BarcodeFormat.QR_CODE,
+  ]);
+  hints.set(DecodeHintType.TRY_HARDER, true);
+
+  const reader = new BrowserMultiFormatReader(hints, {
     delayBetweenScanAttempts: SCAN_INTERVAL,
-    delayBetweenScanSuccess: 400,
+    delayBetweenScanSuccess: 500,
     tryPlayVideoTimeout: 8000,
   });
 
@@ -384,4 +414,66 @@ export function barcodeScannerErrorMessage(error: unknown): string {
   if (error instanceof BarcodeScannerError) return error.message;
   if (error instanceof Error && error.message) return error.message;
   return "Tidak bisa memulai scan kamera. Gunakan input barcode manual atau scanner USB.";
+}
+
+let scanAudioCtx: AudioContext | null = null;
+
+function getScanAudioCtx(): AudioContext | null {
+  if (typeof window === "undefined") return null;
+  const Ctx =
+    window.AudioContext ||
+    (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+  if (!Ctx) return null;
+  if (!scanAudioCtx || scanAudioCtx.state === "closed") {
+    scanAudioCtx = new Ctx();
+  }
+  if (scanAudioCtx.state === "suspended") {
+    void scanAudioCtx.resume().catch(() => {});
+  }
+  return scanAudioCtx;
+}
+
+/** Panggil saat gesture user (klik tombol Scan) agar audio tidak diblokir browser. */
+export function unlockScanAudio(): void {
+  try {
+    getScanAudioCtx();
+  } catch {
+    // ignore
+  }
+}
+
+/** Bunyi sukses saat barcode berhasil terbaca. */
+export function playScanSuccessSound(): void {
+  try {
+    const ctx = getScanAudioCtx();
+    if (!ctx) return;
+    const now = ctx.currentTime + 0.01;
+
+    const tone = (
+      freq: number,
+      start: number,
+      dur: number,
+      volume: number,
+      type: OscillatorType = "sine",
+    ) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, now + start);
+      gain.gain.setValueAtTime(0.0001, now + start);
+      gain.gain.exponentialRampToValueAtTime(volume, now + start + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + start + dur);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now + start);
+      osc.stop(now + start + dur + 0.03);
+    };
+
+    // "ding-ding" cashier beep
+    tone(1174.66, 0, 0.16, 0.16, "sine");      // D6
+    tone(1760, 0.13, 0.32, 0.14, "sine");       // A6
+    tone(2349.32, 0.13, 0.24, 0.05, "sine");    // shimmer
+  } catch {
+    // ignore audio errors
+  }
 }

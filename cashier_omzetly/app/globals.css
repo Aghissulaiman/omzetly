@@ -112,6 +112,10 @@
 html {
   scroll-behavior: smooth;
   color-scheme: light;
+  overflow-x: clip;
+  font-size: 16px;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
 }
 
 html.dark {
@@ -129,6 +133,8 @@ body {
     sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  overflow-x: clip;
+  width: 100%;
 }
 
 /* =========================================
@@ -213,6 +219,24 @@ textarea::placeholder {
 }
 
 /* =========================================
+   MOBILE TYPOGRAPHY NORMALIZATION
+   Many screens used text-[10px]/[11px] which is too small on phones.
+   Bump those tiny arbitrary sizes on small screens to readable sizes.
+========================================= */
+@media screen and (max-width: 768px) {
+  .text-\[8px\]  { font-size: 11px !important; line-height: 1.4 !important; }
+  .text-\[9px\]  { font-size: 12px !important; line-height: 1.4 !important; }
+  .text-\[10px\] { font-size: 13px !important; line-height: 1.4 !important; }
+  .text-\[11px\] { font-size: 13px !important; line-height: 1.45 !important; }
+  .text-\[12px\] { font-size: 14px !important; line-height: 1.45 !important; }
+  .text-\[13px\] { font-size: 14px !important; line-height: 1.45 !important; }
+  /* Tailwind text-xs is 12px by default; bump to readable mobile size */
+  .text-xs { font-size: 0.875rem !important; line-height: 1.45 !important; }
+  /* Prevent iOS input zoom and keep form controls readable */
+  input, select, textarea { font-size: 16px !important; }
+}
+
+/* =========================================
    DISABLED ELEMENTS
 ========================================= */
 
@@ -232,6 +256,24 @@ img {
   max-width: 100%;
   height: auto;
 }
+
+/* Mobile safety: prevent long strings/tables from blowing layout */
+main, section, article, div {
+  min-width: 0;
+}
+
+.break-anywhere {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+/* Make wide tables scroll on small screens when wrapped */
+.table-scroll {
+  width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
 
 /* =========================================
    DARK MODE COMPATIBILITY (existing pages)
@@ -509,4 +551,15 @@ img {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
+}
+
+/* Barcode scanner: garis scan animasi (UI) */
+.scan-laser {
+  top: 6px;
+  animation: scan-laser-move 1.6s ease-in-out infinite;
+}
+@keyframes scan-laser-move {
+  0% { top: 6px; opacity: 0.55; }
+  50% { top: calc(100% - 8px); opacity: 1; }
+  100% { top: 6px; opacity: 0.55; }
 }
