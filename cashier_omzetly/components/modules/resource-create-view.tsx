@@ -56,6 +56,10 @@ export function ResourceCreateView({ configKey }: { configKey: string }) {
       const rand = Math.random().toString(36).slice(2, 6).toUpperCase();
       base.sku = `SKU-${stamp}${rand}`;
     }
+    if (config.key === "units") {
+      if (!base.dimension) base.dimension = "count";
+      if (base.isBase === undefined || base.isBase === "") base.isBase = false;
+    }
     return base;
   });
   const [relations, setRelations] = useState<RelationMap>({});
@@ -196,6 +200,33 @@ export function ResourceCreateView({ configKey }: { configKey: string }) {
         </CardHeader>
         <CardContent>
           <form onSubmit={handleSubmit} className="space-y-5">
+            {config.key === "units" ? (
+              <div className="rounded-xl border border-brand-100 bg-brand-50/60 p-3">
+                <p className="mb-2 text-xs font-semibold text-brand-800">Pilihan cepat satuan (klik untuk isi otomatis):</p>
+                <div className="flex flex-wrap gap-2">
+                  {[
+                    { name: "Kilogram", symbol: "kg", dimension: "mass" },
+                    { name: "Gram", symbol: "g", dimension: "mass" },
+                    { name: "Liter", symbol: "L", dimension: "volume" },
+                    { name: "Mililiter", symbol: "ml", dimension: "volume" },
+                    { name: "Pcs", symbol: "pcs", dimension: "count" },
+                    { name: "Porsi", symbol: "porsi", dimension: "count" },
+                    { name: "Box", symbol: "box", dimension: "count" },
+                    { name: "Botol", symbol: "btl", dimension: "count" },
+                  ].map((p) => (
+                    <button
+                      key={p.symbol + p.name}
+                      type="button"
+                      onClick={() => setValues((prev) => ({ ...prev, name: p.name, symbol: p.symbol, dimension: p.dimension }))}
+                      className="rounded-lg border border-brand-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-brand-100 hover:text-brand-800"
+                    >
+                      {p.name} ({p.symbol})
+                    </button>
+                  ))}
+                </div>
+                <p className="mt-2 text-[11px] text-slate-500">Pilih satuan sesuai barang (kg/g/pcs/liter/dll). Tidak perlu perbandingan/konversi.</p>
+              </div>
+            ) : null}
             <ResourceForm
               fields={config.fields}
               values={values}

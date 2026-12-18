@@ -2,6 +2,8 @@ import { useState, type ChangeEvent } from "react";
 import { ImagePlus, LoaderCircle, Trash2, Wand2 } from "lucide-react";
 import { Button, Input, Label } from "@/components/ui";
 import { BarcodeSvg, barcodeSafeValue } from "@/components/ui/barcode";
+import { hasFeatureAccess, hasFeatureCatalog } from "@/components/layout/nav-config";
+import { normalizeDecimalString } from "@/lib/format";
 import type { ResourceField } from "@/lib/modules/types";
 
 export type FormValues = Record<string, string | boolean>;
@@ -45,6 +47,40 @@ function inputType(field: ResourceField) {
   if (field.type === "datetime") return "datetime-local";
   if (field.type === "number") return "number";
   return "text";
+}
+
+function formatNumberInput(raw: string): string {
+  if (raw === "" || raw === "-") return raw;
+  // API returns decimal strings like "200.0000" - hide trailing zeros from users.
+  const clean = normalizeDecimalString(raw);
+  const neg = clean.startsWith("-") ? "-" : "";
+  const s = neg ? clean.slice(1) : clean;
+  const trailingDecimal = s.endsWith(".");
+  const [intPart, decPart] = s.replace(/\.$/, "").split(".");
+  const intFmt = (intPart || "0").replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+  const body = decPart !== undefined ? `${intFmt},${decPart}` : intFmt;
+  return `${neg}${body}${trailingDecimal ? "," : ""}`;
+}
+
+function parseNumberInput(display: string): string {
+  // IMPORTANT: nilai internal selalu format "3000.50" (titik = desimal).
+  // Tampilan pakai titik ribuan, jadi parse harus membedakan titik ribuan vs desimal.
+  let v = display.trim().replace(/\s/g, "");
+  if (v === "") return "";
+  const neg = v.startsWith("-") ? "-" : "";
+  v = v.replace(/-/g, "");
+
+  // Koma selalu dipakai sebagai desimal di tampilan (mis. 3.000,50)
+  if (v.includes(",")) {
+    const parts = v.split(",");
+    const intPart = parts[0].replace(/[^0-9]/g, "");
+    const decPart = parts.slice(1).join("").replace(/[^0-9]/g, "");
+    return neg + (intPart || "0") + (decPart.length > 0 ? "." + decPart : (display.endsWith(",") ? "." : ""));
+  }
+
+  // Tanpa koma: hapus semua titik (diasumsikan ribuan); desimal hanya lewat koma.
+  v = v.replace(/[^0-9]/g, "");
+  return neg + v;
 }
 
 /** Generate a scannable Code39-friendly barcode from the SKU. */
@@ -254,13 +290,24 @@ function ItemControl({
     );
   }
 
+  if (field.type === "number") {
+    const raw = String(value ?? "");
+    return (
+      <Input
+        type="text"
+        inputMode="decimal"
+        value={formatNumberInput(raw)}
+        onChange={(event) => onChange(parseNumberInput(event.target.value))}
+        placeholder="0"
+      />
+    );
+  }
+
   return (
     <Input
       type={inputType(field)}
-      step={field.type === "number" ? "any" : undefined}
       value={String(value ?? "")}
       onChange={(event) => onChange(event.target.value)}
-      placeholder={field.type === "number" ? "0" : undefined}
     />
   );
 }
@@ -408,15 +455,27 @@ export function ResourceForm({
   values,
   relations,
   onChange,
+  features = [],
 }: {
   fields: ResourceField[];
   values: FormValues;
   relations: Relations;
   onChange: (name: string, value: string | boolean) => void;
+  features?: string[];
 }) {
+  const canUseIngredients =
+    !hasFeatureCatalog(features) ||
+    hasFeatureAccess(features, "Bahan") ||
+    hasFeatureAccess(features, "Resep") ||
+    hasFeatureAccess(features, "Ingredient") ||
+    hasFeatureAccess(features, "Resep & produksi");
+  const visibleFields = fields.filter((f) => {
+    if (f.name === "ingredients") return canUseIngredients;
+    return true;
+  });
   return (
     <div className="grid gap-4 sm:grid-cols-2">
-      {fields.map((field) => {
+      {visibleFields.map((field) => {
         const value = values[field.name] ?? "";
         const label = (
           <Label htmlFor={field.name}>
@@ -629,16 +688,31 @@ export function ResourceForm({
           );
         }
 
+        if (field.type === "number") {
+          return (
+            <div key={field.name}>
+              {label}
+              <Input
+                id={field.name}
+                type="text"
+                inputMode="decimal"
+                value={formatNumberInput(String(value))}
+                onChange={(event) => onChange(field.name, parseNumberInput(event.target.value))}
+                placeholder="0"
+                className="mt-2"
+              />
+            </div>
+          );
+        }
+
         return (
           <div key={field.name}>
             {label}
             <Input
               id={field.name}
               type={inputType(field)}
-              step={field.type === "number" ? "any" : undefined}
               value={String(value)}
               onChange={(event) => onChange(field.name, event.target.value)}
-              placeholder={field.type === "number" ? "0" : undefined}
               className="mt-2"
             />
           </div>

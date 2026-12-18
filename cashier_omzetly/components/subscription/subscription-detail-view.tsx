@@ -56,6 +56,7 @@ function statusLabel(status: string, active: boolean) {
 export function SubscriptionDetailView() {
   const searchParams = useSearchParams();
   const planId = searchParams.get("planId") ?? "";
+  const [selectedPlanId, setSelectedPlanId] = useState<string>(planId);
   const paid = searchParams.get("paid") === "1";
   const [state, setState] = useState<LoadState>({ kind: "loading" });
   const [busy, setBusy] = useState(false);
@@ -89,10 +90,20 @@ export function SubscriptionDetailView() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  useEffect(() => {
+    if (state.kind !== "ready") return;
+    if (state.plans.some((item) => item.id === selectedPlanId)) return;
+    const fallback = state.plans.find((item) => item.isFeatured) ?? state.plans[0];
+    if (fallback) setSelectedPlanId(fallback.id);
+  }, [state, selectedPlanId]);
+
   const plan = useMemo(() => {
     if (state.kind !== "ready") return null;
-    return state.plans.find((p) => p.id === planId) ?? state.plans.find((p) => p.isFeatured) ?? state.plans[0] ?? null;
-  }, [state, planId]);
+    return state.plans.find((p) => p.id === selectedPlanId)
+      ?? state.plans.find((p) => p.isFeatured)
+      ?? state.plans[0]
+      ?? null;
+  }, [state, selectedPlanId]);
 
   async function runCheck(targetOrderId: string, attempt = 0): Promise<boolean> {
     setChecking(true);
@@ -173,6 +184,14 @@ export function SubscriptionDetailView() {
     return () => window.clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state.kind, state.kind === "ready" ? state.current.pending : false, state.kind === "ready" ? state.current.orderId : null]);
+
+  function selectPlan(id: string) {
+    setSelectedPlanId(id);
+    const params = new URLSearchParams(window.location.search);
+    params.set("planId", id);
+    params.delete("paid");
+    window.history.replaceState(window.history.state, "", `/subscription/detail?${params.toString()}`);
+  }
 
   async function handleCheckout() {
     if (!plan || busy) return;
@@ -312,6 +331,53 @@ export function SubscriptionDetailView() {
             </div>
           </div>
         </div>
+      ) : null}
+
+      {state.plans.length > 1 ? (
+        <Card>
+          <CardHeader>
+            <CardTitle>Pilih paket</CardTitle>
+            <CardDescription>
+              Semua paket yang tersedia untuk akun Anda. Pilih salah satu,
+              lalu lanjutkan pembayaran.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="grid gap-2 sm:grid-cols-2">
+            {state.plans.map((item) => {
+              const active = item.id === plan?.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => selectPlan(item.id)}
+                  aria-pressed={active}
+                  className={`flex flex-col items-start gap-1 rounded-xl border px-4 py-3 text-left transition ${
+                    active
+                      ? "border-emerald-300 bg-emerald-50"
+                      : "border-slate-200 bg-white hover:border-brand-300 hover:bg-brand-50/50"
+                  }`}
+                >
+                  <span className="flex flex-wrap items-center gap-2 text-sm font-semibold text-slate-900">
+                    {item.name}
+                    {item.isFeatured ? (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-amber-700">
+                        <Sparkles size={10} /> Populer
+                      </span>
+                    ) : null}
+                    {active ? (
+                      <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-emerald-700">
+                        Dipilih
+                      </span>
+                    ) : null}
+                  </span>
+                  <span className="text-xs text-slate-500">
+                    {item.priceMonthly <= 0 ? "Gratis" : formatCurrency(item.priceMonthly)} / {item.durationDays} hari
+                  </span>
+                </button>
+              );
+            })}
+          </CardContent>
+        </Card>
       ) : null}
 
       <div className="grid gap-5 lg:grid-cols-[1.2fr_0.8fr]">

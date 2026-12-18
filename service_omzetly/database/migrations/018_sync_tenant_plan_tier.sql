@@ -33,16 +33,16 @@ WHERE t.plan_tier <> 'advance'
         'Omzet harian',
         'Produk terlaris',
         'Detail Penjualan',
-        'Margin produk',
-        'Valuasi stok',
-        'Rekomendasi',
-        'Audit log',
-        'Batch',
-        'Sertifikasi',
-        'Komposisi batch',
-        'QR token',
+        'Keuntungan per produk',
+        'Nilai stok barang',
+        'Saran untuk toko',
+        'Catatan aktivitas',
+        'Daftar bahan',
+        'Sertifikat bahan',
+        'Isi bahan per batch',
+        'Kode pindai bahan',
         'Chat',
-        'Izin peran'
+        'Atur akses peran'
       )
   );
 

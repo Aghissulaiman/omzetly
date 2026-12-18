@@ -1,9 +1,10 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Button, Card, CardContent, Input } from "@/components/ui";
 import { apiList, apiRequest, proxyPath } from "@/lib/api/proxy";
+import { normalizeDecimalString } from "@/lib/format";
 import type { ResourceConfig, ResourceField } from "@/lib/modules/types";
 import { ModuleHeader } from "./module-header";
 import { ResourceForm, type FormValues } from "./resource-form";
@@ -92,6 +93,7 @@ function defaultFieldValue(field: ResourceField, row?: Row): string | boolean {
     if (field.type === "date") return toDateInput(value);
     if (field.type === "datetime") return toDateTimeInput(value);
     if (field.type === "json") return JSON.stringify(value, null, 2);
+    if (field.type === "number") return normalizeDecimalString(String(value));
     return String(value);
   }
 
@@ -193,6 +195,7 @@ export function ResourceManager({
   initialMeta?: { total?: number; totalPages?: number; page?: number };
 }) {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const [rows, setRows] = useState<Row[]>(initialRows);
   const [meta, setMeta] = useState(initialMeta);
   const [page, setPage] = useState(initialMeta?.page ?? 1);
@@ -222,6 +225,17 @@ export function ResourceManager({
     },
     [config, page, search],
   );
+
+  useEffect(() => {
+    if (searchParams.get("create") === "1" && config.supports.create) {
+      setValues(defaultValues(config.fields));
+      setEditing({ mode: "create" });
+      setError(null);
+      router.replace(`/modules/${config.key}`);
+    }
+    // only run on mount / param change
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchParams]);
 
   useEffect(() => {
     const paths = new Set<string>();
@@ -467,6 +481,33 @@ export function ResourceManager({
               </div>
 
               <div className="space-y-5 px-6 py-5">
+                {config.key === "units" && editing.mode === "create" ? (
+                  <div className="rounded-xl border border-brand-100 bg-brand-50/60 p-3">
+                    <p className="mb-2 text-xs font-semibold text-brand-800">Pilihan cepat satuan (klik untuk isi otomatis):</p>
+                    <div className="flex flex-wrap gap-2">
+                      {[
+                        { name: "Kilogram", symbol: "kg", dimension: "mass" },
+                        { name: "Gram", symbol: "g", dimension: "mass" },
+                        { name: "Liter", symbol: "L", dimension: "volume" },
+                        { name: "Mililiter", symbol: "ml", dimension: "volume" },
+                        { name: "Pcs", symbol: "pcs", dimension: "count" },
+                        { name: "Porsi", symbol: "porsi", dimension: "count" },
+                        { name: "Box", symbol: "box", dimension: "count" },
+                        { name: "Botol", symbol: "btl", dimension: "count" },
+                      ].map((p) => (
+                        <button
+                          key={p.symbol + p.name}
+                          type="button"
+                          onClick={() => setValues((prev) => ({ ...prev, name: p.name, symbol: p.symbol, dimension: p.dimension }))}
+                          className="rounded-lg border border-brand-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-brand-100 hover:text-brand-800"
+                        >
+                          {p.name} ({p.symbol})
+                        </button>
+                      ))}
+                    </div>
+                    <p className="mt-2 text-[11px] text-slate-500">Pilih satuan sesuai barang (kg/g/pcs/liter/dll). Tidak perlu perbandingan/konversi.</p>
+                  </div>
+                ) : null}
                 <ResourceForm
                   fields={config.fields}
                   values={values}

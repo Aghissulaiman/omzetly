@@ -299,8 +299,8 @@ export function ProfileView() {
                       {tenant?.plan_tier || "lite"}
                     </p>
                   </div>
-                  <ButtonLink href="/subscription" variant="secondary" size="sm">
-                    Kelola langganan
+                  <ButtonLink href="/subscription/detail" variant="secondary" size="sm">
+                    Upgrade / perpanjang
                   </ButtonLink>
                 </div>
               </div>
@@ -308,6 +308,37 @@ export function ProfileView() {
           </CardContent>
         </Card>
       </div>
+
+      <Card className="border-brand-200 bg-gradient-to-r from-brand-50/70 to-white">
+        <CardHeader className="border-b border-brand-100">
+          <CardTitle className="flex items-center gap-2">
+            <CreditCard className="h-4 w-4 text-brand-600" aria-hidden="true" />
+            Keanggotaan &amp; langganan
+          </CardTitle>
+          <CardDescription>
+            Lihat paket yang aktif, upgrade, atau perpanjang masa berlaku
+            langganan kasir Anda.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+              Paket saat ini
+            </p>
+            <p className="mt-0.5 text-sm font-semibold uppercase text-slate-900">
+              {tenant?.plan_tier || "lite"}
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <ButtonLink href="/subscription" variant="secondary" size="sm">
+              Lihat keanggotaan
+            </ButtonLink>
+            <ButtonLink href="/subscription/detail" size="sm">
+              Upgrade / perpanjang
+            </ButtonLink>
+          </div>
+        </CardContent>
+      </Card>
 
       {user ? <ReviewCard /> : null}
 

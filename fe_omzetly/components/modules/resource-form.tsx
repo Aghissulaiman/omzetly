@@ -1,4 +1,5 @@
 import { Button, Input, Label } from "@/components/ui";
+import { normalizeDecimalString } from "@/lib/format";
 import type { ResourceField } from "@/lib/modules/types";
 
 export type FormValues = Record<string, string | boolean>;
@@ -42,6 +43,36 @@ function inputType(field: ResourceField) {
   if (field.type === "datetime") return "datetime-local";
   if (field.type === "number") return "number";
   return "text";
+}
+
+function formatNumberInput(raw: string): string {
+  if (raw === "" || raw === "-" ) return raw;
+  // API returns decimal strings like "200.0000" - hide trailing zeros from users.
+  const clean = normalizeDecimalString(raw);
+  const neg = clean.startsWith("-") ? "-" : "";
+  const s = neg ? clean.slice(1) : clean;
+  const trailingDecimal = s.endsWith(".");
+  const [intPart, decPart] = s.replace(/\.$/, "").split(".");
+  const intFmt = (intPart || "0").replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+  const body = decPart !== undefined ? `${intFmt},${decPart}` : intFmt;
+  return `${neg}${body}${trailingDecimal ? "," : ""}`;
+}
+
+function parseNumberInput(display: string): string {
+  // Internal value uses dot as decimal separator; display uses dot as thousand separator.
+  let v = display.trim().replace(/\s/g, "");
+  if (v === "") return "";
+  const neg = v.startsWith("-") ? "-" : "";
+  v = v.replace(/-/g, "");
+  if (v.includes(",")) {
+    const parts = v.split(",");
+    const intPart = parts[0].replace(/[^0-9]/g, "");
+    const decPart = parts.slice(1).join("").replace(/[^0-9]/g, "");
+    return neg + (intPart || "0") + (decPart.length > 0 ? "." + decPart : (display.endsWith(",") ? "." : ""));
+  }
+  // comma is the only decimal separator in the visible input; dots are thousands
+  v = v.replace(/[^0-9]/g, "");
+  return neg + v;
 }
 
 function ItemControl({
@@ -125,13 +156,24 @@ function ItemControl({
     );
   }
 
+  if (field.type === "number") {
+    const raw = String(value ?? "");
+    return (
+      <Input
+        type="text"
+        inputMode="decimal"
+        value={formatNumberInput(raw)}
+        onChange={(event) => onChange(parseNumberInput(event.target.value))}
+        placeholder="0"
+      />
+    );
+  }
+
   return (
     <Input
       type={inputType(field)}
-      step={field.type === "number" ? "any" : undefined}
       value={String(value ?? "")}
       onChange={(event) => onChange(event.target.value)}
-      placeholder={field.type === "number" ? "0" : undefined}
     />
   );
 }
@@ -431,16 +473,31 @@ export function ResourceForm({
           );
         }
 
+        if (field.type === "number") {
+          return (
+            <div key={field.name}>
+              {label}
+              <Input
+                id={field.name}
+                type="text"
+                inputMode="decimal"
+                value={formatNumberInput(String(value))}
+                onChange={(event) => onChange(field.name, parseNumberInput(event.target.value))}
+                placeholder="0"
+                className="mt-2"
+              />
+            </div>
+          );
+        }
+
         return (
           <div key={field.name}>
             {label}
             <Input
               id={field.name}
               type={inputType(field)}
-              step={field.type === "number" ? "any" : undefined}
               value={String(value)}
               onChange={(event) => onChange(field.name, event.target.value)}
-              placeholder={field.type === "number" ? "0" : undefined}
               className="mt-2"
             />
           </div>

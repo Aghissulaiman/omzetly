@@ -1,5 +1,5 @@
 import { Badge, EmptyState, LayersIcon } from "@/components/ui";
-import { formatCurrency, formatDateTime } from "@/lib/format";
+import { formatCurrency, formatDateTime, normalizePaddedDecimal } from "@/lib/format";
 import type { ResourceColumn } from "@/lib/modules/types";
 
 export type Row = Record<string, unknown>;
@@ -100,7 +100,8 @@ function Cell({
   const relationLabel = column.relationPath
     ? relations[column.relationPath]?.find((option) => option.value === String(raw))?.label
     : undefined;
-  const display = relationLabel ?? String(raw);
+  // API decimal columns come back padded (e.g. "200.0000") - show what was entered.
+  const display = relationLabel ?? normalizePaddedDecimal(String(raw));
 
   switch (column.format) {
     case "currency":

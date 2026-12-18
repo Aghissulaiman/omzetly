@@ -108,9 +108,7 @@ export default function PosPage() {
   const [cameraOn, setCameraOn] = useState(false);
   const [scanning, setScanning] = useState(false); // armed/detecting
   const [scanFeedback, setScanFeedback] = useState("Buka kamera dulu, lalu klik Scan.");
-  const restoreHandled = useRef(false);
   const quickAddHandled = useRef(false);
-  const restoreDoneRef = useRef(false);
   const videoRef = useRef<HTMLVideoElement>(null);
   const scannerRef = useRef<BarcodeScannerControls | null>(null);
   const scanSessionRef = useRef(0);
@@ -179,10 +177,9 @@ export default function PosPage() {
     };
   }, [refreshProducts]);
 
-  // Auto-save keranjang & metode bayar ke sessionStorage (tanpa tombol manual).
+  // Simpan keranjang aktif untuk kebutuhan halaman pembayaran.
   useEffect(() => {
     if (loading) return;
-    if (!restoreDoneRef.current) return;
     const timer = window.setTimeout(() => {
       const activeBranch = branches.find((b) => b.id === branchId);
       if (!activeBranch) return;
@@ -282,38 +279,7 @@ export default function PosPage() {
         setCashierName(sRes.value.user.displayName ?? "");
       }
 
-          // Pulihkan pesanan yang belum dibayar saat kasir kembali ke POS (satu kali saat load).
-      if (!restoreHandled.current) {
-        restoreHandled.current = true;
-        try {
-          const raw = window.sessionStorage.getItem(PENDING_ORDER_STORAGE_KEY);
-          if (raw) {
-            const order = JSON.parse(raw) as PendingOrder;
-            if (Array.isArray(order.items) && order.items.length > 0) {
-              setCart(
-                order.items.map((item) => ({
-                  productId: item.productId,
-                  name: item.name,
-                  price: Number(item.price) || 0,
-                  qty: Number(item.qty) || 1,
-                })),
-              );
-              setPaymentMethod(order.paymentMethod || "cash");
-              setCashReceived(
-                order.paymentMethod === "cash" && order.cashReceived
-                  ? String(order.cashReceived)
-                  : "",
-              );
-              setCustomerName(order.customerName ?? "");
-              setOrderType(order.orderType || "Dine In");
-              if (order.branchId) setBranchId(order.branchId);
-            }
-          }
-        } catch {
-          // Abaikan pesanan tersimpan yang rusak.
-        }
-        restoreDoneRef.current = true;
-      }
+      // Keranjang selalu dimulai kosong saat halaman kasir dibuka.
 
       // Aksi cepat dari halaman produk: tambahkan produk yang dipilih ke keranjang.
       if (!quickAddHandled.current) {

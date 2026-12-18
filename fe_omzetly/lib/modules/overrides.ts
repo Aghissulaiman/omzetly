@@ -250,6 +250,12 @@ const fieldPatches: Record<string, Record<string, Partial<ResourceField>>> = {
       ],
     },
   },
+  units: {
+    name: { section: "Data satuan", placeholder: "Contoh: Kilogram" },
+    symbol: { section: "Data satuan", placeholder: "Contoh: kg" },
+    dimension: { section: "Data satuan", defaultValue: "count" },
+    isBase: { hidden: true, defaultValue: false },
+  },
   "goods-receipts": {
     purchaseOrderId: {
       label: "Pesanan pembelian",

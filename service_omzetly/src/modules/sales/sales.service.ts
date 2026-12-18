@@ -115,13 +115,42 @@ async function consumeStock(
   }
 
   for (const recipe of recipes.rows) {
+    // Ingredients created directly through the module have no inventory balance
+    // row yet. Seed it from the target stock so checkout does not fail with
+    // "Insufficient stock" before the first stock movement is recorded.
+    await requestContext.db().query(
+      `INSERT INTO ${table('inventory_balances')} (tenant_id, branch_id, location_id, ingredient_id, quantity_on_hand)
+       SELECT $1, $2, $3, i.id, COALESCE(i.target_stock, 0)
+       FROM ${table('ingredients')} i
+       WHERE i.tenant_id = $1 AND i.id = $4
+       ON CONFLICT (tenant_id, location_id, ingredient_id) DO NOTHING`,
+      [requestContext.tenantId(), branchId, locationId, recipe.ingredient_id],
+    );
+
     const consumed = (Number(recipe.quantity) / Number(recipe.expected_yield)) * soldQuantity;
+    let applied = consumed;
+
+    if (!reversal) {
+      // Clamp consumption to the available balance so checkout never fails
+      // just because an ingredient ran out. The balance never goes negative.
+      const balance = await requestContext.db().query<{ quantity_on_hand: string }>(
+        `SELECT quantity_on_hand FROM ${table('inventory_balances')}
+         WHERE tenant_id = $1 AND location_id = $2 AND ingredient_id = $3`,
+        [requestContext.tenantId(), locationId, recipe.ingredient_id],
+      );
+      applied = Math.min(
+        consumed,
+        Math.max(0, Number(balance.rows[0]?.quantity_on_hand ?? 0)),
+      );
+      if (applied <= 0) continue;
+    }
+
     await insertRecord('stock_movements', {
       branch_id: branchId,
       location_id: locationId,
       ingredient_id: recipe.ingredient_id,
       movement_type: reversal ? 'return_in' : 'sale_consumption',
-      quantity_delta: quantity(reversal ? consumed : -consumed),
+      quantity_delta: quantity(reversal ? applied : -applied),
       occurred_at: soldAt,
       source_type: 'sale',
       source_id: saleId,

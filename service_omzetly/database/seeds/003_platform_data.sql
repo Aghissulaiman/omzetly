@@ -38,7 +38,7 @@ VALUES
    '["1 cabang","Kasir & stok dasar","Laporan harian"]'::jsonb, false, 10, false),
   ('bbbbbbbb-bbbb-4bbb-8bbb-000000000002', 'pro', 'Pro',
    'Untuk usaha yang sedang berkembang dan butuh laporan lengkap.', 149000, 30,
-   '["Multi cabang","Laporan lengkap","Forecast & rekomendasi","Prioritas support"]'::jsonb, true, 20, true),
+   '["Multi cabang","Laporan lengkap","Perkiraan penjualan & saran toko","Prioritas support"]'::jsonb, true, 20, true),
   ('bbbbbbbb-bbbb-4bbb-8bbb-000000000003', 'enterprise', 'Enterprise',
    'Untuk bisnis multi cabang dengan kebutuhan integrasi.', 499000, 30,
    '["Semua fitur Pro","Traceability","API & integrasi","Dedicated support"]'::jsonb, true, 30, false)

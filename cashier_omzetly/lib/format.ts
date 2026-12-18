@@ -55,6 +55,19 @@ const receiptCurrencyFormatter = new Intl.NumberFormat("id-ID", {
   maximumFractionDigits: 0,
 });
 
+/** Strip trailing zeros from decimal strings returned by the API (e.g. "200.0000" -> "200"). */
+export function normalizeDecimalString(value: unknown): string {
+  const text = String(value ?? "");
+  if (!/^-?\d+(?:\.\d+)?$/.test(text) || !text.includes(".")) return text;
+  return text.replace(/0+$/, "").replace(/\.$/, "");
+}
+
+/** Only normalize values that look like padded numeric columns, leave ordinary text intact. */
+export function normalizePaddedDecimal(value: unknown): string {
+  const text = String(value ?? "");
+  return /^-?\d+\.\d*0{2,}$/.test(text) ? normalizeDecimalString(text) : text;
+}
+
 export function formatCurrency(value: string | number | null | undefined): string {
   return currencyFormatter.format(Number(value ?? 0));
 }

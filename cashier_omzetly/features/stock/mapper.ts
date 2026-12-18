@@ -60,7 +60,14 @@ export function mapStockItems(
   return ingredients
     .map((ingredient) => {
       const balance = balanceByIngredient.get(ingredient.id);
-      const quantity = balance?.quantity ?? 0;
+      const targetStockValue =
+        ingredient.target_stock === null ||
+        ingredient.target_stock === undefined
+          ? null
+          : toNumber(ingredient.target_stock);
+      // Bahan yang baru dibuat belum punya baris inventory balance.
+      // Pakai stok target dari modul Bahan Baku supaya tidak tampil 0.
+      const quantity = balance?.quantity ?? targetStockValue ?? 0;
       const reorderPoint = toNumber(ingredient.reorder_point);
       const locationNamesForItem = [...(balance?.locationIds ?? [])]
         .map((locationId) => locationNames.get(locationId))
@@ -75,11 +82,7 @@ export function mapStockItems(
           toText(ingredient.base_unit_name),
         quantity,
         reorderPoint,
-        targetStock:
-          ingredient.target_stock === null ||
-          ingredient.target_stock === undefined
-            ? null
-            : toNumber(ingredient.target_stock),
+        targetStock: targetStockValue,
         status: resolveStockStatus(quantity, reorderPoint),
         locationLabel:
           locationNamesForItem.length > 1

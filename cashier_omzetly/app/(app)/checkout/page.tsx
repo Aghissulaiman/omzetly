@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   Badge,
@@ -77,6 +77,7 @@ export default function CheckoutPage() {
   const [order, setOrder] = useState<PendingOrder | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [status, setStatus] = useState<PaymentStatus>("pending");
+  const statusRef = useRef<PaymentStatus>("pending");
   const [error, setError] = useState<string | null>(null);
   const [sessionUser, setSessionUser] = useState<SessionUser | null>(null);
   const [branchDetail, setBranchDetail] = useState<BranchDetail | null>(null);
@@ -109,18 +110,46 @@ export default function CheckoutPage() {
   }, []);
 
   useEffect(() => {
-    const timer = window.setTimeout(() => {
-      try {
-        const raw = window.sessionStorage.getItem(PENDING_ORDER_STORAGE_KEY);
-        if (raw) setOrder(JSON.parse(raw) as PendingOrder);
-      } catch {
-        setOrder(null);
-      } finally {
-        setLoaded(true);
-      }
-    }, 0);
+    statusRef.current = status;
+  }, [status]);
 
-    return () => window.clearTimeout(timer);
+  // Selected payment order lives in sessionStorage. Reload it whenever the page
+  // is shown again so a completed payment is never displayed as a pending one.
+  useEffect(() => {
+    let active = true;
+
+    function loadPending() {
+      return window.setTimeout(() => {
+        if (!active || statusRef.current === "processing") return;
+        try {
+          const raw = window.sessionStorage.getItem(PENDING_ORDER_STORAGE_KEY);
+          setOrder(raw ? (JSON.parse(raw) as PendingOrder) : null);
+        } catch {
+          setOrder(null);
+        }
+        setStatus("pending");
+        setError(null);
+        setLoaded(true);
+      }, 0);
+    }
+
+    let timer = loadPending();
+    const reload = () => {
+      window.clearTimeout(timer);
+      timer = loadPending();
+    };
+    const onVisible = () => {
+      if (document.visibilityState === "visible") reload();
+    };
+    window.addEventListener("pageshow", reload);
+    document.addEventListener("visibilitychange", onVisible);
+
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+      window.removeEventListener("pageshow", reload);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
   }, []);
 
   useEffect(() => {
@@ -247,7 +276,7 @@ export default function CheckoutPage() {
     }
 
     setStatus("success");
-    router.push("/checkout/success");
+    router.replace("/checkout/success");
   }
 
   if (!loaded) {

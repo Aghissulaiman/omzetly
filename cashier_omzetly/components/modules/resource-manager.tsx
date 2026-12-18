@@ -15,6 +15,7 @@ import {
   TEMPLATE_EXAMPLE_MARKER,
   templateFilename,
 } from "@/lib/csv";
+import { normalizeDecimalString } from "@/lib/format";
 import type { ResourceConfig, ResourceField } from "@/lib/modules/types";
 import { ModuleHeader } from "./module-header";
 import { ResourceForm, type FormValues } from "./resource-form";
@@ -117,6 +118,7 @@ function defaultFieldValue(field: ResourceField, row?: Row): string | boolean {
     if (field.type === "date") return toDateInput(value);
     if (field.type === "datetime") return toDateTimeInput(value);
     if (field.type === "json") return JSON.stringify(value, null, 2);
+    if (field.type === "number") return normalizeDecimalString(String(value));
     return String(value);
   }
 
@@ -527,10 +529,12 @@ export function ResourceManager({
   config,
   initialRows,
   initialMeta,
+  features = [],
 }: {
   config: ResourceConfig;
   initialRows: Row[];
   initialMeta?: { total?: number; totalPages?: number; page?: number };
+  features?: string[];
 }) {
   const router = useRouter();
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -1186,6 +1190,7 @@ export function ResourceManager({
                   fields={config.fields}
                   values={values}
                   relations={relations}
+                  features={features}
                   onChange={(name, value) =>
                     setValues((current) => ({ ...current, [name]: value }))
                   }

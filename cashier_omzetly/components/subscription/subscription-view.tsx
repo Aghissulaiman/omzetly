@@ -266,7 +266,7 @@ export function SubscriptionView() {
     message: string;
   } | null>(null);
 
-  async function load() {
+  async function load(showError = true) {
     try {
       const [plans, current] = await Promise.all([
         subscriptionApi<SubscriptionPlan[]>("/api/backend/subscriptions/plans/for-me"),
@@ -282,13 +282,15 @@ export function SubscriptionView() {
       });
       setState({ kind: "ready", plans: visiblePlans, current });
     } catch (error) {
-      setState({
-        kind: "error",
-        message:
-          error instanceof Error
-            ? error.message
-            : "Gagal memuat data langganan.",
-      });
+      if (showError) {
+        setState({
+          kind: "error",
+          message:
+            error instanceof Error
+              ? error.message
+              : "Gagal memuat data langganan.",
+        });
+      }
     }
   }
 
@@ -360,6 +362,28 @@ export function SubscriptionView() {
   // otomatis (webhook bisa terlambat masuk).
   const paidCheckedRef = useRef(false);
   const verifyPaidTimersRef = useRef<number[]>([]);
+
+  // Status langganan bisa berubah saat pembayaran selesai di tab lain atau
+  // lewat webhook. Segarkan data setiap halaman ditampilkan lagi (termasuk
+  // dari back/forward cache) supaya status "Free" lama tidak menggantung.
+  useEffect(() => {
+    const refresh = () => {
+      void load(false);
+    };
+    window.addEventListener("pageshow", refresh);
+    window.addEventListener("focus", refresh);
+    const onVisibility = () => {
+      if (document.visibilityState === "visible") refresh();
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      window.removeEventListener("pageshow", refresh);
+      window.removeEventListener("focus", refresh);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   useEffect(() => {
     const paid = new URLSearchParams(window.location.search).get("paid");
     if (paid !== "1" || paidCheckedRef.current) return;
@@ -463,7 +487,19 @@ export function SubscriptionView() {
             Kelola paket, masa berlaku, dan perpanjangan langganan kasir Anda.
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            variant="secondary"
+            size="sm"
+            disabled={checking}
+            onClick={async () => {
+              await load(false);
+              setNotice({ tone: "success", message: "Status langganan diperbarui." });
+            }}
+          >
+            <RefreshCw size={14} className={checking ? "animate-spin" : ""} />
+            Segarkan status
+          </Button>
           <ButtonLink href={"/subscription/history" as const} variant="secondary" size="sm">
             Riwayat pembayaran
           </ButtonLink>
@@ -692,7 +728,7 @@ export function SubscriptionView() {
           </CardContent>
         </Card>
 
-        <Card>
+        <Card id="perpanjang">
           <CardHeader>
             <CardTitle>Perpanjang / ganti paket</CardTitle>
             <CardDescription>

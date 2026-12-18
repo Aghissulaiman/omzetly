@@ -186,12 +186,7 @@ export const navGroups: NavGroup[] = [
         minPlan: "lite",
         allowedRoles: ["owner", "admin", "manager", "inventory_staff"],
       },
-      {
-        href: "/modules/unit-conversions",
-        label: "Konversi satuan",
-        minPlan: "advance",
-        allowedRoles: ["owner", "admin", "manager", "inventory_staff"],
-      },
+
       {
         href: "/modules/suppliers",
         label: "Supplier",
@@ -249,13 +244,13 @@ export const navGroups: NavGroup[] = [
       },
       {
         href: "/modules/reports-product-margin",
-        label: "Margin produk",
+        label: "Keuntungan per produk",
         minPlan: "advance",
         allowedRoles: REPORT_READERS,
       },
       {
         href: "/modules/reports-inventory-valuation",
-        label: "Valuasi stok",
+        label: "Nilai stok barang",
         minPlan: "advance",
         allowedRoles: REPORT_READERS,
       },
@@ -279,7 +274,7 @@ export const navGroups: NavGroup[] = [
       },
       {
         href: "/forecast",
-        label: "Forecast",
+        label: "Perkiraan penjualan",
         minPlan: "lite",
         allowedRoles: REPORT_READERS,
       },
@@ -291,13 +286,13 @@ export const navGroups: NavGroup[] = [
       },
       {
         href: "/modules/recommendations",
-        label: "Rekomendasi",
+        label: "Saran untuk toko",
         minPlan: "advance",
         allowedRoles: OWNER_ADMIN_MANAGER,
       },
       {
         href: "/modules/audit-log",
-        label: "Audit log",
+        label: "Catatan aktivitas",
         minPlan: "advance",
         allowedRoles: OWNER_ADMIN,
       },
@@ -305,29 +300,29 @@ export const navGroups: NavGroup[] = [
   },
   {
     id: "traceability",
-    title: "Traceability",
+    title: "Riwayat bahan",
     items: [
       {
         href: "/modules/traceability-batches",
-        label: "Batch",
+        label: "Daftar bahan",
         minPlan: "advance",
         allowedRoles: STOCK_STAFF,
       },
       {
         href: "/modules/traceability-certifications",
-        label: "Sertifikasi",
+        label: "Sertifikat bahan",
         minPlan: "advance",
         allowedRoles: STOCK_STAFF,
       },
       {
         href: "/modules/traceability-batch-ingredients",
-        label: "Komposisi batch",
+        label: "Isi bahan per batch",
         minPlan: "advance",
         allowedRoles: STOCK_STAFF,
       },
       {
         href: "/modules/traceability-qr-tokens",
-        label: "QR token",
+        label: "Kode pindai bahan",
         minPlan: "advance",
         allowedRoles: STOCK_STAFF,
       },
@@ -335,23 +330,23 @@ export const navGroups: NavGroup[] = [
   },
   {
     id: "toko",
-    title: "Sistem & Pengaturan",
+    title: "Toko & akun",
     items: [
       {
         href: "/store",
-        label: "Profil Toko",
+        label: "Profil toko",
         minPlan: "lite",
         allowedRoles: OWNER_ADMIN_MANAGER,
       },
       {
         href: "/printer",
-        label: "Printer",
+        label: "Pengaturan printer",
         minPlan: "lite",
         allowedRoles: OWNER_ADMIN_MANAGER.concat("cashier"),
       },
       {
         href: "/chat",
-        label: "Chat",
+        label: "Pesan antar staf",
         minPlan: "advance",
         allowedRoles: OWNER_ADMIN_MANAGER.concat("cashier"),
       },
@@ -359,7 +354,7 @@ export const navGroups: NavGroup[] = [
         href: "/subscription",
         label: "Keanggotaan",
         minPlan: "lite",
-        allowedRoles: OWNER_ADMIN,
+        allowedRoles: ALL_ROLES,
       },
     ],
   },
@@ -382,7 +377,7 @@ export const navGroups: NavGroup[] = [
       },
       {
         href: "/roles",
-        label: "Izin peran",
+        label: "Atur akses peran",
         minPlan: "advance",
         allowedRoles: OWNER_ADMIN,
       },
@@ -429,9 +424,10 @@ const flatNavItems: FlatNavItem[] = navGroups.flatMap((group) => {
  * Label fitur yang dikenal (sama dengan katalog di admin paket).
  * Dipakai untuk gating berbasis isi paket langganan.
  */
-export const KNOWN_FEATURE_LABELS = new Set(
-  navGroups.flatMap((group) => group.items.map((item) => item.label)),
-);
+export const KNOWN_FEATURE_LABELS = new Set([
+  ...navGroups.flatMap((group) => group.items.map((item) => item.label)),
+  "Paket langganan",
+]);
 
 /**
  * Apakah daftar fitur paket memakai label menu yang dikenal. Paket lama yang
@@ -458,6 +454,19 @@ const ALWAYS_ALLOWED_FEATURES = new Set([
   "Pusat Bantuan",
 ]);
 
+const FEATURE_LABEL_ALIASES: Record<string, string> = {
+  "Margin produk": "Keuntungan per produk",
+  "Valuasi stok": "Nilai stok barang",
+  "Rekomendasi": "Saran untuk toko",
+  "Audit log": "Catatan aktivitas",
+  Forecast: "Perkiraan penjualan",
+  Batch: "Daftar bahan",
+  Sertifikasi: "Sertifikat bahan",
+  "Komposisi batch": "Isi bahan per batch",
+  "QR token": "Kode pindai bahan",
+  "Izin peran": "Atur akses peran",
+};
+
 export function hasFeatureAccess(
   features: string[] | null | undefined,
   label?: string,
@@ -465,7 +474,14 @@ export function hasFeatureAccess(
   if (!hasFeatureCatalog(features)) return true;
   if (!label) return true;
   if (ALWAYS_ALLOWED_FEATURES.has(label)) return true;
-  return features!.includes(label);
+  const list = features!;
+  if (list.includes(label)) return true;
+  const alias = FEATURE_LABEL_ALIASES[label];
+  if (alias && list.includes(alias)) return true;
+  for (const [oldLabel, newLabel] of Object.entries(FEATURE_LABEL_ALIASES)) {
+    if (newLabel === label && list.includes(oldLabel)) return true;
+  }
+  return false;
 }
 
 /**
@@ -506,6 +522,7 @@ export function canAccessPath(
     pathname === "/settings" ||
     pathname.startsWith("/settings/") ||
     pathname === "/subscription" ||
+    pathname.startsWith("/subscription/") ||
     pathname === "/notifications" ||
     pathname.startsWith("/notifications/")
   ) {

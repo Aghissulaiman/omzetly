@@ -35,9 +35,9 @@ export async function ModuleLoader({ params }: { params: Promise<{ key: string }
   if (!session) redirect("/login");
 
   const requirement = navRequirementForPath(`/modules/${key}`);
+  let planCode: PlanCode = "lite";
+  let features: string[] = [];
   if (requirement) {
-    let planCode: PlanCode = "lite";
-    let features: string[] = [];
     try {
       const access = await backendRequest<{
         planTier?: string | null;
@@ -104,6 +104,7 @@ export async function ModuleLoader({ params }: { params: Promise<{ key: string }
       config={config}
       initialRows={result.rows}
       initialMeta={result.meta ?? undefined}
+      features={features}
     />
   );
 }

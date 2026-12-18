@@ -309,6 +309,7 @@ function SidebarNav({
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>(() => ({
     utama: true,
     kasir: true,
+    toko: true,
   }));
 
   const visibleGroups = useMemo(
