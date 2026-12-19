@@ -52,7 +52,3 @@ cd fe_omzetly && npm install && npm run dev        # admin console
 ```
 
 Salin file `.env.example` (jika ada) ke `.env` / `.env.local` lalu isi koneksi database dan kunci Supabase.
-
-## Deploy (VPS)
-
-Aplikasi produksi dijalankan dengan PM2 sebagai `omzetly-be`, `omzetly-kasir`, dan `omzetly-fe`. Setiap `git pull` harus diikuti `npm run build` pada folder yang berubah lalu restart PM2 agar UI yang jalan ikut ter-update. Reverse proxy dan SSL diatur di `/etc/nginx/sites-available/omzetly.online`.
